@@ -1,15 +1,35 @@
 # Third-party notices
 
-The nine projects in [the research review](REPOSITORY_RESEARCH.md) were consulted as design and engineering references. No source files, fonts, sample tracks, video clips or branding from those projects are redistributed. The supplied screenshots served as visual references. The sample audio was synthesized for this demonstration.
+TrackCut's evaluation license applies to original TrackCut material. Third-party rights, licenses and service terms remain with their respective owners.
 
-## Separately installed runtime tools
+## Tools and services
 
-- [Node.js](https://github.com/nodejs/node/blob/main/LICENSE) runs the local server. Its distribution includes its own MIT license and component notices.
-- [FFmpeg and FFprobe](https://ffmpeg.org/legal.html) are separate command-line tools from the FFmpeg project. The installed FFmpeg build used in development reports GPL version 3 or later via `ffmpeg -L`. Terms vary by build and enabled codecs, including libx264. Check `ffmpeg -buildconf` and the applicable distribution licenses before redistributing binaries. This project supplies no FFmpeg executables or libraries.
-- Browser Canvas, Web Audio and system typefaces are provided by the browser and operating system.
+| Component | License or terms | Use |
+| --- | --- | --- |
+| [Node.js](https://github.com/nodejs/node/blob/main/LICENSE) | MIT and bundled component notices | Server runtime. |
+| [FFmpeg and FFprobe](https://ffmpeg.org/legal.html) | LGPL or GPL, depending on build. Debian's build includes GPL components such as libx264. | Separate executables invoked by the app. Render's container installs Debian packages and retains their package notices under /usr/share/doc. Git contains no encoder binaries. Any redistribution of the image must honor the applicable binary and corresponding-source requirements. |
+| [Playwright](https://github.com/microsoft/playwright/blob/main/LICENSE) | Apache-2.0 | Optional browser tests. Installed separately. |
+| [Chrome](https://www.google.com/chrome/terms/) and system fonts | Browser and platform terms | Test browser and fonts supplied by the host OS. |
+| [Shields.io](https://github.com/badges/shields/blob/master/LICENSE) | CC0-1.0 for the Shields project | Generated README badges. |
+| [OpenAI image generation](https://openai.com/policies/terms-of-use/) | Applicable service terms | Generated concert artwork, sleeve imagery, anime environments and traveler. |
+| Gemini, Groq and OpenRouter | Each provider's applicable terms | Optional remote creative direction. See [AI.md](AI.md). |
 
-Optional AI services have independent terms and data policies. Review them before sending campaign information. Creators remain responsible for permissions to publish their uploaded songs, lyrics, artwork and footage.
+Demo audio was synthesized for the project. The walkthrough captures TrackCut with its bundled sample media. Uploaded media remains subject to its own rights.
 
-The generated hero and sleeve images were created with OpenAI image generation for this project. Browser tests use separately installed Playwright and Chrome. Neither is redistributed.
+## Repository references
 
-The five illustrated anime environments and the transparent traveler were generated for PromoCut using OpenAI image generation. The walkthrough uses the application, synthetic music, original overlay lyrics and exported media. No commercial anime footage or licensed characters are included.
+The implementation reviewed these repositories at the revisions and under the terms described in [REPOSITORY_RESEARCH.md](REPOSITORY_RESEARCH.md). Their source, branding, fonts and media were not incorporated into TrackCut.
+
+| Reference | Upstream license finding |
+| --- | --- |
+| Lucid Motion | README mentions MIT and educational limitations. No root license verified. |
+| Muvid | MIT |
+| LyriMotion | No license confirmed |
+| Remotion music visualization template | Marked UNLICENSED. Separate Remotion terms apply to its tooling. |
+| Beat Synced Edit | MIT |
+| Music Video Maker | MIT |
+| Motion Reel | MIT for skill materials. Renderer terms are separate. |
+| Phrasync | Apache-2.0 with upstream NOTICE |
+| Music Video Director Skill | MIT |
+
+The review covered tracked application imports, build dependencies and asset provenance against the project research. The app uses browser APIs and Node built-ins and calls FFmpeg as a subprocess. No vendored source or copied upstream notices were found in the source tree. The upstream notices remain applicable to their own distributions.

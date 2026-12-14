@@ -11,7 +11,13 @@ import {campaign} from './providers.mjs'
 
 const root=fileURLToPath(new URL('.',import.meta.url))
 if(existsSync(join(root,'.env'))) process.loadEnvFile(join(root,'.env'))
-const port=Number(process.env.PROMOCUT_PORT||4180)
+const port=Number(process.env.PROMOCUT_PORT||process.env.PORT||4180)
+const renderHost=process.env.RENDER_EXTERNAL_HOSTNAME
+const allowedOrigins=new Map([
+  ['127.0.0.1:'+port,'http://127.0.0.1:'+port],
+  ['localhost:'+port,'http://localhost:'+port],
+])
+if(renderHost)allowedOrigins.set(renderHost,'https://'+renderHost)
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.png':'image/png','.jpeg':'image/jpeg','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf','.mp4':'video/mp4','.wav':'audio/wav','.mp3':'audio/mpeg','.webm':'video/webm','.avif':'image/avif','.otf':'font/otf','.json':'application/json'}
 function requireOK(condition,message,status=400){
   if(!condition) throw Object.assign(new Error(message),{status})
@@ -131,10 +137,11 @@ http.createServer(async(req,res)=>{
   res.setHeader('Content-Type','application/json')
   try{
     const host=req.headers.host
-    requireOK(['127.0.0.1','localhost'].some(h=>host===h+':'+port),'Invalid host',403)
-    const {pathname:path,searchParams:q}=new URL(req.url,'http://'+host)
+    const origin=allowedOrigins.get(host)
+    requireOK(origin,'Invalid host',403)
+    const {pathname:path,searchParams:q}=new URL(req.url,origin)
     if(['HEAD','GET'].includes(req.method))return await serve(req,res,path)
-    requireOK(req.method==='POST' && (!req.headers.origin || req.headers.origin==='http://'+host) && req.headers['sec-fetch-site']!=='cross-site','Local requests only',403)
+    requireOK(req.method==='POST' && (!req.headers.origin || req.headers.origin===origin) && req.headers['sec-fetch-site']!=='cross-site','Same-origin requests only',403)
     let result
     if(path==='/begin')result=await begin(req,q)
     else if(['/frame','/finish','/cancel'].includes(path))result=await handleJob(req,res,path,q)
@@ -146,4 +153,4 @@ http.createServer(async(req,res)=>{
     res.statusCode=e.status||500
     res.end(JSON.stringify({error:e.status?e.message:'Local request failed. Check the inputs and FFmpeg installation.'}))
   }
-}).listen(port,'127.0.0.1',()=>console.log('PromoCut AI • http://127.0.0.1:'+port))
+}).listen(port,renderHost?'0.0.0.0':'127.0.0.1',()=>console.log('TrackCut listening on port '+port))
