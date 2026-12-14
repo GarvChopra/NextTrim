@@ -35,3 +35,7 @@ The implementation reviewed these repositories at the revisions and under the te
 The review covered tracked application imports, build dependencies and asset provenance against the project research. The app uses browser APIs and Node built-ins and calls FFmpeg as a subprocess. No vendored source or copied upstream notices were found in the source tree. The upstream notices remain applicable to their own distributions.
 
 The PromoCut Originals marketplace recordings and motion loops were synthesized for this project. The evaluation license covers their use within the demo. The sample artist Sora Vale is fictional.
+
+### GSAP and ScrollTrigger 3.13.0
+
+Homepage animation uses the unmodified browser builds from [GSAP](https://github.com/greensock/GSAP). Copyright GreenSock. The [GSAP Standard License](https://gsap.com/standard-license/) applies. Distribution notices are retained in both scripts.

@@ -1,3 +1,5 @@
+import {mountStory} from "./story.js"
+let disposeStory
 import {draw,plan,worlds,preload,emotion} from './motion.js'
 import {analyze} from './engine.js'
 import {seek,inspect,sourceTime} from './footage.js'
@@ -22,7 +24,8 @@ window.addEventListener('unhandledrejection',event=>{
  toast(error instanceof TypeError?'Something went wrong. Please retry the action.':error.message||'Please try again.')
 })
 function url(b){const u=URL.createObjectURL(b);urls.push(u);return u}
-function screen(html,home=false){main.querySelectorAll("audio,video").forEach(m=>m.pause());$('aside').textContent='';
+function screen(html,home=false){disposeStory?.();disposeStory=null;
+ main.querySelectorAll("audio,video").forEach(m=>m.pause());$('aside').textContent='';
  audio?.pause();cancelAnimationFrame(raf);urls.forEach(URL.revokeObjectURL);urls=[]
  document.body.className=home?'home':'';main.innerHTML=html;scrollTo(0,0)
 }
@@ -63,8 +66,8 @@ function waveform(arr,pos=0,start=0,end=1){
 }
 async function home(){
  screen($('#landing').innerHTML,true)
- const a=audio=new Audio('/demo.wav'),cv=$('#dust'),c=cv.getContext('2d'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
- cv.width=1600;cv.height=900
+ const a=audio=new Audio('/demo.wav'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+ 
  if(reduced){$('#hero video').autoplay=false;$('#hero video').pause()}
  $('#sound').onclick=async()=>{
   if(!a.paused)return a.pause()
@@ -90,15 +93,16 @@ async function home(){
  if(audio!==a)return
  $('.grid').innerHTML=formats.map((f,i)=>`<button data-go="demo" data-format="${f}"><canvas width=360 height=500></canvas>▶ &nbsp;${names[i]}</button>`).join('')
  const previews=[...document.querySelectorAll('.grid canvas')]
+ disposeStory=mountStory(d.analysis.waveform)
  let last=-500
  function tick(t){
- const reel=$("#reel"),clip=reel.querySelector("video"),offset=reel.getBoundingClientRect().top
- if(!reduced&&offset<innerHeight&&offset>-innerHeight&&clip.duration&&!clip.seeking){const target=Math.min(.99,Math.max(0,-offset/innerHeight))*clip.duration;if(Math.abs(clip.currentTime-target)>.06)clip.currentTime=target}
-
- if(!reduced){c.clearRect(0,0,1600,900)
- for(let i=0;i<96;i++){c.fillStyle='rgba(255,158,105,'+(.3+.27*Math.sin(t/1400+i))+')';c.beginPath();c.arc((i*387+t*.005)%1600,900-((i*71+t*(.01+i%4*.004))%900),.7+i%3*.55,0,7);c.fill()}}
  if(t-last>75){last=t;waveform(d.analysis.waveform,a.currentTime/32);$('#timer').textContent='0:'+String(Math.floor(a.currentTime)).padStart(2,'0')+' / 0:32'
- previews.forEach((cv,i)=>{if(cv.getBoundingClientRect().top<innerHeight+80||reduced)draw(cv,{...d,format:formats[i],style:styles[[0,1,4,2][i]]},reduced?2:1+t/1000%13,{cover})})}
+ previews.forEach((cv,i)=>{
+  if(cv.getBoundingClientRect().top>=innerHeight+80||(reduced&&cv.dataset.drawn))return
+  draw(cv,{...d,format:formats[i],style:styles[[0,1,4,2][i]]},reduced?2:1+t/1000%13,{cover})
+  if(reduced)cv.dataset.drawn='yes'
+ })
+ }
  raf=requestAnimationFrame(tick)
  }tick(0)
 }
@@ -481,3 +485,4 @@ document.onclick=async e=>{
  }
 }
 home()
+
