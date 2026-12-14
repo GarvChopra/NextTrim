@@ -90,21 +90,7 @@ The consent prompt covers lyrics, metadata, notes and analysis summaries. Audio 
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    A[Song and lyrics] --> B[Web Audio analysis]
-    B --> C[Beat grid and highlight candidates]
-    C --> D[Scene planner]
-    C -->|Optional text and metrics| E[Node.js provider adapters]
-    E -->|Validated storyboard| D
-    D --> F[Canvas preview and frame renderer]
-    G[Artwork and footage] --> F
-    F -->|JPEG batches| H[FFmpeg encoder]
-    A -->|Audio excerpt| H
-    H --> I[FFprobe verification]
-    I --> J[Campaign and MP4 downloads]
-    E -->|Marketing copy| J
-```
+![TrackCut pipeline from Web Audio through Canvas and FFmpeg to saved campaigns](docs/assets/architecture.svg)
 
 The preview and export share a frame renderer. IndexedDB stores project state. The Node server queues one encode at a time. [Architecture notes](ARCHITECTURE.md) · [Test results](TEST_RESULTS.md)
 
@@ -117,3 +103,4 @@ The implementation draws on published techniques from these projects. Their sour
 - **Art direction and sequencing** · [Lucid Motion](https://github.com/aniltanriverdiler/lucid-motion), [Music Video Maker](https://github.com/damdavid/music-video-maker), [Motion Reel](https://github.com/DeanSPN/motion-reel), [Music Video Director Skill](https://github.com/guigulaoshi/music-video-director-skill)
 
 [Implementation research](REPOSITORY_RESEARCH.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+
