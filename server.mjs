@@ -1,0 +1,149 @@
+import http from 'node:http'
+import {readFile, writeFile, mkdtemp, rm, stat} from 'node:fs/promises'
+import {createReadStream,existsSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join,extname} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {spawn,execFile} from 'node:child_process'
+import {randomUUID} from 'node:crypto'
+import {promisify} from 'node:util'
+import {campaign} from './providers.mjs'
+
+const root=fileURLToPath(new URL('.',import.meta.url))
+if(existsSync(join(root,'.env'))) process.loadEnvFile(join(root,'.env'))
+const port=Number(process.env.PROMOCUT_PORT||4180)
+const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.png':'image/png','.jpeg':'image/jpeg','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf','.mp4':'video/mp4','.wav':'audio/wav','.mp3':'audio/mpeg','.webm':'video/webm','.avif':'image/avif','.otf':'font/otf','.json':'application/json'}
+function requireOK(condition,message,status=400){
+  if(!condition) throw Object.assign(new Error(message),{status})
+}
+async function serve(req,res,path){
+  const file=path==='/'?'index.html':decodeURIComponent(path.slice(1))
+  const mime=types[extname(file)]
+  requireOK(mime && /^[\w -][\w .\/-]*$/.test(file) && !file.includes('..'),'File unavailable',404)
+  const target=join(root,'public',file)
+  const info=await stat(target).catch(()=>null)
+  requireOK(info?.isFile(),'File unavailable',404)
+  let start=0,end=info.size-1
+  if(req.headers.range){
+    const m=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range)
+    requireOK(m, 'Invalid range',416)
+    start=+m[1]
+    end=Math.min(end,Number(m[2]||end))
+    requireOK(start<=end,'Invalid range',416)
+    res.statusCode=206
+    res.setHeader('Content-Range',`bytes ${start}-${end}/${info.size}`)
+  }
+  res.setHeader('Accept-Ranges','bytes')
+  res.setHeader('Content-Type',mime)
+  res.setHeader('Content-Length',end-start+1)
+  if(req.method==='HEAD')return res.end()
+  const stream=createReadStream(target,{start,end})
+  res.on('close',()=>stream.destroy())
+  stream.on('error',()=>res.destroy()).pipe(res)
+}
+
+async function body(req,limit){
+  const parts=[]
+  let bytes=0
+  for await(const data of req){
+    bytes+=data.length
+    requireOK(bytes<=limit,'Upload exceeds size limit',413)
+    parts.push(data)
+  }
+  return Buffer.concat(parts)
+}
+const jobs=new Map()
+async function dispose(j){
+  jobs.delete(j.id)
+  if(j.proc && j.proc.exitCode===null) j.proc.kill()
+  if(j.dir)await rm(j.dir,{recursive:true,force:true,maxRetries:5}).catch(()=>console.warn('Temporary file cleanup failed'))
+}
+setInterval(()=>{
+  for(const j of jobs.values()) if(Date.now()-j.updated>240000) void dispose(j)
+},30000).unref()
+for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{
+  await Promise.all([...jobs.values()].map(dispose))
+  process.exit()
+})
+
+async function begin(req,q){
+  const [start,length,width,height]=['start','length','width','height'].map(k=>Number(q.get(k)))
+  requireOK(start>=0 && start<86400 && length>0 && length<=30.01,'Choose an excerpt of up to 30 seconds')
+  requireOK([720,1080].includes(Math.min(width,height)) && (width===height || Math.max(width,height)===Math.min(width,height)*16/9),'Choose a supported resolution')
+  requireOK(!jobs.size,'Another export is active. Finish or cancel it first.',409)
+  const j={id:randomUUID(),width,height,length,bytes:0,updated:Date.now()}
+  jobs.set(j.id,j)
+  try{
+    j.dir=await mkdtemp(join(tmpdir(),'promocut-'))
+    const audio=join(j.dir,'audio.bin')
+    j.output=join(j.dir,'render.mp4')
+    await writeFile(audio,await body(req,150*1024**2))
+    // Explicit demuxers prevent uploaded playlists from opening other files.
+    const inputs=['-protocol_whitelist','file','-format_whitelist','mp3,wav,mov,ogg,flac,aac,matroska','-i',audio]
+    const {stdout}=await promisify(execFile)('ffprobe',['-v','error','-select_streams','a:0','-show_entries','stream=codec_name','-of','json',...inputs],{windowsHide:true,timeout:15000})
+      .catch(()=>({stdout:'{}'}))
+    requireOK(JSON.parse(stdout).streams?.length,'Cannot decode music. Try a WAV or MP3 file.')
+    const proc=j.proc=spawn('ffmpeg',['-v','error','-nostdin','-ss',String(start),...inputs,
+      '-f','mjpeg','-framerate','30','-threads','2','-i','pipe:0','-map','1:v:0','-map','0:a:0','-map_metadata','-1',
+      '-t',String(length),'-c:v','libx264','-threads','4','-preset','veryfast','-crf','18','-pix_fmt','yuv420p',
+      '-r','30','-c:a','aac','-b:a','192k','-ar','48000','-ac','2','-af','afade=t=out:st='+Math.max(0,length-.35)+':d=0.35',
+      '-movflags','+faststart',j.output],{windowsHide:true,stdio:['pipe','ignore','pipe']})
+    proc.stderr.resume()
+    proc.stdin.on('error',()=>{j.failed=true})
+    j.done=new Promise(resolve=>{
+      proc.once('error',()=>{j.failed=true;resolve(false)})
+      proc.once('close',code=>{j.failed=code!==0;resolve(!j.failed)})
+    })
+    return {id:j.id}
+  }catch(e){await dispose(j);throw e}
+}
+async function handleJob(req,res,path,q){
+  const j=jobs.get(q.get('id'))
+  requireOK(j,'Export expired. Start again.',404)
+  if(path==='/cancel'){await dispose(j);return {ok:true}}
+  requireOK(!j.busy,'Submit frame batches sequentially',409)
+  j.updated=Date.now()
+  j.busy=true
+  try{
+    requireOK(!j.failed,'Encoder stopped. Check FFmpeg and your source files.')
+    if(path==='/frame'){
+      const data=await body(req,32*1024**2)
+      j.bytes+=data.length
+      requireOK(j.bytes<=1200*1024**2 && data[0]===255 && data[1]===216 && data.at(-2)===255 && data.at(-1)===217,'Expected a batch of JPEG frames')
+      await new Promise((resolve,reject)=>j.proc.stdin.write(data,err=>err?reject(err):resolve()))
+      j.busy=false
+      return {ok:true}
+    }
+    j.proc.stdin.end()
+    requireOK(await j.done,'Encoding failed. Check FFmpeg with libx264 and AAC support.')
+    const {stdout}=await promisify(execFile)('ffprobe',['-v','error','-show_streams','-of','json',j.output],{timeout:10000,windowsHide:true})
+    const [v,a]=JSON.parse(stdout).streams
+    requireOK(v?.codec_name==='h264' && a?.codec_name==='aac' && v.width===j.width && v.height===j.height && v.r_frame_rate==='30/1' && [v,a].every(s=>Math.abs(+s.duration-j.length)<.12),'Export verification failed. Check the excerpt and frame count.')
+    const data=await readFile(j.output)
+    res.setHeader('Content-Type','video/mp4')
+    res.end(data)
+  }finally{if(j.busy) await dispose(j)}
+}
+http.createServer(async(req,res)=>{
+  res.setHeader('Cache-Control','no-store')
+  res.setHeader('X-Content-Type-Options','nosniff')
+  res.setHeader('X-Frame-Options','DENY')
+  res.setHeader('Content-Type','application/json')
+  try{
+    const host=req.headers.host
+    requireOK(['127.0.0.1','localhost'].some(h=>host===h+':'+port),'Invalid host',403)
+    const {pathname:path,searchParams:q}=new URL(req.url,'http://'+host)
+    if(['HEAD','GET'].includes(req.method))return await serve(req,res,path)
+    requireOK(req.method==='POST' && (!req.headers.origin || req.headers.origin==='http://'+host) && req.headers['sec-fetch-site']!=='cross-site','Local requests only',403)
+    let result
+    if(path==='/begin')result=await begin(req,q)
+    else if(['/frame','/finish','/cancel'].includes(path))result=await handleJob(req,res,path,q)
+    else if(path==='/ai')result=await campaign(JSON.parse((await body(req,64000)).toString()))
+    else requireOK(false,'Unknown endpoint',404)
+    if(!res.writableEnded)res.end(JSON.stringify(result))
+  }catch(e){
+    if(res.headersSent)return res.destroy()
+    res.statusCode=e.status||500
+    res.end(JSON.stringify({error:e.status?e.message:'Local request failed. Check the inputs and FFmpeg installation.'}))
+  }
+}).listen(port,'127.0.0.1',()=>console.log('PromoCut AI • http://127.0.0.1:'+port))

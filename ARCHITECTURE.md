@@ -1,0 +1,17 @@
+# Local studio architecture
+
+## Browser
+The static shell loads public/app.js as a native ES module. A working project holds editable metadata, timed lines, style, asset Blobs, decoded analysis arrays and the latest encoded Blob per format. IndexedDB stores a structured clone when opening the editor, explicitly saving or completing a render. My Projects reads, updates and deletes those records. Media element URLs are temporary and scoped to the screen. Use the same browser profile and local origin to reopen a project.
+
+## Timing and composition
+public/engine.js decodes audio with Web Audio at 24 kHz and examines the stereo signal in 20 ms windows. It measures peaks and RMS and uses three approximate filtered bands to detect changes in energy. Onset autocorrelation estimates tempo and a phase search locates beats with small onset corrections. A central, pitched signal can indicate a voice or melodic instrument. Beat-aligned sections receive energy, repetition and intensity scores. Strong recurring phrases can be marked as possible choruses. Highlight windows combine these measurements. LRC cues use absolute song seconds. Plain lines divide the song evenly until edited.
+
+The plan in public/motion.js aligns three internal boundaries to strong nearby beats and uses a local mood heuristic or the four validated provider scenes. Environments are drawn with paths, moving lights and particles. Anime mode draws generated illustrations and an independent transparent foreground character with a separate camera trajectory. User images and footage can substitute for these layers. Short-clip focus and edit suggestions come from sparse luminance and contrast samples. No external video model runs.
+
+One Canvas routine draws a frame at an absolute song time. Preview uses the media clock and export advances by 1/30 second per frame. The editor sends the audio Blob and batches of ten JPEGs to a loopback Node service. A single job streams frames through FFmpeg, trims music, applies an audio fade and encodes an MP4. FFprobe checks dimensions, frame rate, both codecs and duration. Temporary files are removed on completion, cancellation or idle expiry. A hard process termination can leave a temporary directory.
+
+## Trust boundaries
+Only public files are served. Node checks host and origin, caps request sizes, uses generated job identifiers and invokes local binaries with argument arrays. Keep media decoders current and run on a trusted computer. No user accounts, remote hosting or cross-machine synchronization are included.
+
+providers.mjs builds an allowlisted text request after the consent step. Provider responses must pass field, title, color and style checks. The server supplies the chosen segment. The browser uses local templates when no provider succeeds. See AI.md for provider terms.
+

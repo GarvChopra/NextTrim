@@ -1,0 +1,28 @@
+# AI storyboards and campaign copy
+
+No network access or credentials are needed to render. The browser uses local rules if the director is disabled or unavailable. To opt in, copy .env.example to .env next to server.mjs, keep FREE_ONLY=true, and supply keys only for accounts you have verified are on free plans with billing disabled. Set FREE_ACCOUNT_CONFIRMED=true and restart Node. Never commit .env. Account status cannot be established from an API key string. Recheck provider terms before each deployment. Do not use keys tied to paid projects.
+
+PromoCut requests one combined four-scene storyboard and marketing pack from the first available service below. Errors, invalid structured output or quota exhaustion can send the same request to the next configured provider. Configure only providers approved for the material. Changes to the model IDs outside this list disable the corresponding adapter.
+
+1. [Google AI Studio keys](https://aistudio.google.com/apikey) · [Gemini 3.1 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite) supports structured JSON. [Free tier pricing and data use](https://ai.google.dev/gemini-api/docs/pricing) indicate that inputs and outputs may be used for product improvement. Keep confidential material offline.
+2. [Groq keys](https://console.groq.com/keys) · openai/gpt-oss-20b supports [strict structured output](https://console.groq.com/docs/structured-outputs) with [free plan limits](https://console.groq.com/docs/rate-limits). [Groq data controls](https://console.groq.com/docs/your-data) describe possible temporary retention for reliability or abuse review and optional zero data retention.
+3. [OpenRouter keys](https://openrouter.ai/settings/keys) · [openrouter/free](https://openrouter.ai/docs/guides/routing/routers/free-router) filters free models by requested features. [Privacy settings and policy](https://openrouter.ai/docs/guides/privacy/data-collection) describe upstream provider processing, logging choices and safety exceptions. The selected processor can vary per request.
+
+The endpoint accepts descriptive text, lyrics, asset labels, artist and release metadata, style and numerical audio summaries. It never reads the media uploads. Lyrics are capped at 12,000 characters. The model can select only a measured excerpt or the current editor selection. Validate all copy before publication. Remote results are cached in process memory by request hash for ten minutes or until shutdown. Stop the server to clear the cache immediately. The network timeout is 35 seconds per attempt with two retries on server errors. A 429 skips that provider for one minute. No remote connectivity tests run at startup.
+
+
+## Local setup
+
+1. Keep an existing .env file intact. If missing, create it from .env.example in the same folder as server.mjs.
+2. Open .env privately in a text editor. Enter the Google key in GEMINI_API_KEY. Optionally add GROQ_API_KEY and OPENROUTER_API_KEY for failover. One configured free account is enough. Never paste any secret into the browser, chat, code or screenshots.
+3. Keep GEMINI_MODEL=gemini-3.1-flash-lite, GROQ_MODEL=openai/gpt-oss-20b and OPENROUTER_MODEL=openrouter/free. These IDs were checked against the provider documentation linked above on 14 December 2026. Published free access does not guarantee quota or eligibility for a particular account or region.
+4. Confirm billing is disabled before setting FREE_ACCOUNT_CONFIRMED=true. Keep FREE_ONLY=true. Restart the server with node server.mjs. On the direction screen, request AI direction only for material you may share with all configured providers.
+5. A successful response identifies the provider. If no eligible service returns a valid plan, the endpoint returns HTTP 503. Check spelling, service availability, free quota and model eligibility. A local render is still possible. A saved project can contain a previous plan, so check that the direction matches any changes to the song.
+
+## Plan and privacy
+
+The request includes metadata and a compact summary of the music. It may include up to 64 energy samples, a section summary, and up to 12 excerpt candidates. Vocal or chorus estimates are uncertain. The service receives no audio signal, images or video. The model chooses a candidate index and explains its choice. The server resolves the index to an actual supplied start time, and rejects invalid choices. Lyric highlights must appear in the supplied text.
+
+The plan describes visual themes, emotional progression and a sequence of four shots. Each shot specifies a supported environment, camera move, transition, font family, motion strength and color. Creative notes are descriptive text. The renderer uses bounded controls and local audio timing. The APIs produce no footage. A plan with missing fields, extra properties, unsupported controls, identical environments throughout or invalid colors is rejected. Timings and technical metadata cannot be added to the plan by the model.
+
+Run node --test providers.test.mjs to check validation, excerpt bounds, media exclusion, quota handling and request deduplication. These tests use no API credentials, make no remote requests and do not verify live account access.
