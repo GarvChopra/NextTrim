@@ -21,3 +21,11 @@ FFprobe verified each downloadable MP4 at 720 × 1280 with H.264, 30 fps and 15 
 - Run `node --test providers.test.mjs` to test measured candidate bounds, media exclusion, storyboard validation and unavailable-provider handling. These are local validation and failure tests. No simulated response is used by the application.
 - Additional development runs exercised MP3 and M4A decoding, LRC timing, square and landscape export, browser storage and project deletion.
 - No live provider key was available during the tests. The walkthrough contains no claims of live AI output. Physical phone browsers, long variable-tempo recordings and every possible asset combination remain untested.
+
+## PromoCut launch update
+
+Chrome exported seven 15-second MP4s from six recordings, including electronic, hip-hop, romantic, melancholic, energetic and lo-fi inputs. Sampled four frames per video to review composition. The updated Horizon gallery clip uses Atmospheric. The original sample in samples/Horizon.mp4 uses Fantasy.
+
+The 390 × 844 run exercised local film ideas, provider status, marketplace search and favorites, Sable selection, background and template selection, a new scene take, replacement image input, cancellation and project duplication. No horizontal overflow appeared in the seven checked screens. Chrome rendered 92 motion test frames and isolated changes to individual shots. The 49-second workflow recording uses templates and accelerates encoding.
+
+All five provider tests passed with isolated mocks. Free-account confirmation was disabled during this run. Live provider responses, a production Render deployment, and actual phone hardware remain unverified.

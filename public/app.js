@@ -15,7 +15,7 @@ async function store(action,arg){
 function toast(s){clearTimeout(notice);$('aside').textContent=s;notice=setTimeout(()=>$('aside').textContent='',4800)}
 window.onunhandledrejection=e=>toast(e.reason.message||'Please try again.')
 function url(b){const u=URL.createObjectURL(b);urls.push(u);return u}
-function screen(html,home=false){$('aside').textContent='';
+function screen(html,home=false){main.querySelectorAll("audio,video").forEach(m=>m.pause());$('aside').textContent='';
  audio?.pause();cancelAnimationFrame(raf);urls.forEach(URL.revokeObjectURL);urls=[]
  document.body.className=home?'home':'';main.innerHTML=html;scrollTo(0,0)
 }
@@ -68,6 +68,9 @@ async function home(){
  const previews=[...document.querySelectorAll('.grid canvas')]
  let last=-500
  function tick(t){
+ const reel=$("#reel"),clip=reel.querySelector("video"),offset=reel.getBoundingClientRect().top
+ if(!reduced&&offset<innerHeight&&offset>-innerHeight&&clip.duration&&!clip.seeking){const target=Math.min(.99,Math.max(0,-offset/innerHeight))*clip.duration;if(Math.abs(clip.currentTime-target)>.06)clip.currentTime=target}
+
  if(!reduced){c.clearRect(0,0,1600,900)
  for(let i=0;i<96;i++){c.fillStyle='rgba(255,158,105,'+(.3+.27*Math.sin(t/1400+i))+')';c.beginPath();c.arc((i*387+t*.005)%1600,900-((i*71+t*(.01+i%4*.004))%900),.7+i%3*.55,0,7);c.fill()}}
  if(t-last>75){last=t;waveform(d.analysis.waveform,a.currentTime/32);$('#timer').textContent='0:'+String(Math.floor(a.currentTime)).padStart(2,'0')+' / 0:32'
@@ -105,7 +108,7 @@ function bindAssets(){
   toast('Footage ready · '+shots.length+' candidate shots')
  }
  if(project!==p||!e.target.isConnected)return
- images[k]=img;p.media[k]=file
+ images[k]=img;p.media[k]=file;if($("#scenes")){scenes();await save()}
  if(k==='cover'){
  const c=document.createElement('canvas').getContext('2d');c.drawImage(img,0,0,1,1)
  const rgb=[...c.getImageData(0,0,1,1).data].slice(0,3)
@@ -117,25 +120,47 @@ function bindAssets(){
  }
 }
 function create(){
- screen(`<section class=page><div class=bar><small>01 / CREATE PROJECT</small><button data-go=demo>Try Demo ↗</button></div><h2>Start with your song.</h2>
- <div class=pair><div class=panel><label id=drop>Drop your song here or choose a file<input id=audio type=file accept="audio/*,.m4a">MP3, WAV, M4A · Up to 150 MB</label><div id=info></div><audio controls></audio>
+ screen(`<section class=page><div class=bar><small>01 / CREATE PROJECT</small><button data-go=market>Browse marketplace ↗</button><button data-go=demo>Try Demo ↗</button></div><h2>Start with your song.</h2>
+ <div class=pair><div class=panel><label id=drop>Drop your song here or choose a file<input id=audio type=file accept="audio/*,.m4a">MP3, WAV, M4A · Up to 150 MB</label><div id=info></div><div id=excerpt hidden><canvas id=wave width=1200 height=60></canvas><label id=cut></label><input type=range id=startAt aria-label="Excerpt start" step=.01 min=0></div><audio controls></audio>
  <div class=pair>${field('title','Song title')+field('artist','Artist name')+field('genre','Genre')+field('mood','Mood')}</div>
  ${field('date','Release date','date')+field('link','Streaming link','url')}</div>
  <div class=panel><label>Lyrics · Optional<textarea rows=7 id=lyrics data-key=lyrics placeholder="Paste lyrics, one line at a time">${esc(p.lyrics)}</textarea></label>
  <label>Import TXT or LRC<input type=file id=lrc accept=".txt,.lrc"></label>${field('language','Language')}
  <details open><summary>Artwork & footage · Optional</summary>${assetFields()}</details>${field('instructions','Creative notes')}</div></div>
- <div class=bar><p>Media stays on this device.</p><button class=primary id=next>Creative direction →</button></div></section>`)
+ <div class=bar><p>Analysis runs in your browser. Export sends media to the rendering server.</p><button class=primary id=next>Creative direction →</button></div></section>`)
  bind();bindAssets()
+ for(const [key,choices] of Object.entries({
+  genre:['Cinematic','Electronic','Hip-hop','Lo-fi','Ambient','Pop','Rock','Anime'],
+  mood:['Romantic','Melancholic','Energetic','Dreamy','Atmospheric','Nocturnal']
+ })){
+  const list=document.createElement('datalist')
+  list.id=key+'-choices'
+  for(const choice of choices)list.append(new Option(choice,choice))
+  main.append(list)
+  $('#'+key).setAttribute('list',list.id)
+ }
  audio=$('audio')
- function info(){audio.src=url(p.song);$('#info').textContent=(p.song.name||'Sample track')+' · '+(p.song.size/1048576).toFixed(1)+' MB · '+p.analysis.duration.toFixed(1)+'s · '+p.analysis.bpm+' BPM (est.)'}
+ function info(){audio.src=url(p.song)
+ const a=p.analysis,slider=$('#startAt')
+ $('#excerpt').hidden=false
+ slider.max=Math.max(0,a.duration-p.length);slider.value=p.start
+ const display=()=>{
+ $('#cut').textContent='Start '+p.start.toFixed(2)+'s · Energy '+Math.round((a.intensity||0)*100)+'%'
+ waveform(a.waveform,audio.currentTime/a.duration,p.start/a.duration,(p.start+p.length)/a.duration)
+ }
+ slider.oninput=()=>{p.start=+slider.value;audio.currentTime=p.start;display()}
+ $('#wave').onclick=e=>{slider.value=a.duration*e.offsetX/e.target.clientWidth;slider.oninput()}
+ audio.ontimeupdate=()=>{if(slider.isConnected)display()}
+ display()
+ $('#info').textContent=(p.song.name||'Sample track')+' · '+(p.song.size/1048576).toFixed(1)+' MB · '+p.analysis.duration.toFixed(1)+'s · '+p.analysis.bpm+' BPM (est.)'}
  if(p.song)info()
  let version=0
  async function upload(file){
  if(!file)return
- let n=++version;$('#next').disabled=true;$('#info').textContent='Analyzing locally…'
+ const panel=$("#info");let n=++version;$('#next').disabled=true;$('#info').textContent='Analyzing locally…'
  try{
  if(file.size>150*1048576||!file.name.match(/\.(mp3|wav|m4a|ogg|aac|flac)$/i))throw Error()
- const a=await analyze(file);if(a.duration<1||n!==version)throw Error()
+ const a=await analyze(file);if(!panel.isConnected)return; if(a.duration<1||n!==version)throw Error()
  p.analysis=a;p.pack=null;p.song=file;p.demo=false;p.start=a.start;p.length=Math.min(15,a.duration);p.lines=[];p.exports={};if(!p.title)$('#title').value=p.title=file.name.replace(/\.[^.]+$/,'');info()
  }catch{if(n===version){toast('Invalid audio. Choose a playable song of at least 1 second, up to 150 MB.');$('#info').textContent='';if(p.song)info()}}
  finally{if(n===version&&$('#next'))$('#next').disabled=false}
@@ -148,9 +173,9 @@ function create(){
  if(p.original!==p.lyrics||!p.lines.length)p.lines=parse(p.lyrics,p.analysis.duration)
  p.original=p.lyrics;p.pack=null
  const tone=emotion(p.mood+' '+p.lyrics)
- p.anime=worlds[tone]||(p.analysis.bpm>135?'Action':p.analysis.bpm<90?'Romantic':'Melancholic')
+ if(!p.selectedTemplate)p.anime=worlds[tone]||(p.analysis.bpm>135?'Action':p.analysis.bpm<90?'Romantic':'Melancholic')
  let hint=p.genre+' '+p.mood
- p.style=/anime/i.test(hint)?'Anime Cinematic':/dance|rock|fast|energetic/i.test(hint)?'Energetic':/pop|love|soft|romantic/i.test(hint)?'Dreamy':/electro|techno/i.test(hint)?'Futuristic':/jazz|retro/i.test(hint)?'Vintage film':p.style
+ if(!p.selectedTemplate)p.style=/anime/i.test(hint)?'Anime Cinematic':/dance|rock|fast|energetic/i.test(hint)?'Energetic':/pop|love|soft|romantic/i.test(hint)?'Dreamy':/electro|techno/i.test(hint)?'Futuristic':/jazz|retro/i.test(hint)?'Vintage film':p.style
  direction()
  }
 }
@@ -187,7 +212,7 @@ function dimensions(px){
  const long=Math.round(px*16/9)
  return p.ratio==='9:16'?[px,long]:p.ratio==='1:1'?[px,px]:[long,px]
 }
-async function save(){await store('put',p)}
+async function save(){p.updated=Date.now();await store('put',p)}
 async function editor(){
  screen(`<section class="page edit"><div class=bar><small>03 / STUDIO · ${p.demo?'SAMPLE · ':''}${esc(p.title)}</small>
  <div class=row><button id=save>Save project</button><button id=results>Campaign & copy →</button><button id=export class=primary>Export MP4 ↗</button></div></div>
@@ -197,22 +222,35 @@ async function editor(){
  ${treatment('Treatment')+select('lyricStyle','Lyric motion',['Editorial','Kinetic','Atmospheric'])}
  <div class=row><button id=timing>Lyric timing (${p.lines.length})</button><button data-go=edit>Edit song & lyrics</button></div>
  <details><summary>Change artwork & footage</summary>${assetFields()}</details>
- <button id=direct>← Creative direction</button></div>
+ <button data-go=market>Marketplace ↗</button><br><br><button id=direct>← Creative direction</button></div>
  <div class="stage panel"><canvas id=preview></canvas><canvas width=1200 height=60 id=wave></canvas><audio controls></audio>
  <div class=bar><code id=clock></code><button id=suggest>Use suggested highlight</button></div>
  <input id=scrub aria-label="Excerpt start" type=range step=.01 min=0>
  <div class=row><button id=here>Start at playhead</button><button id=play>▶ Play excerpt</button></div></div>
  <div class=panel>${select('ratio','Aspect ratio',['9:16','1:1','16:9'])+select('length','Duration in seconds',[...new Set([15,30,p.length])].filter(n=>n<=p.analysis.duration))+select('resolution','Resolution (px)',[720,1080])+select('font','Typeface',['Auto','Georgia','Arial','Impact','Courier New'])+field('color','Accent','color')+field('intensity','Motion intensity','range')}
  <details><summary>Release details</summary>${field('cta','Call to action')+field('date','Date','date')+field('link','Streaming link')}</details>
- <button class=outline id=all>Export core campaign</button></div></div></section>`)
+ <button class=outline id=all>Export core campaign</button></div></div><h3>Storyboard</h3><div id=scenes></div></section>`)
  audio=$('audio');audio.src=url(p.song);await loadImages();if(!$('#preview'))return
  const cv=$('#preview'),scrub=$('#scrub'),a=audio; $('#wave').onclick=e=>a.currentTime=p.analysis.duration*e.offsetX/e.target.clientWidth
  function sync(){
  ;[cv.width,cv.height]=dimensions(450)
  scrub.max=Math.max(0,p.analysis.duration-p.length);scrub.value=p.start=Math.max(0,Math.min(p.start,+scrub.max));a.currentTime=p.start
- document.querySelectorAll('[data-f]').forEach(el=>{el.className=el.dataset.f===p.format?'active':'';el.onclick=()=>{p.format=el.dataset.f;sync();if(p.format==='Lyric'&&!p.lines.length)toast('Add lyrics in Edit song & lyrics.')}})
+ document.querySelectorAll('[data-f]').forEach(el=>{el.className=el.dataset.f===p.format?'active':'';el.onclick=()=>{p.format=el.dataset.f;sync();scenes();if(p.format==='Lyric'&&!p.lines.length)toast('Add lyrics in Edit song & lyrics.')}})
  }
- sync();bind(k=>{if(k==='ratio'||k==='length')sync()});bindAssets()
+ sync();scenes()
+ bind(k=>{
+  if(k==='ratio'||k==='length')sync()
+  if(k!=='intensity')scenes()
+ })
+ bindAssets()
+ const workspace=$('.edit')
+ let timer
+ workspace.onchange=event=>{
+  if(event.target.type==="file")return
+  scenes()
+  clearTimeout(timer)
+  timer=setTimeout(()=>{if(workspace.isConnected&&!busy)save()},550)
+ }
  $('#save').onclick=async()=>{await save();toast('Saved to My Projects')}
  $('#direct').onclick=direction;$('#results').onclick=results
  $('#timing').onclick=timing
@@ -297,27 +335,120 @@ function results(){
  const pack=p.pack||offline(),downloads=[]
  const items=[['YouTube titles',pack.titles.join('\n')],['YouTube description',pack.description],['Hashtags',pack.hashtags],['Instagram caption',pack.caption]]
  screen(`<section class=page><div class=bar><small>04 / CAMPAIGN · ${p.demo?'SAMPLE':''}</small><button data-go=studio>← Back to editor</button></div><h2>${esc(p.title)}</h2>
- <div class=grid>${Object.entries(p.exports).map(([k,{file,width,height,length}])=>{const src=URL.createObjectURL(file);downloads.push(src);return `<div><video controls playsinline src="${src}"></video><strong>${names[formats.indexOf(k)]}</strong><code>${width} × ${height} · ${length.toFixed(1)}s</code><div class=row><a href="${src}" download="PromoCut-${k}.mp4">Download ↓</a><button data-edit=${k}>Edit</button><button data-redo=${k}>Regenerate</button></div></div>`}).join('')}</div>
+ <div class=grid>${Object.entries(p.exports).map(([k,{file,width,height,length}])=>{const src=URL.createObjectURL(file);downloads.push(src);return `<div><video controls playsinline preload="metadata" src="${src}"></video><strong>${names[formats.indexOf(k)]}</strong><code>${width} × ${height} · ${width===height?"1:1":width>height?"16:9":"9:16"} · Ready · ${length.toFixed(1)}s</code><div class=row><a href="${src}" download="PromoCut-${k}.mp4">Download ↓</a><button data-edit=${k}>Edit</button><button data-redo=${k}>Regenerate</button></div></div>`}).join('')}</div>
  ${Object.keys(p.exports).length?'':'<p>Export a video in the studio to add it here.</p>'}
  <small>MARKETING COPY / ${esc(pack.provider)}</small><div class=pair>${items.map(([name,value])=>`<div><div class=bar><h3>${name}</h3><button class=copy>Copy</button></div><textarea rows=6>${esc(value)}</textarea></div>`).join('')}</div></section>`)
  urls=downloads;main.querySelectorAll('.copy').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(b.parentElement.nextElementSibling.value);toast('Copied')})
  main.querySelectorAll('[data-edit],[data-redo]').forEach(b=>b.onclick=async()=>{p.format=b.dataset.edit||b.dataset.redo;await editor();if(b.dataset.redo)render([p.format])})
 }
 async function projects(){
- const rows=await store('getAll')
- screen(`<section class=page><small>ON THIS DEVICE</small><h2>My Projects</h2>${rows.length?'':'<p>Save a song in the studio to find it here.</p>'}${rows.map(r=>`<div class="project bar"><strong>${esc(r.title)} · ${esc(r.artist)}</strong><div class=row><button>Open</button><button>Rename</button><button>Delete</button></div></div>`).join('')}<button class=primary data-go=create>Create project ↗</button></section>`)
+ const rows=(await store('getAll')).sort((a,b)=>(b.updated||0)-(a.updated||0))
+ screen(`<section class=page><small>ON THIS DEVICE</small><h2>My Projects</h2>${rows.length?'':'<p>Save a song in the studio to find it here.</p>'}${rows.map(r=>`<div class="project bar"><strong>${esc(r.title)} · ${esc(r.artist)}</strong><div class=row><button>Open</button><button>Rename</button><button>Delete</button><button>Duplicate</button></div></div>`).join('')}<button class=primary data-go=create>Create project ↗</button></section>`)
  main.querySelectorAll('.project').forEach((row,i)=>{
- const [open,rename,del]=row.querySelectorAll('button'),r=rows[i]
+ const [open,rename,del,duplicate]=row.querySelectorAll('button'),r=rows[i]
+ duplicate.onclick=async()=>{await store("put",{...r,id:crypto.randomUUID(),title:r.title+" copy",exports:{},updated:Date.now()});projects()}
  open.onclick=()=>{p=r;editor()}
  rename.onclick=async()=>{const name=prompt('Song title',r.title)?.trim();if(name){r.title=name;r.pack=null;await store('put',r);if(p?.id===r.id)p=r;projects()}}
  del.onclick=async()=>{if(confirm('Delete this project, its media and local exports?')){await store('delete',r.id);if(p?.id===r.id){p=null;images={}}projects()}}
  })
 }
+async function settings(){
+ screen('<section class=page><small>SETTINGS</small><h2>AI connections</h2><div id=health>Checking server…</div><button class=outline data-go=settings>Refresh</button></section>')
+ const status=await (await fetch('/health')).json()
+ if(!$('#health'))return
+ $('#health').innerHTML=`<p>${esc(status.active)} · ${status.offline?'Offline mode':status.fallback?'Fallback in use':'Online mode'} · ${status.cacheHits} cached responses</p>
+ ${status.providers.map(v=>`<section class=project><h3>${esc(v.name)} · ${esc(v.status)}</h3><code>${esc(v.model)} · ${v.configured?'Configured':'Key missing'} · ${v.available?'Available':'Unavailable'}</code>
+ <p>${v.requests} requests · ${v.rateLimits} rate limits · Last success ${v.lastSuccess?new Date(v.lastSuccess).toLocaleString():'—'} · Reported tokens ${v.tokens??'—'} ${v.retryAt?'· Retry after '+new Date(v.retryAt).toLocaleString():''}</p></section>`).join('')}
+ <p>Server totals since restart. Remaining provider credits are unknown.</p>`
+}
+function ideas(){
+ screen(`<section class="page ideas"><small>QUICK IDEA MACHINE</small><h2>What’s the story?</h2>
+ <form id=brief><label>Project<select id=kind><option value=song>Song</option><option value=film>Film</option></select></label>
+ <label>Title or topic<textarea required id=topic maxlength=300 placeholder="A midnight train through a city of memories"></textarea></label>
+ <div class=row><button class=primary type=submit>Generate with AI ↗</button><button type=button id=local>Use templates</button></div>
+ <p>AI sends your topic to configured providers. Templates run in your browser.</p></form><div id=ideas></div></section>`)
+ const form=$('#brief')
+ async function generate(remote){
+ const topic=$('#topic').value.trim(),kind=$('#kind').value
+ if(!topic)return toast('Enter a topic first.')
+ const out=$('#ideas')
+ let pack
+ if(remote){
+ if(!confirm('Send this topic to configured Gemini, Groq or OpenRouter providers? They may retain inputs.'))return
+ form.inert=true;out.textContent='Writing campaign copy…'
+ try{pack=await (await post('/idea',JSON.stringify({topic,kind}))).json()}
+ catch{toast('AI unavailable. Showing local templates.')}
+ finally{form.inert=false}
+ }
+ if(!out.isConnected)return
+ const film=kind==='film'
+ pack??={provider:'Local templates',titles:[topic,topic+' | '+(film?'Official trailer':'First listen'),(film?'A first look at ':'The sound of ')+topic,topic+' — Behind the scenes',topic+' | '+(film?'Film preview':'Lyric teaser')],description:(film?'Watch the first scenes from ':'Listen to a preview of ')+topic+'. What stayed with you?',hashtags:(film?'#Film #Trailer ':'#Music #FirstListen ')+topic.split(/\s+/).filter(x=>x.length>3).slice(0,3).map(x=>'#'+x.replace(/[^\p{L}\p{N}]/gu,'')).join(' ')}
+ out.innerHTML='<small>'+esc(pack.provider)+'</small>'+[['YouTube titles',pack.titles.join('\n')],['Description',pack.description],['Hashtags',pack.hashtags]].map(([k,v])=>`<div class=bar><h3>${k}</h3><button>Copy</button></div><textarea rows="${k==='YouTube titles'?5:2}">${esc(v)}</textarea>`).join('')
+ out.querySelectorAll('button').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(b.parentElement.nextElementSibling.value);toast('Copied')})
+ }
+ form.onsubmit=e=>{e.preventDefault();generate(true)}
+ $('#local').onclick=()=>generate(false)
+}
+const libraryCache=new Map()
+async function browse(){
+ const {marketplace}=await import('./library.js')
+ screen('')
+ await marketplace({main,hasSong:!!p?.song,choose:async item=>{
+ if(item.song){
+ const a=libraryCache.get(item.title)||await analyze(item.song)
+ if(item.tempo && a.bpm!==item.tempo){
+  a.bpm=item.tempo
+  a.beats=Array.from({length:Math.ceil(a.duration*a.bpm/60)},(_,i)=>60*i/a.bpm)
+ }
+ libraryCache.set(item.title,a)
+ p={...fresh(),...item,media:item.cover?{cover:item.cover}:{},analysis:a,start:a.start,length:Math.min(15,a.duration)}
+ delete p.cover
+ return create()
+ }
+ p??=fresh()
+ if(item.background)p.media.background=item.background
+ else if(item.footage){
+ const video=await media('footage',item.footage)
+ p.shots=await inspect(video);p.media.footage=item.footage;p.format='Cinematic'
+ }else{Object.assign(p,item);p.selectedTemplate=true}
+ if(p.song)return editor()
+ create();toast('Added to your draft. Choose a song.')
+ }})
+}
+function scenes(){
+ const panel=$('#scenes')
+ if(!panel)return
+ panel.innerHTML=''
+ plan(p).forEach((scene,i)=>{
+ const card=document.createElement('div')
+ card.innerHTML=`<button class=shot><canvas width=220 height=160></canvas>${scene.at.toFixed(1)}s · ${esc(scene.ai?.theme||scene.environment)}</button><button class=variant>New take ↻</button><label>Replace image<input type=file accept="image/png,image/jpeg,image/webp"></label>`
+ panel.append(card)
+ const key='scene'+i
+ const time=(scene.at+scene.next)/2
+ draw(card.querySelector('canvas'),p,time,images)
+ card.querySelector('.shot').onclick=()=>audio.currentTime=time
+ card.querySelector('.variant').onclick=()=>{
+ p.variations??=[0,0,0,0];p.variations[i]++
+ audio.currentTime=time;scenes();save()
+ }
+ card.querySelector('input').onchange=async e=>{
+ const f=e.target.files[0]
+ if(!f||f.size>15*1048576)return toast('Select an image up to 15 MB.')
+ const img=await media(key,f)
+ if(!card.isConnected)return
+ p.media[key]=f;images[key]=img;audio.currentTime=time;scenes();save()
+ }
+ })
+}
+
 document.onclick=async e=>{
  const b=e.target.closest('[data-go]');if(!b||busy)return
  switch(b.dataset.go){
  case 'demo':p=await demo();p.format=b.dataset.format||'Audio';if(b.dataset.format)p.style=styles[[0,1,4,2][formats.indexOf(p.format)]];editor();break
  case 'showcase':if(!$('#showcase'))home();$('#showcase').scrollIntoView({behavior:'smooth'});break
+ case 'ideas':ideas();break
+ case 'market':browse();break
+ case 'settings':settings();break
  case 'projects':projects();break
  case 'home':home();break
  case 'edit':create();break
@@ -326,5 +457,3 @@ document.onclick=async e=>{
  }
 }
 home()
-
-

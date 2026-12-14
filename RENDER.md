@@ -1,4 +1,4 @@
-# Deploy TrackCut on Render
+# Deploy PromoCut on Render
 
 Create a [Render Web Service](https://render.com/docs/web-services) from the main branch and select the [Docker runtime](https://render.com/docs/docker). Use the repository root and the included Dockerfile. Leave the Docker Command override empty so the image runs node server.mjs. The image installs FFmpeg and FFprobe alongside Node 24.
 

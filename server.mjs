@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url'
 import {spawn,execFile} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
 import {promisify} from 'node:util'
-import {campaign} from './providers.mjs'
+import {campaign,health,idea} from './providers.mjs'
 
 const root=fileURLToPath(new URL('.',import.meta.url))
 if(existsSync(join(root,'.env'))) process.loadEnvFile(join(root,'.env'))
@@ -140,12 +140,18 @@ http.createServer(async(req,res)=>{
     const origin=allowedOrigins.get(host)
     requireOK(origin,'Invalid host',403)
     const {pathname:path,searchParams:q}=new URL(req.url,origin)
+    if(path==='/health' && ['HEAD','GET'].includes(req.method))return res.end(JSON.stringify(health()))
     if(['HEAD','GET'].includes(req.method))return await serve(req,res,path)
     requireOK(req.method==='POST' && (!req.headers.origin || req.headers.origin===origin) && req.headers['sec-fetch-site']!=='cross-site','Same-origin requests only',403)
     let result
     if(path==='/begin')result=await begin(req,q)
     else if(['/frame','/finish','/cancel'].includes(path))result=await handleJob(req,res,path,q)
-    else if(path==='/ai')result=await campaign(JSON.parse((await body(req,64000)).toString()))
+    else if(path==='/ai'||path==='/idea'){
+      const raw=await body(req,path==='/ai'?64000:8192)
+      let input
+      try{input=JSON.parse(raw.toString())}catch{requireOK(false,'Invalid JSON')}
+      result=await (path==='/ai'?campaign(input):idea(input))
+    }
     else requireOK(false,'Unknown endpoint',404)
     if(!res.writableEnded)res.end(JSON.stringify(result))
   }catch(e){
@@ -153,4 +159,4 @@ http.createServer(async(req,res)=>{
     res.statusCode=e.status||500
     res.end(JSON.stringify({error:e.status?e.message:'Local request failed. Check the inputs and FFmpeg installation.'}))
   }
-}).listen(port,renderHost?'0.0.0.0':'127.0.0.1',()=>console.log('TrackCut listening on port '+port))
+}).listen(port,renderHost?'0.0.0.0':'127.0.0.1',()=>console.log('PromoCut listening on port '+port))

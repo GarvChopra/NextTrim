@@ -62,3 +62,64 @@ test('Offline guard and quota exhaustion never produce a substitute AI plan',asy
   await assert.rejects(campaign(input),{status:503})
   assert.equal(request.mock.callCount(),3)
 })
+
+async function freeFixture(t,suffix){
+  const original={...process.env}
+  t.after(()=>{process.env=original})
+  process.env.FREE_ONLY='true'
+  process.env.FREE_ACCOUNT_CONFIRMED='true'
+  for(const name of ['GEMINI','GROQ','OPENROUTER']){
+    process.env[name+'_API_KEY']='unit-test-private-key'
+    delete process.env[name+'_MODEL']
+  }
+  return import('./providers.mjs?test='+suffix)
+}
+
+test('Quick film idea respects provider Retry-After, tracks reported tokens and reuses copy',async t=>{
+  const {idea,health}=await freeFixture(t,'quick')
+  const fixture={titles:['a','b','c','d','e'],description:'description',hashtags:'#film'}
+  const request=t.mock.method(globalThis,'fetch',async (url,opts)=>{
+    if(url.includes('googleapis'))return new Response('',{status:429,headers:{'Retry-After':'120'}})
+    const body=JSON.parse(opts.body)
+    assert.deepEqual(JSON.parse(body.messages[1].content),{topic:'night train',kind:'film'})
+    assert.equal(body.response_format.json_schema.name,'idea')
+    return Response.json({usage:{total_tokens:120},choices:[{message:{content:JSON.stringify(fixture)}}]})
+  })
+  assert.equal(health().providers[0].status,'Not tested')
+  await assert.rejects(idea({topic:' ',kind:'song'}),{status:400})
+  assert.equal(request.mock.callCount(),0)
+  const args={topic:' night  train ',kind:'Film',audio:'ignored'}
+  const before=Date.now()
+  assert.deepEqual(await idea(args),{...fixture,provider:'Groq'})
+  await idea({...args,topic:'night train'})
+  const h=health()
+  assert.ok(Date.parse(h.providers[0].retryAt)>=before+120000)
+  assert.equal(h.providers[0].rateLimits,1)
+  assert.equal(h.providers[0].tokens,null)
+  assert.equal(h.providers[1].tokens,120)
+  assert.ok(Date.parse(h.providers[1].lastSuccess)>=before)
+  assert.equal(h.fallback,true)
+  assert.equal(h.active,'Groq')
+  assert.equal(h.cacheHits,1)
+  assert.equal(request.mock.callCount(),2)
+  assert.ok(!JSON.stringify(h).includes('unit-test-private-key'))
+})
+
+test('Unsafe model overrides, disabled billing guard and HTTP date cooldown',async t=>{
+  const {idea,health}=await freeFixture(t,'guard')
+  process.env.GEMINI_MODEL='unrecognized'
+  process.env.GROQ_MODEL='unrecognized'
+  process.env.FREE_ONLY='false'
+  const retry=new Date(Date.now()+90000).toUTCString()
+  const request=t.mock.method(globalThis,'fetch',async ()=>new Response('',{status:503,headers:{'Retry-After':retry}}))
+  assert.equal(health().offline,true)
+  const args={topic:'rain',kind:'song'}
+  await assert.rejects(idea(args),{status:503})
+  assert.equal(request.mock.callCount(),0)
+  process.env.FREE_ONLY='true'
+  assert.equal(health().active,'OpenRouter')
+  await assert.rejects(idea(args),{status:503})
+  assert.equal(Date.parse(health().providers[2].retryAt),Date.parse(retry))
+  await assert.rejects(idea({...args,topic:'other'}),{status:503})
+  assert.equal(request.mock.callCount(),1)
+})

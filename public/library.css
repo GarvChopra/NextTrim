@@ -1,0 +1,41 @@
+#market{max-width:1720px;padding:56px 6vw 100px;margin:auto;color:#f8f4ed}
+#market .lib-top,#market .lib-nav,#market .lib-filters,#market .lib-action{display:flex;align-items:center;gap:18px}
+#market .lib-top{justify-content:space-between;flex-wrap:wrap;margin-bottom:28px}
+#market h2{font:normal clamp(45px,5.7vw,92px)/1 'Times New Roman',serif;letter-spacing:-.055em;margin:12px 0}
+#market .lib-nav{border-bottom:1px solid #fff2;gap:28px}
+#market .lib-nav button{font-size:16px;padding:15px 0;color:#beb8b7;border-bottom:2px solid transparent}
+#market .lib-nav button[aria-pressed=true]{border-color:#ff5033;color:white}
+#market .lib-tools{display:grid;grid-template-columns:1fr minmax(160px,23%) minmax(135px,18%);gap:12px}
+#market .lib-tools>*{margin:0;border:1px solid #fff2;background:#171617;border-radius:8px;padding:14px;font-size:14px;min-width:0;color:#efebe6}
+#market .lib-filters{margin:18px 0;gap:6px;flex-wrap:wrap}
+#market .lib-filters button{border-radius:24px;padding:9px 14px;color:#c3bdba;font-size:13px;font-weight:500}
+#market .lib-filters button[aria-pressed=true]{background:#eee8df;color:#130c08}
+#market .lib-filters button:hover,#market .lib-nav button:hover{color:#ff684e}
+#market .lib-note{font-size:14px;color:#bcb4af;margin:25px 0 18px}
+#lib-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:38px 22px}
+#lib-list>p{grid-column:1/-1;padding:50px 0;text-align:center}
+#market .lib-item{position:relative;min-width:0;border-bottom:1px solid #ffffff24;padding-bottom:16px}
+#market .lib-art{width:100%;position:relative;display:block;aspect-ratio:1.35;overflow:hidden;border-radius:9px;text-align:left;background:#201919}
+#market .lib-art :is(img,video){width:100%;height:100%;position:absolute;inset:0;object-fit:cover;transition:transform .55s ease}
+#market .lib-art:hover :is(img,video){transform:scale(1.055)}
+#market .lib-art span,#market .lib-fav{display:grid;place-items:center;position:absolute;left:14px;bottom:13px;color:white;background:#0d0c0da8;backdrop-filter:blur(9px);border:1px solid #fff4;width:42px;height:42px;border-radius:50%;font:15px Arial}
+#market .lib-fav{left:auto;bottom:auto;top:12px;right:12px;font-size:22px}
+#market .lib-art:hover span,#market .lib-fav[aria-pressed=true]{background:#e63b25;color:#fff}
+#market .lib-art code{position:absolute;right:14px;bottom:15px;font:13px monospace;background:#0b0909bb;color:white;padding:5px 7px;border-radius:4px}
+#market .lib-meta{font-size:14px;line-height:1.6;color:#c9c3c0}
+#market h3{font:normal 30px/1.1 'Times New Roman',serif;letter-spacing:-.035em;margin:17px 0 6px;color:#fff9ef}
+#market .lib-action{margin-top:14px;justify-content:space-between;flex-wrap:wrap;gap:9px}
+#market .lib-action span{font-size:12px;font-weight:400;color:#b1a8a6}
+#market .lib-use{color:#ff775f;font-size:14px;font-weight:600}
+#market .lib-use:hover{color:white}
+#market .lib-modal{position:fixed;padding:22px 30px 28px;width:min(510px,94vw);max-height:94svh;margin:auto}
+#market .lib-modal::backdrop{background:#070606da}
+#market .lib-close{position:absolute;right:20px;top:20px;font-size:28px}
+#market .lib-body h3{margin:6px 0 20px}
+#market .lib-media :is(img,video,canvas){display:block;max-height:48svh;max-width:100%;margin:auto;border-radius:7px}
+#market .lib-body p{margin:12px 0;font-size:14px}
+#market .lib-body .lib-use{background:#f33e28;color:white;padding:12px 22px;border-radius:25px}
+@media(max-width:1100px){#lib-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:840px){#lib-list{grid-template-columns:1fr 1fr;gap:25px 14px}#market{padding:36px 5vw}#market .lib-top{gap:4px;margin-bottom:20px}#market .lib-tools{grid-template-columns:1fr 1fr}#lib-search{grid-column:1/-1}}
+@media(max-width:580px){#market .lib-nav{width:100%;justify-content:space-between;gap:5px}#market .lib-nav button{font-size:15px}#market .lib-filters button{padding:7px 9px;font-size:12px}#market .lib-art{aspect-ratio:.95}#market .lib-meta{font-size:12px;min-height:110px}#market h3{font-size:23px}#market .lib-fav,#market .lib-art span{height:37px;width:37px}#market .lib-action{margin-top:5px}#market .lib-use{font-size:13px}#market .lib-tools>*{font-size:13px;padding:12px 9px}}
+@media(prefers-reduced-motion:reduce){#market .lib-art:hover :is(img,video){transform:none}}

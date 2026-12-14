@@ -1,4 +1,4 @@
-![TrackCut — One song. Endless ways to promote it.](docs/assets/banner.jpg)
+![PromoCut — One song. Endless ways to promote it.](docs/assets/banner.jpg)
 
 <p align="center">
   <img src="docs/assets/node.svg" alt="Node.js 24"> <img src="docs/assets/ffmpeg.svg" alt="FFmpeg"> <img src="docs/assets/export.svg" alt="MP4 at 30 fps">
@@ -6,13 +6,25 @@
 
 <p align="center">
   <strong>Live site · Coming soon</strong> <!-- Replace with the public deployment URL -->
-  &nbsp; · &nbsp; <a href="https://raw.githubusercontent.com/GarvChopra/PromoCut/main/docs/assets/TrackCut.mp4"><strong>Watch the 41-second demo</strong></a>
+  &nbsp; · &nbsp; <a href="https://raw.githubusercontent.com/GarvChopra/PromoCut/main/docs/assets/PromoCut.mp4"><strong>Watch the 49-second demo</strong></a>
   &nbsp; · &nbsp; <a href="#quick-start">Quick start</a>
 </p>
 
-TrackCut turns a song into short promotional videos. Pick a highlight from the waveform, time the lyrics, and export a campaign with music, artwork and release details. The same editor creates vertical, square and landscape cuts.
+PromoCut turns a song into short promotional videos. Pick a highlight from the waveform, time the lyrics, and export a campaign with music, artwork and release details. The same editor creates vertical, square and landscape cuts.
 
-[![TrackCut editing a lyric teaser and reviewing timed lines](docs/assets/editor.gif)](https://raw.githubusercontent.com/GarvChopra/PromoCut/main/docs/assets/TrackCut.mp4)
+[![PromoCut editing a lyric teaser and reviewing timed lines](docs/assets/editor.gif)](https://raw.githubusercontent.com/GarvChopra/PromoCut/main/docs/assets/PromoCut.mp4)
+
+## Quick Idea Machine
+
+Enter a song or film topic to generate five YouTube titles, a description and hashtags. Choose a configured AI provider through the automatic fallback chain or start with browser templates. The demo shows the template path.
+
+![PromoCut Quick Idea Machine](docs/assets/ideas.jpg)
+
+## Marketplace
+
+Preview eight original tracks, ten visuals and seven motion templates. Search by mood or genre, save favorites and use a track to start a new project. The collection is included for evaluation under the [project license](LICENSE).
+
+![PromoCut marketplace with music previews and mood filters](docs/assets/marketplace.jpg)
 
 ## Four cuts from the studio
 
@@ -21,7 +33,7 @@ Select a frame to open its 15-second MP4 with sound.
 | Audio teaser | Lyric teaser | Announcement | Anime cinematic |
 |:--:|:--:|:--:|:--:|
 | [![Rush](docs/assets/Rush.jpg)](https://raw.githubusercontent.com/GarvChopra/PromoCut/main/docs/assets/Rush.mp4) | [![Dawn](docs/assets/Dawn.jpg)](https://raw.githubusercontent.com/GarvChopra/PromoCut/main/docs/assets/Dawn.mp4) | [![Afterglow](docs/assets/Afterglow.jpg)](https://raw.githubusercontent.com/GarvChopra/PromoCut/main/docs/assets/Afterglow.mp4) | [![Horizon](docs/assets/Horizon.jpg)](https://raw.githubusercontent.com/GarvChopra/PromoCut/main/docs/assets/Horizon.mp4) |
-| **Rush** · Action | **Dawn** · Romantic | **Afterglow** · Melancholic | **Horizon** · Fantasy |
+| **Rush** · Action | **Dawn** · Romantic | **Afterglow** · Melancholic | **Horizon** · Atmospheric |
 
 <table><tr><td width="32%"><img src="docs/assets/lyrics.gif" width="100%" alt="Dawn kinetic typography and layered anime scenery"></td>
 <td valign="middle">
@@ -30,7 +42,7 @@ Select a frame to open its 15-second MP4 with sound.
 
 In *Dawn*, the camera drifts past the foreground character as petals cross the frame. Each line enters through a mask, with individual words picking up the scene color.
 
-Choose **Romantic, Melancholic, Cyberpunk, Fantasy or Action**. Use the included original illustrations or bring your own backgrounds, portrait and footage.
+Choose **Romantic, Melancholic, Cyberpunk, Fantasy, Action, Atmospheric or Lo-fi**. Use the included original illustrations or bring your own backgrounds, portrait and footage.
 
 For precise line timing, import an LRC file. With plain text, adjust the estimated cues against the playhead. Word emphasis is interpolated within each line.
 
@@ -40,7 +52,7 @@ For precise line timing, import an LRC file. With plain text, adjust the estimat
 
 ### Choose the moment
 
-Start with the built-in demo or upload MP3, WAV or M4A. TrackCut measures tempo, onset strength, energy and repeated phrases to suggest an excerpt. You can move the start point yourself.
+Start with the built-in demo or upload MP3, WAV or M4A. PromoCut measures tempo, onset strength, energy and repeated phrases to suggest an excerpt. You can move the start point yourself.
 
 <img src="docs/assets/home.jpg" width="78%" alt="Desktop homepage with sample player"> <img src="docs/assets/mobile.jpg" width="20%" alt="Mobile homepage">
 
@@ -76,7 +88,7 @@ Open `http://127.0.0.1:4180` in Chrome or Edge and choose **Try Demo**. On Windo
 
 ### Optional AI configuration
 
-Copy `.env.example` to `.env` beside `server.mjs`. Set at least one key from the providers below. TrackCut tries configured providers in order.
+Copy `.env.example` to `.env` beside `server.mjs`. Set at least one key from the providers below. PromoCut tries configured providers in order.
 
 | Service | Server variable | Model |
 | --- | --- | --- |
@@ -90,15 +102,21 @@ The consent prompt covers lyrics, metadata, notes and analysis summaries. Audio 
 
 ## Architecture
 
-![TrackCut pipeline from Web Audio through Canvas and FFmpeg to saved campaigns](docs/assets/architecture.svg)
+![PromoCut pipeline from Web Audio through Canvas and FFmpeg to saved campaigns](docs/assets/architecture.svg)
 
 The preview and export share a frame renderer. IndexedDB stores project state. The Node server queues one encode at a time. [Architecture notes](ARCHITECTURE.md) · [Test results](TEST_RESULTS.md)
+
+## Known limitations
+
+Use **Settings** to check provider status, recent failures and request counts since restart. Provider token totals appear only when reported. The app cannot establish account billing status or remaining credits.
+
+Tempo can land at half or double speed on syncopated recordings. Marketplace tracks use their curated BPM. Vocal and chorus indicators are estimates. Each storyboard shot can receive an alternate take or replacement image. Motion textures occupy the footage slot. The server handles one export at a time.
 
 ## Intellectual Property & Licensing
 
 Copyright © 2026 Garv Chopra. All Rights Reserved.
 
-TrackCut is publicly visible for demonstration and evaluation. The [proprietary evaluation license](LICENSE) permits reviewers to inspect and run an unmodified local copy solely for assessment. Unauthorized commercial use, redistribution, modification, republication and reuse of original TrackCut material are prohibited. Ownership remains with Garv Chopra, subject to applicable assessment terms. Third-party materials retain their own terms.
+PromoCut is publicly visible for demonstration and evaluation. The [proprietary evaluation license](LICENSE) permits reviewers to inspect and run an unmodified local copy solely for assessment. Unauthorized commercial use, redistribution, modification, republication and reuse of original PromoCut material are prohibited. Ownership remains with Garv Chopra, subject to applicable assessment terms. Third-party materials retain their own terms.
 
 ## Credits
 

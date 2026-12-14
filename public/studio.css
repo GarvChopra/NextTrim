@@ -1,0 +1,73 @@
+header nav{gap:clamp(12px,2vw,34px)}
+header nav button{white-space:nowrap}
+header nav button:first-child{color:#ff8069}
+#hero{overflow:hidden}
+#hero video{transform-origin:72% center}
+#reel{height:200svh;margin:10vh 0}
+#reel>div{position:sticky;top:0;height:100svh;display:grid;place-items:center;overflow:hidden}
+#reel video{position:absolute;width:100%;height:100%;object-fit:cover;opacity:.68}
+#reel h2{position:relative;font-size:clamp(42px,8vw,136px);text-shadow:0 3px 24px #0009}
+.page{animation:rise .38s ease-out}
+.page h2{line-height:1.04}
+.page label{font-weight:500;letter-spacing:.02em}
+.page :is(input,textarea,select){transition:border-color .2s;background:#18181a}
+:focus-visible{outline:2px solid #ff7964;outline-offset:3px}
+#drop{display:grid;place-items:center;min-height:190px;background:linear-gradient(90deg,#110706eb,#210b0a85),url(/stage.jpg) center/cover;color:white;font-size:18px}
+#drop:hover{border-color:#ff704e}
+#info{color:#e9d5cd;font-size:14px;overflow-wrap:anywhere}
+#info:has(+ #excerpt[hidden]):not(:empty){animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:.45}}
+#excerpt #wave{width:100%;height:60px}
+#cut{margin-bottom:3px}
+#scenes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+#scenes canvas{display:block;width:100%;max-height:190px;object-fit:contain;background:#151515;margin-bottom:12px}
+.shot{width:100%;overflow-wrap:anywhere}
+.variant{display:block;margin:14px auto;color:#ff826a}
+#scenes input{max-width:100%}
+#brief p{margin-top:20px;font-size:13px}
+.ideas{display:grid;grid-template-columns:1fr 1fr;gap:18px 6vw}
+.ideas>h2,.ideas>small{grid-column:1/-1}
+#brief textarea{min-height:155px}
+#ideas textarea{min-height:65px}
+#ideas:empty{background:url(/moon.jpg) center 34%/cover;min-height:350px;border-radius:12px}
+#health .project{border-color:#fff2}
+#health code{overflow-wrap:anywhere}
+.project{transition:background .2s}
+.project:hover{background:#171516}
+#concept summary{color:#ff9984}
+#concept details p{margin:10px 0;font-size:14px}
+.grid video{border-radius:8px}
+#showcase canvas{border-radius:5px}
+@media(min-width:901px){
+ .page:not(.edit)>.pair>.stage{position:sticky;top:6vh;align-self:start}
+ .page:not(.edit)>.pair>.stage canvas{max-height:68vh}
+ .primary:hover{transform:translateY(-3px)}
+ article em{transition:letter-spacing .55s}
+ article em:hover{letter-spacing:-.03em}
+}
+@media(max-width:1000px){
+ header{flex-wrap:wrap;height:auto;min-height:112px;padding:12px 4vw;gap:10px}
+ header nav{order:3;width:100%;justify-content:space-between}
+ #hero{padding-top:135px}
+}
+@media(max-width:680px){
+ header nav{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
+ header nav button{font-size:12px}
+ #hero{min-height:790px}
+ .ideas{display:block}
+ #scenes{grid-template-columns:1fr 1fr}
+ .edit .bar .row{gap:10px}
+ .edit .bar button{font-size:12px}
+ .page .row{flex-wrap:wrap}
+ #reel video{object-position:72% center}
+}
+@media(prefers-reduced-motion:no-preference){
+ @supports(animation-timeline:view()){
+ #hero video{animation:drift linear both;animation-timeline:view();animation-range:exit 0% exit 100%}
+ #showcase h2,.thirds h3{animation:unveil linear both;animation-timeline:view();animation-range:entry 0% entry 80%}
+ #showcase .grid button:nth-child(even){animation-range:entry 4% entry 48%}
+ }
+}
+@keyframes drift{to{transform:translateY(20%) scale(1.16)}}
+@keyframes unveil{from{clip-path:inset(0 0 100%);transform:translateY(30px)}to{clip-path:inset(0);transform:none}}
+@media(prefers-reduced-motion:reduce){#reel{height:auto}#reel>div{height:60vh}*{transition:none!important}}
