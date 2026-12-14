@@ -13,7 +13,14 @@ async function store(action,arg){
  return new Promise((ok,no)=>{tx.oncomplete=()=>ok(req.result);tx.onabort=()=>no(tx.error)})
 }
 function toast(s){clearTimeout(notice);$('aside').textContent=s;notice=setTimeout(()=>$('aside').textContent='',4800)}
-window.onunhandledrejection=e=>toast(e.reason.message||'Please try again.')
+window.addEventListener('unhandledrejection',event=>{
+ const error=event.reason
+ // Other scripts can reject promises in this window. Only report studio failures here.
+ const frames=String(error?.stack||'').split('\n').slice(1)
+ const modules=['app.js','motion.js','engine.js','library.js','footage.js']
+ if(!frames.some(frame=>modules.some(file=>frame.includes(location.origin+'/'+file+':'))))return
+ toast(error instanceof TypeError?'Something went wrong. Please retry the action.':error.message||'Please try again.')
+})
 function url(b){const u=URL.createObjectURL(b);urls.push(u);return u}
 function screen(html,home=false){main.querySelectorAll("audio,video").forEach(m=>m.pause());$('aside').textContent='';
  audio?.pause();cancelAnimationFrame(raf);urls.forEach(URL.revokeObjectURL);urls=[]
@@ -59,11 +66,28 @@ async function home(){
  const a=audio=new Audio('/demo.wav'),cv=$('#dust'),c=cv.getContext('2d'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  cv.width=1600;cv.height=900
  if(reduced){$('#hero video').autoplay=false;$('#hero video').pause()}
- $('#sound').onclick=()=>a.paused?a.play():a.pause()
+ $('#sound').onclick=async()=>{
+  if(!a.paused)return a.pause()
+  try{await a.play()}catch(error){
+   if(audio===a&&error.name!=='AbortError')toast('Could not play the demo. Check your browser audio settings.')
+  }
+ }
  $('#wave').onclick=e=>a.currentTime=e.offsetX/e.target.clientWidth*32
  a.onplay=()=>$('#sound').textContent='Ⅱ';a.onpause=()=>{if($('#sound'))$('#sound').textContent='▶'}
- await preload();const d=await demo();if(audio!==a)return
- const cover=new Image();cover.src='/cover.jpg';await cover.decode();if(audio!==a)return
+ let d
+ const cover=new Image()
+ try{
+  await preload()
+  d=await demo()
+  if(audio!==a)return
+  cover.src='/cover.jpg'
+  await cover.decode()
+ }catch(error){
+  console.error('PromoCut preview failed',error)
+  if(audio===a)toast('Demo previews could not load. Refresh to retry.')
+  return
+ }
+ if(audio!==a)return
  $('.grid').innerHTML=formats.map((f,i)=>`<button data-go="demo" data-format="${f}"><canvas width=360 height=500></canvas>▶ &nbsp;${names[i]}</button>`).join('')
  const previews=[...document.querySelectorAll('.grid canvas')]
  let last=-500
