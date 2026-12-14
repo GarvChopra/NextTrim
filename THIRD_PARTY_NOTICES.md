@@ -12,13 +12,13 @@ PromoCut's evaluation license applies to original PromoCut material. Third-party
 | [Chrome](https://www.google.com/chrome/terms/) and system fonts | Browser and platform terms | Test browser and fonts supplied by the host OS. |
 | [Shields.io](https://github.com/badges/shields/blob/master/LICENSE) | CC0-1.0 for the Shields project | Generated README badges. |
 | [OpenAI image generation](https://openai.com/policies/terms-of-use/) | Applicable service terms | Generated concert artwork, sleeve imagery, anime environments and traveler. |
-| Gemini, Groq and OpenRouter | Each provider's applicable terms | Optional remote creative direction. See [AI.md](AI.md). |
+| Gemini, Groq and OpenRouter | Each provider's applicable terms | Optional remote creative direction. See [AI.md](docs/AI.md). |
 
 Demo audio was synthesized for the project. The walkthrough captures PromoCut with its bundled sample media. Uploaded media remains subject to its own rights.
 
 ## Repository references
 
-The implementation reviewed these repositories at the revisions and under the terms described in [REPOSITORY_RESEARCH.md](REPOSITORY_RESEARCH.md). Their source, branding, fonts and media were not incorporated into PromoCut.
+The implementation reviewed these repositories at the revisions and under the terms described in [REPOSITORY_RESEARCH.md](docs/REPOSITORY_RESEARCH.md). Their source, branding, fonts and media were not incorporated into PromoCut.
 
 | Reference | Upstream license finding |
 | --- | --- |

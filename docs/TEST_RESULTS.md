@@ -24,7 +24,7 @@ FFprobe verified each downloadable MP4 at 720 × 1280 with H.264, 30 fps and 15 
 
 ## PromoCut launch update
 
-Chrome exported seven 15-second MP4s from six recordings, including electronic, hip-hop, romantic, melancholic, energetic and lo-fi inputs. Sampled four frames per video to review composition. The updated Horizon gallery clip uses Atmospheric. The original sample in samples/Horizon.mp4 uses Fantasy.
+Chrome exported seven 15-second MP4s from six recordings, including electronic, hip-hop, romantic, melancholic, energetic and lo-fi inputs. Sampled four frames per video to review composition. The updated Horizon gallery clip uses Atmospheric. The earlier local sample used Fantasy.
 
 The 390 × 844 run exercised local film ideas, provider status, marketplace search and favorites, Sable selection, background and template selection, a new scene take, replacement image input, cancellation and project duplication. No horizontal overflow appeared in the seven checked screens. Chrome rendered 92 motion test frames and isolated changes to individual shots. The 49-second workflow recording uses templates and accelerates encoding.
 

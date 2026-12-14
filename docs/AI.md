@@ -1,6 +1,6 @@
 # AI storyboards and campaign copy
 
-No network access or credentials are needed to render. The browser uses local rules if the director is disabled or unavailable. To opt in, copy .env.example to .env next to server.mjs, keep FREE_ONLY=true, and supply keys only for accounts you have verified are on free plans with billing disabled. Set FREE_ACCOUNT_CONFIRMED=true and restart Node. Never commit .env. Account status cannot be established from an API key string. Recheck provider terms before each deployment. Do not use keys tied to paid projects.
+No network access or credentials are needed to render. The browser uses local rules if the director is disabled or unavailable. To opt in, create a local .env file next to server.mjs, keep FREE_ONLY=true, and supply keys only for accounts you have verified are on free plans with billing disabled. Set FREE_ACCOUNT_CONFIRMED=true and restart Node. Never commit .env. Account status cannot be established from an API key string. Recheck provider terms before each deployment. Do not use keys tied to paid projects.
 
 PromoCut requests one combined four-scene storyboard and marketing pack from the first available service below. Errors, invalid structured output or quota exhaustion can send the same request to the next configured provider. Configure only providers approved for the material. Changes to the model IDs outside this list disable the corresponding adapter.
 
@@ -13,7 +13,7 @@ The endpoint accepts descriptive text, lyrics, asset labels, artist and release 
 
 ## Local setup
 
-1. Keep an existing .env file intact. If missing, create it from .env.example in the same folder as server.mjs.
+1. Keep an existing .env file intact. If missing, create it in the same folder as server.mjs.
 2. Open .env privately in a text editor. Enter the Google key in GEMINI_API_KEY. Optionally add GROQ_API_KEY and OPENROUTER_API_KEY for failover. One configured free account is enough. Never paste any secret into the browser, chat, code or screenshots.
 3. Keep GEMINI_MODEL=gemini-3.1-flash-lite, GROQ_MODEL=openai/gpt-oss-20b and OPENROUTER_MODEL=openrouter/free. These IDs were checked against the provider documentation linked above on 14 December 2026. Published free access does not guarantee quota or eligibility for a particular account or region.
 4. Confirm billing is disabled before setting FREE_ACCOUNT_CONFIRMED=true. Keep FREE_ONLY=true. Restart the server with node server.mjs. On the direction screen, request AI direction only for material you may share with all configured providers.

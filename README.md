@@ -88,7 +88,7 @@ Open `http://127.0.0.1:4180` in Chrome or Edge and choose **Try Demo**. On Windo
 
 ### Optional AI configuration
 
-Copy `.env.example` to `.env` beside `server.mjs`. Set at least one key from the providers below. PromoCut tries configured providers in order.
+Create a local `.env` file beside `server.mjs`. Set at least one key from the providers below. PromoCut tries configured providers in order.
 
 | Service | Server variable | Model |
 | --- | --- | --- |
@@ -98,13 +98,13 @@ Copy `.env.example` to `.env` beside `server.mjs`. Set at least one key from the
 
 Keep `FREE_ONLY=true`. Verify billing is disabled on each configured account before setting `FREE_ACCOUNT_CONFIRMED=true`. Restart the server and choose **Creative direction → Generate with AI**. Keep credentials in the ignored server environment file.
 
-The consent prompt covers lyrics, metadata, notes and analysis summaries. Audio and artwork stay out of model requests. The server defaults to loopback. On a hosted deployment, the server processes uploaded audio for exports. [Render deployment](RENDER.md). [Provider policies and limits](AI.md)
+The consent prompt covers lyrics, metadata, notes and analysis summaries. Audio and artwork stay out of model requests. The server defaults to loopback. On a hosted deployment, the server processes uploaded audio for exports. [Render deployment](docs/RENDER.md). [Provider policies and limits](docs/AI.md)
 
 ## Architecture
 
 ![PromoCut pipeline from Web Audio through Canvas and FFmpeg to saved campaigns](docs/assets/architecture.svg)
 
-The preview and export share a frame renderer. IndexedDB stores project state. The Node server queues one encode at a time. [Architecture notes](ARCHITECTURE.md) · [Test results](TEST_RESULTS.md)
+The preview and export share a frame renderer. IndexedDB stores project state. The Node server queues one encode at a time. [Architecture notes](docs/ARCHITECTURE.md) · [Test results](docs/TEST_RESULTS.md)
 
 ## Known limitations
 
@@ -126,4 +126,4 @@ The implementation draws on published techniques from these projects. Their sour
 - **Lyric timing** · [LyriMotion](https://github.com/setyaraka/LyriMotion), [Phrasync](https://github.com/jaydemks/phrasync)
 - **Art direction and sequencing** · [Lucid Motion](https://github.com/aniltanriverdiler/lucid-motion), [Music Video Maker](https://github.com/damdavid/music-video-maker), [Motion Reel](https://github.com/DeanSPN/motion-reel), [Music Video Director Skill](https://github.com/guigulaoshi/music-video-director-skill)
 
-[Implementation research](REPOSITORY_RESEARCH.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+[Implementation research](docs/REPOSITORY_RESEARCH.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)

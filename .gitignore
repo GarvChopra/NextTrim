@@ -1,9 +1,20 @@
+# Local configuration
 .env
+.env.*
+
+# Dependencies and logs
 node_modules/
 *.log
 
+# Browser tests and local recordings
+/screenshots/
+/samples/
+/Moon-Devs-Demo.mp4
+/test-results/
+/playwright-report/
+
+# Archives and OS metadata
 *.zip
 *.bundle
-.env.*
-!.env.example
-
+.DS_Store
+Thumbs.db
