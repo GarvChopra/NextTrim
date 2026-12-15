@@ -109,12 +109,5 @@ Copyright © 2026 Garv Chopra. All Rights Reserved.
 
 NextTrim is publicly visible for demonstration and evaluation. The [proprietary evaluation license](LICENSE) permits reviewers to inspect and run an unmodified local copy solely for assessment. Unauthorized commercial use, redistribution, modification, republication and reuse of original NextTrim material are prohibited. Ownership remains with Garv Chopra, subject to applicable assessment terms. Third-party materials retain their own terms.
 
-## Credits
-
-The implementation draws on published techniques from these projects. Their source code and media remain with the respective authors.
-
-- **Audio and editing** · [Muvid](https://github.com/reeleehq/muvid), [Beat Synced Edit](https://github.com/ZiadAbdelkarim/beat-synced-edit), [Remotion music visualization](https://github.com/remotion-dev/template-music-visualization)
-- **Lyric timing** · [LyriMotion](https://github.com/setyaraka/LyriMotion), [Phrasync](https://github.com/jaydemks/phrasync)
-- **Art direction and sequencing** · [Lucid Motion](https://github.com/aniltanriverdiler/lucid-motion), [Music Video Maker](https://github.com/damdavid/music-video-maker), [Motion Reel](https://github.com/DeanSPN/motion-reel), [Music Video Director Skill](https://github.com/guigulaoshi/music-video-director-skill)
 
 [Implementation research](docs/REPOSITORY_RESEARCH.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
