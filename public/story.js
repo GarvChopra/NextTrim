@@ -17,7 +17,7 @@ export function mountStory(wave){
   const intro=hero.querySelectorAll('article,footer')
   const media=gsap.matchMedia()
   let closed=false
-  const assets=['cover.jpg','dawn.jpg','traveler.webp','studio-preview.jpg'].map(src=>{
+  const assets=['dawn.jpg','traveler.webp','studio-preview.jpg','studio-mobile.jpg'].map(src=>{
     const image=new Image()
     image.src='/'+src
     return image
@@ -25,124 +25,119 @@ export function mountStory(wave){
   Promise.all(assets.map(image=>image.decode())).then(()=>{
     if(closed)return
     media.add('(prefers-reduced-motion: no-preference) and (min-height: 640px)',()=>{
-      if(window.scrollY>hero.offsetHeight||hero.offsetHeight>innerHeight+2)return
-      const [cover,sky,traveler,studio]=assets
+      if(hero.offsetHeight>innerHeight+2)return
+      const [sky,traveler,studio,phone]=assets
       const head={time:0}
-      let width,height,glow
+      let width,height
       function resize(){
         width=hero.clientWidth
         height=hero.clientHeight
-        const scale=Math.min(devicePixelRatio,width<760?1.25:1.5,2048/width)
-        canvas.width=Math.round(width*scale)
-        canvas.height=Math.round(height*scale)
-        ctx.setTransform(scale,0,0,scale,0,0)
-        glow=ctx.createRadialGradient(width/2,height/2,0,width/2,height/2,width*.58)
-        glow.addColorStop(0,"#992b1c88")
-        glow.addColorStop(1,"#17050900")
+        const density=Math.min(devicePixelRatio,width<760?1.15:1.5,2048/width)
+        canvas.width=Math.round(width*density)
+        canvas.height=Math.round(height*density)
+        ctx.setTransform(density,0,0,density,0,0)
         paint()
       }
+
       function paint(){
-        const t=head.time
-        const phase=(from,to)=>ease((t-from)/(to-from))
+        const phase=(a,b)=>ease((head.time-a)/(b-a))
         const mobile=width<760
-        const zoom=phase(0,24)
-        const signal=phase(9,27)
-        const open=phase(27,46)
-        const anime=phase(55,73)
-        const pull=phase(73,97)
-        video.style.transform='scale('+mix(1,1.48,zoom)+')'
-        for(const item of intro){
-          item.style.opacity=1-phase(0,12)
-          item.inert=t>10
-        }
-        finale.hidden=t<92
-        finale.style.opacity=phase(92,99)
+        const zoom=phase(0,38)
+        const aperture=phase(25,53)
+        const pull=phase(67,96)
+        const arrival=phase(48,68)
+        video.style.transform='scale('+mix(1,1.32,zoom)+')'
+        intro.forEach(item=>{
+          item.style.opacity=1-phase(1,17)
+          item.inert=head.time>14
+        })
+        finale.hidden=head.time<89
+        finale.style.opacity=phase(89,98)
         ctx.clearRect(0,0,width,height)
-        if(!signal)return
-        ctx.fillStyle='rgba(10,8,9,'+signal+')'
+        if(head.time<=0)return
+
+        // The bars follow the track, then join to become a full-width aperture.
+        const signal=phase(8,24)*(1-phase(29,50))
+        ctx.fillStyle='rgba(13,5,9,'+(.48*zoom+.52*pull)+')'
         ctx.fillRect(0,0,width,height)
-        ctx.globalAlpha=signal*(1-pull)
-        ctx.fillStyle=glow
-        ctx.fillRect(0,0,width,height)
-        ctx.globalAlpha=1
-        // Align the live portrait with the preview in the captured PromoCut editor.
-        const studioWidth=Math.min(width*(mobile?2.16:.95),height*1.42)
-        const studioHeight=studioWidth*9/16
-        const center=height*.46
-        const frameWidth=mix(Math.min(width*.83,height*.45),studioWidth*.166,pull)
-        const frameHeight=frameWidth*16/9
-        const cy=mix(height*.5,center+studioHeight*.016,pull)
-        const left=(width-frameWidth)/2
-        const top=cy-frameHeight/2
-        if(pull){
-          const size=frameWidth/.166
-          ctx.globalAlpha=pull
-          ctx.drawImage(studio,(width-size)/2,cy-size*.29,size,size*9/16)
-          ctx.globalAlpha=1
-        }
-        ctx.save()
-        ctx.beginPath()
-        if(open<1){
-          const count=mobile?48:144
-          const span=mix(width*.88,frameWidth,open)
-          const step=span/count
-          for(let i=0;i<count;i++){
-            const x=i/count
-            const amplitude=wave[Math.floor(x*wave.length)]||0
-            const h=mix((.012+(mobile ? .22 : .32)*amplitude**2)*height*signal,frameHeight,ease(open*1.5-x*.5))
-            ctx.rect((width-span)/2+i*step,cy-h/2,mix(step*.54,step+1,open),h)
-          }
-          const light=ctx.createLinearGradient(0,cy-height*.15,0,cy+height*.15)
-          light.addColorStop(0,'#fc301b')
-          light.addColorStop(.5,'#ffb691')
-          light.addColorStop(1,'#f32310')
+        if(signal){
+          const bars=mobile?68:184
+          const step=width/bars
+          const light=ctx.createLinearGradient(0,0,width,0)
+          light.addColorStop(0,'#ff5033')
+          light.addColorStop(.55,'#fff1cd')
+          light.addColorStop(1,'#ff7657')
           ctx.fillStyle=light
+          ctx.beginPath()
+          for(let i=0;i<bars;i++){
+            const energy=wave[Math.floor(i*wave.length/bars)]||0
+            const h=height*(.006+.27*energy**2)*signal
+            const y=height*(.5-aperture*.5)
+            ctx.rect(i*step,y-h/2,step*.53,h)
+            if(aperture)ctx.rect(i*step,height-y-h/2,step*.53,h)
+          }
           ctx.globalAlpha=signal
           ctx.fill()
           ctx.globalAlpha=1
-        }else ctx.rect(left,top,frameWidth,frameHeight)
+        }
+        if(!aperture)return
+
+        // Keep the portrait aligned with the actual preview in the studio capture.
+        const studioWidth=mobile ? Math.min(width*.94,height*.36) : Math.min(width*.96,height*1.4)
+        const w=mix(width,studioWidth*(mobile ? .61 : .166),pull)
+        const h=mix(height,studioWidth*(mobile ? 1.082 : .294),pull)
+        const centerY=height*mix(.5,mobile ? .49 : .46,pull)
+        if(pull){
+          const size=studioWidth*mix(1.16,1,pull)
+          ctx.globalAlpha=pull
+          const capture=mobile?phone:studio
+          const y=centerY-size*(mobile ? 1.35 : .296)
+          ctx.drawImage(capture,(width-size)/2,y,size,size*capture.height/capture.width)
+          ctx.globalAlpha=1
+        }
+        ctx.save()
+        ctx.translate((width-w)/2,centerY-h/2)
+        ctx.beginPath()
+        ctx.rect(0,h*(1-aperture)/2,w,h*aperture)
         ctx.clip()
-        ctx.translate(left,top)
-        ctx.scale(frameWidth/540,frameHeight/960)
-        ctx.globalAlpha=phase(28,42)
-        const camera=1+.13*phase(30,60)
-        ctx.drawImage(cover,270-480*camera,480-480*camera,960*camera,960*camera)
+        const scale=Math.max(w/sky.width,h/sky.height)*mix(1.14,1,arrival)
+        const sw=sky.width*scale,sh=sky.height*scale
+        ctx.drawImage(sky,(w-sw)*.6,(h-sh)*.44,sw,sh)
+        const figureH=h*mix(.95,.87,pull)
+        const figureW=figureH*traveler.width/traveler.height
+        ctx.globalAlpha=arrival
+        ctx.drawImage(traveler,w*mix(mobile ? .74 : .77,.55,pull)-figureW*.5,h-figureH*arrival,figureW,figureH)
         ctx.globalAlpha=1
-        if(anime){
+        const shade=ctx.createLinearGradient(0,0,w,h*.45)
+        shade.addColorStop(0,'rgba(16,9,26,.74)')
+        shade.addColorStop(1,'rgba(32,8,18,.13)')
+        ctx.fillStyle=shade
+        ctx.fillRect(0,0,w,h)
+        const size=Math.min(h*.18,w*(mobile ? .158 : .11))
+        const x=w*mix(.08,.5,pull)
+        const y=h*mix(mobile ? .34 : .46,.48,pull)
+        ctx.fillStyle='#fff5e5'
+        ctx.shadowColor='#1a061dcc'
+        ctx.shadowBlur=size*.16
+        for(const [i,line] of ['Silver on','the water'].entries()){
+          const reveal=phase(32+i*6,45+i*6)
+          const baseline=y+i*size*.94
           ctx.save()
           ctx.beginPath()
-          ctx.arc(360,380,anime*710,0,2*Math.PI)
+          ctx.rect(0,baseline+size*.21-size*1.2*reveal,w,size*1.2*reveal)
           ctx.clip()
-          ctx.drawImage(sky,-22,-50+anime*50,584,1050)
-          const w=490
-          ctx.drawImage(traveler,105-125*anime,960-w*traveler.height/traveler.width,w,w*traveler.height/traveler.width)
+          ctx.font=(i?'italic ':'')+size+'px Georgia, serif'
+          const offset=ctx.measureText(line).width*pull*.5
+          ctx.fillText(line,x-offset,baseline)
           ctx.restore()
-        }
-        if(t>37){
-          ctx.textAlign='center'
-          ctx.shadowColor='#160408'
-          ctx.shadowBlur=14
-          ctx.fillStyle='#fff7eb'
-          ctx.font='bold 82px Impact, sans-serif'
-          for(const [i,line] of ['Silver on','the water'].entries()){
-            const reveal=phase(37+i*6,45+i*6)
-            ctx.save()
-            ctx.beginPath()
-            ctx.rect(0,475+i*88-90*reveal,540,96*reveal)
-            ctx.clip()
-            ctx.fillText(line,270,468+i*88,415)
-            ctx.restore()
-          }
-          ctx.globalAlpha=phase(46,54)
-          ctx.font='bold 19px Arial'
-          ctx.fillText('S O R A   V A L E',270,85)
         }
         ctx.restore()
       }
       resize()
       const timeline=gsap.timeline({scrollTrigger:{
-        trigger:hero,start:'top top',end:()=>'+='+Math.round(innerHeight*(innerWidth<760?1.35:2.15)),
-        pin:true,scrub:.22,onRefresh:resize
+        trigger:hero,start:'top top',
+        end:()=>'+='+Math.round(innerHeight*(innerWidth<760?1.12:1.7)),
+        pin:true,scrub:.16,onRefresh:resize
       }})
       timeline.to(head,{time:100,duration:1,ease:'none',onUpdate:paint})
       return ()=>{

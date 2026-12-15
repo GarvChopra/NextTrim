@@ -27,7 +27,15 @@ function url(b){const u=URL.createObjectURL(b);urls.push(u);return u}
 function screen(html,home=false){disposeStory?.();disposeStory=null;
  main.querySelectorAll("audio,video").forEach(m=>m.pause());$('aside').textContent='';
  audio?.pause();cancelAnimationFrame(raf);urls.forEach(URL.revokeObjectURL);urls=[]
- document.body.className=home?'home':'';main.innerHTML=html;scrollTo(0,0)
+ document.body.className=home?'home':''
+ main.innerHTML=html
+ const current=main.querySelector('.ideas')?'ideas':main.querySelector('.create')?'create':
+  main.querySelector('#health')?'settings':main.querySelector('.projects')?'projects':html===''?'market':''
+ for(const button of document.querySelectorAll('header nav button')){
+  if(button.dataset.go===current)button.setAttribute('aria-current','page')
+  else button.removeAttribute('aria-current')
+ }
+ scrollTo(0,0)
 }
 const fresh=()=>({id:crypto.randomUUID(),title:'',artist:'',genre:'',mood:'',date:'',link:'',instructions:'',language:'',lyrics:'',lines:[],media:{},exports:{},anime:'Melancholic',style:styles[0],format:'Audio',lyricStyle:'Editorial',font:'Auto',color:'#ff553b',intensity:65,start:0,length:15,ratio:'9:16',resolution:720,cta:'New single'})
 async function media(k,b){
@@ -115,10 +123,21 @@ const field=(k,name,type='text')=>`<label>${name}<input id="${k}" data-key="${k}
 const select=(k,name,list)=>`<label>${name}<select id="${k}" data-key="${k}">${list.map(v=>`<option ${p[k]==v?'selected':''}>${v}</option>`).join('')}</select></label>`
 function treatment(label){
  p.anime??='Melancholic'
- return select('style',label,styles)+'<div id="worlds" '+(p.style==='Anime Cinematic'?'':'hidden')+'>'+select('anime','Anime direction',worlds)+'<p>Original scenes or your artwork & footage.</p></div>'
+ return select('style',label,styles)+'<div id="worlds" data-scene="'+esc(p.anime)+'" '+(p.style==='Anime Cinematic'?'':'hidden')+'>'+select('anime','Anime direction',worlds)+'<p>Use the scene preview or add your own artwork.</p></div>'
 }
 function bind(after=()=>{}){
- main.querySelectorAll('[data-key]').forEach(el=>el.oninput=()=>{let k=el.dataset.key;p[k]=typeof p[k]==='number'?+el.value:el.value;if($('#worlds'))$('#worlds').hidden=p.style!=='Anime Cinematic';after(k)})
+ main.querySelectorAll('[data-key]').forEach(el=>{
+  el.oninput=()=>{
+   const key=el.dataset.key
+   p[key]=typeof p[key]==='number'?+el.value:el.value
+   const worldsPanel=$('#worlds')
+   if(worldsPanel){
+    worldsPanel.hidden=p.style!=='Anime Cinematic'
+    worldsPanel.dataset.scene=p.anime
+   }
+   after(key)
+  }
+ })
 }
 function assetFields(){return Object.entries(assets).map(([k,label])=>`<label>${label} ${p.media[k]?'✓ <button type=button data-remove='+k+'>Remove</button>':''}<input type=file id=${k} accept="${k==='footage'?'video':'image'}/*"></label>`).join('')}
 function bindAssets(){
@@ -148,14 +167,14 @@ function bindAssets(){
  }
 }
 function create(){
- screen(`<section class=page><div class=bar><small>01 / CREATE PROJECT</small><button data-go=market>Browse marketplace ↗</button><button data-go=demo>Try Demo ↗</button></div><h2>Start with your song.</h2>
- <div class=pair><div class=panel><label id=drop>Drop your song here or choose a file<input id=audio type=file accept="audio/*,.m4a">MP3, WAV, M4A · Up to 150 MB</label><div id=info></div><div id=excerpt hidden><canvas id=wave width=1200 height=60></canvas><label id=cut></label><input type=range id=startAt aria-label="Excerpt start" step=.01 min=0></div><audio controls></audio>
- <div class=pair>${field('title','Song title')+field('artist','Artist name')+field('genre','Genre')+field('mood','Mood')}</div>
+ screen(`<section class="page create"><div class=bar><small>CREATE STUDIO</small><div class=row><button data-go=market>Browse marketplace ↗</button><button data-go=demo>Try Demo ↗</button></div></div><h2>Start with your song.</h2>
+ <div class=pair><div class=panel><label id=drop><span class=uploadIcon aria-hidden=true>↑</span><strong>Drop your song here</strong><span class=choose>Choose audio</span><input id=audio type=file accept="audio/*,.m4a"><span>MP3, WAV, M4A · Up to 150 MB</span></label><div id=info role=status></div><div id=excerpt hidden><canvas id=wave width=1200 height=60></canvas><label id=cut></label><input type=range id=startAt aria-label="Excerpt start" step=.01 min=0></div><audio controls></audio>
+ <h3>Track details</h3><div class=pair>${field('title','Song title')+field('artist','Artist name')+field('genre','Genre')+field('mood','Mood')}</div>
  ${field('date','Release date','date')+field('link','Streaming link','url')}</div>
- <div class=panel><label>Lyrics · Optional<textarea rows=7 id=lyrics data-key=lyrics placeholder="Paste lyrics, one line at a time">${esc(p.lyrics)}</textarea></label>
+ <div class=panel><h3>Lyrics & visuals</h3><label>Lyrics · Optional<textarea rows=7 id=lyrics data-key=lyrics placeholder="Paste lyrics, one line at a time">${esc(p.lyrics)}</textarea></label>
  <label>Import TXT or LRC<input type=file id=lrc accept=".txt,.lrc"></label>${field('language','Language')}
- <details open><summary>Artwork & footage · Optional</summary>${assetFields()}</details>${field('instructions','Creative notes')}</div></div>
- <div class=bar><p>Analysis runs in your browser. Export sends media to the rendering server.</p><button class=primary id=next>Creative direction →</button></div></section>`)
+ <details><summary>Artwork & footage · Optional</summary>${assetFields()}</details>${field('instructions','Creative notes')}</div></div>
+ <div class=bar><p>Audio stays on this device until export.</p><button class=primary id=next>Creative direction →</button></div></section>`)
  bind();bindAssets()
  for(const [key,choices] of Object.entries({
   genre:['Cinematic','Electronic','Hip-hop','Lo-fi','Ambient','Pop','Rock','Anime'],
@@ -185,15 +204,23 @@ function create(){
  let version=0
  async function upload(file){
  if(!file)return
- const panel=$("#info");let n=++version;$('#next').disabled=true;$('#info').textContent='Analyzing locally…'
+ const panel=$("#info");let n=++version;$('#next').disabled=true;panel.setAttribute('aria-busy','true');panel.textContent='Finding tempo and highlights…'
  try{
  if(file.size>150*1048576||!file.name.match(/\.(mp3|wav|m4a|ogg|aac|flac)$/i))throw Error()
  const a=await analyze(file);if(!panel.isConnected)return; if(a.duration<1||n!==version)throw Error()
  p.analysis=a;p.pack=null;p.song=file;p.demo=false;p.start=a.start;p.length=Math.min(15,a.duration);p.lines=[];p.exports={};if(!p.title)$('#title').value=p.title=file.name.replace(/\.[^.]+$/,'');info()
  }catch{if(n===version){toast('Invalid audio. Choose a playable song of at least 1 second, up to 150 MB.');$('#info').textContent='';if(p.song)info()}}
- finally{if(n===version&&$('#next'))$('#next').disabled=false}
+ finally{if(n===version&&panel.isConnected){panel.removeAttribute('aria-busy');$('#next').disabled=false}}
  }
- $('#audio').onchange=e=>upload(e.target.files[0]);$('#drop').ondragover=e=>e.preventDefault();$('#drop').ondrop=e=>{e.preventDefault();upload(e.dataTransfer.files[0])}
+ $('#audio').onchange=e=>upload(e.target.files[0]);
+ const drop=$('#drop')
+ drop.ondragover=e=>{e.preventDefault();drop.classList.add('dragging')}
+ drop.ondragleave=()=>drop.classList.remove('dragging')
+ drop.ondrop=e=>{
+  e.preventDefault()
+  drop.classList.remove('dragging')
+  upload(e.dataTransfer.files[0])
+ }
  $('#lrc').onchange=async e=>{const f=e.target.files[0];if(f&&f.size<500000)$('#lyrics').value=p.lyrics=await f.text();else toast('Select a text file below 500 KB')}
  $('#next').onclick=()=>{
  if(!p.song)return toast('Choose a song first.')
@@ -208,7 +235,7 @@ function create(){
  }
 }
 async function direction(){
- screen(`<section class=page><small>02 / CREATIVE DIRECTION</small><h2>Set the tone.</h2><div class=pair><div>
+ screen(`<section class="page direction"><small>CREATIVE DIRECTION</small><h2>Set the tone.</h2><div class=pair><div>
  <h3>${esc(p.title)} · ${p.analysis.bpm} BPM</h3><p id=highlight>Suggested highlight from ${p.start.toFixed(2)}s · ${p.length.toFixed(1)} seconds</p>
  ${treatment('Visual treatment')+field('color','Accent','color')}
  <div id=concept></div><button class=outline id=ai>Generate with AI ↗</button><p>Optional · Requests consent before sending text.</p>
@@ -255,7 +282,7 @@ async function editor(){
  <div class=bar><code id=clock></code><button id=suggest>Use suggested highlight</button></div>
  <input id=scrub aria-label="Excerpt start" type=range step=.01 min=0>
  <div class=row><button id=here>Start at playhead</button><button id=play>▶ Play excerpt</button></div></div>
- <div class=panel>${select('ratio','Aspect ratio',['9:16','1:1','16:9'])+select('length','Duration in seconds',[...new Set([15,30,p.length])].filter(n=>n<=p.analysis.duration))+select('resolution','Resolution (px)',[720,1080])+select('font','Typeface',['Auto','Georgia','Arial','Impact','Courier New'])+field('color','Accent','color')+field('intensity','Motion intensity','range')}
+ <div class=panel><small>OUTPUT</small><h3>Video settings</h3>${select('ratio','Aspect ratio',['9:16','1:1','16:9'])+select('length','Duration in seconds',[...new Set([15,30,p.length])].filter(n=>n<=p.analysis.duration))+select('resolution','Resolution (px)',[720,1080])+select('font','Typeface',['Auto','Georgia','Arial','Impact','Courier New'])+field('color','Accent','color')+field('intensity','Motion intensity','range')}
  <details><summary>Release details</summary>${field('cta','Call to action')+field('date','Date','date')+field('link','Streaming link')}</details>
  <button class=outline id=all>Export core campaign</button></div></div><h3>Storyboard</h3><div id=scenes></div></section>`)
  audio=$('audio');audio.src=url(p.song);await loadImages();if(!$('#preview'))return
@@ -362,7 +389,7 @@ function offline(){
 function results(){
  const pack=p.pack||offline(),downloads=[]
  const items=[['YouTube titles',pack.titles.join('\n')],['YouTube description',pack.description],['Hashtags',pack.hashtags],['Instagram caption',pack.caption]]
- screen(`<section class=page><div class=bar><small>04 / CAMPAIGN · ${p.demo?'SAMPLE':''}</small><button data-go=studio>← Back to editor</button></div><h2>${esc(p.title)}</h2>
+ screen(`<section class="page campaign"><div class=bar><small>CAMPAIGN · ${p.demo?'SAMPLE':''}</small><button data-go=studio>← Back to editor</button></div><h2>${esc(p.title)}</h2>
  <div class=grid>${Object.entries(p.exports).map(([k,{file,width,height,length}])=>{const src=URL.createObjectURL(file);downloads.push(src);return `<div><video controls playsinline preload="metadata" src="${src}"></video><strong>${names[formats.indexOf(k)]}</strong><code>${width} × ${height} · ${width===height?"1:1":width>height?"16:9":"9:16"} · Ready · ${length.toFixed(1)}s</code><div class=row><a href="${src}" download="PromoCut-${k}.mp4">Download ↓</a><button data-edit=${k}>Edit</button><button data-redo=${k}>Regenerate</button></div></div>`}).join('')}</div>
  ${Object.keys(p.exports).length?'':'<p>Export a video in the studio to add it here.</p>'}
  <small>MARKETING COPY / ${esc(pack.provider)}</small><div class=pair>${items.map(([name,value])=>`<div><div class=bar><h3>${name}</h3><button class=copy>Copy</button></div><textarea rows=6>${esc(value)}</textarea></div>`).join('')}</div></section>`)
@@ -371,7 +398,7 @@ function results(){
 }
 async function projects(){
  const rows=(await store('getAll')).sort((a,b)=>(b.updated||0)-(a.updated||0))
- screen(`<section class=page><small>ON THIS DEVICE</small><h2>My Projects</h2>${rows.length?'':'<p>Save a song in the studio to find it here.</p>'}${rows.map(r=>`<div class="project bar"><strong>${esc(r.title)} · ${esc(r.artist)}</strong><div class=row><button>Open</button><button>Rename</button><button>Delete</button><button>Duplicate</button></div></div>`).join('')}<button class=primary data-go=create>Create project ↗</button></section>`)
+ screen(`<section class="page projects"><small>ON THIS DEVICE</small><h2>My Projects</h2>${rows.length?'':'<p>Save a song in the studio to find it here.</p>'}${rows.map(r=>`<div class="project bar"><strong>${esc(r.title)} · ${esc(r.artist)}</strong><div class=row><button>Open</button><button>Rename</button><button>Delete</button><button>Duplicate</button></div></div>`).join('')}<button class=primary data-go=create>Create project ↗</button></section>`)
  main.querySelectorAll('.project').forEach((row,i)=>{
  const [open,rename,del,duplicate]=row.querySelectorAll('button'),r=rows[i]
  duplicate.onclick=async()=>{await store("put",{...r,id:crypto.randomUUID(),title:r.title+" copy",exports:{},updated:Date.now()});projects()}
@@ -390,8 +417,8 @@ async function settings(){
  <p>Server totals since restart. Remaining provider credits are unknown.</p>`
 }
 function ideas(){
- screen(`<section class="page ideas"><small>QUICK IDEA MACHINE</small><h2>What’s the story?</h2>
- <form id=brief><label>Project<select id=kind><option value=song>Song</option><option value=film>Film</option></select></label>
+ screen(`<section class="page ideas"><small>IDEA MACHINE</small><h2>What’s the story?</h2>
+ <form id=brief><h3>YouTube titles, description & hashtags</h3><label>Project<select id=kind><option value=song>Song</option><option value=film>Film</option></select></label>
  <label>Title or topic<textarea required id=topic maxlength=300 placeholder="A midnight train through a city of memories"></textarea></label>
  <div class=row><button class=primary type=submit>Generate with AI ↗</button><button type=button id=local>Use templates</button></div>
  <p>AI sends your topic to configured providers. Templates run in your browser.</p></form><div id=ideas></div></section>`)
