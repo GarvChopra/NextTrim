@@ -201,3 +201,7 @@ progress{height:8px;accent-color:#ff5c43}
  .home #hero article .row{gap:8px}
  .home #hero article .row button{font-size:12px;padding:0 12px}
 }
+.settings{max-width:860px}
+.settings #health{margin:8px 0 0;color:#d2ced1;font-size:14px}
+.settings #health:before{content:'';display:inline-block;width:8px;height:8px;background:#eea462;border-radius:50%;margin-right:9px}
+.settings #health.ready:before{background:#62dcac}

@@ -1,6 +1,6 @@
 # Rendering and editing research
 
-PromoCut uses one browser Canvas composition for both playback and exported frames. Web Audio supplies timing data and local FFmpeg handles encoding. This keeps text shaping in the browser, avoids a second preview implementation and lets a developer run the app without model downloads.
+NextTrim uses one browser Canvas composition for both playback and exported frames. Web Audio supplies timing data and local FFmpeg handles encoding. This keeps text shaping in the browser, avoids a second preview implementation and lets a developer run the app without model downloads.
 
 ## Review scope
 

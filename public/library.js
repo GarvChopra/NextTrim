@@ -10,7 +10,7 @@ const tracks=[
  ['Sable','sable','stage','Hip-hop','Bold',25,96,'Rap Instrumental'],
  ['Arc Light','arc','neon','Electronic','Energetic',30,128,'Anime'],
  ['Low Tide','tide','moon','Cinematic','Melancholic',32,60,'Sad Instrumental']
-].map(([title,id,art,genre,mood,duration,bpm,tags])=>({id,title,art,genre,mood,duration,bpm,tags,artist:id==='demo'?'Sora Vale':'PromoCut Originals',src:id==='demo'?'demo.wav':id+'.mp3'}))
+].map(([title,id,art,genre,mood,duration,bpm,tags])=>({id,title,art,genre,mood,duration,bpm,tags,artist:id==='demo'?'Sora Vale':'NextTrim Originals',src:id==='demo'?'demo.wav':id+'.mp3'}))
 const visuals=[
  ['Night train','neon','Neon cityscapes','Nocturnal'],['Live at dusk','loop','Cinematic footage','Bold','stage'],
  ['Cloud country','mist','Landscapes','Dreamy'],['Solar drift','prism','Abstract motion','Warm',''],
@@ -46,7 +46,7 @@ async function example(){
 }
 export async function marketplace({main,choose,hasSong}){
  main.innerHTML=`<section id="market">
- <div class="lib-top"><div><small>PROMOCUT &nbsp; / &nbsp; FREE LIBRARY</small><h2>Marketplace</h2></div>
+ <div class="lib-top"><div><small>NEXTTRIM &nbsp; / &nbsp; FREE LIBRARY</small><h2>Marketplace</h2></div>
  <div class="lib-nav">${Object.keys(data).map(k=>`<button data-tab="${k}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div></div>
  <div class="lib-tools"><input type=search id=lib-search aria-label="Search assets" placeholder="Search the collection…"><select id=lib-category aria-label="Category"></select><select id=lib-mood aria-label="Mood"></select></div>
  <div class="lib-filters"><button data-view="All">All</button><button data-view="Featured">Featured</button><button data-view="New">Recently added</button><button data-view="Saved">♥ Favorites</button><button data-view="Recent">Recently used</button></div>
@@ -92,7 +92,7 @@ export async function marketplace({main,choose,hasSong}){
  }
  async function preview(a){
   const token=++serial
-  body.innerHTML=`<h3>${a.title}</h3><div class="lib-media"></div><p>${a.artist||'PromoCut Originals'} · ${a.genre} · ${a.mood}</p><p>Free for project evaluation. No commercial reuse or redistribution.</p>${use(a)}`
+  body.innerHTML=`<h3>${a.title}</h3><div class="lib-media"></div><p>${a.artist||'NextTrim Originals'} · ${a.genre} · ${a.mood}</p><p>Free for project evaluation. No commercial reuse or redistribution.</p>${use(a)}`
   const media=$('.lib-media')
   modal.showModal()
   if(a.options){

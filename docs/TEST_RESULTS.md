@@ -1,4 +1,4 @@
-# PromoCut verification
+# NextTrim verification
 
 ## Music and motion
 
@@ -22,7 +22,7 @@ FFprobe verified each downloadable MP4 at 720 × 1280 with H.264, 30 fps and 15 
 - Additional development runs exercised MP3 and M4A decoding, LRC timing, square and landscape export, browser storage and project deletion.
 - No live provider key was available during the tests. The walkthrough contains no claims of live AI output. Physical phone browsers, long variable-tempo recordings and every possible asset combination remain untested.
 
-## PromoCut launch update
+## NextTrim launch update
 
 Chrome exported seven 15-second MP4s from six recordings, including electronic, hip-hop, romantic, melancholic, energetic and lo-fi inputs. Sampled four frames per video to review composition. The updated Horizon gallery clip uses Atmospheric. The earlier local sample used Fantasy.
 

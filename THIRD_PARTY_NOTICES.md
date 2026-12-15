@@ -1,6 +1,6 @@
 # Third-party notices
 
-PromoCut's evaluation license applies to original PromoCut material. Third-party rights, licenses and service terms remain with their respective owners.
+NextTrim's evaluation license applies to original NextTrim material. Third-party rights, licenses and service terms remain with their respective owners.
 
 ## Tools and services
 
@@ -14,11 +14,11 @@ PromoCut's evaluation license applies to original PromoCut material. Third-party
 | [OpenAI image generation](https://openai.com/policies/terms-of-use/) | Applicable service terms | Generated concert artwork, sleeve imagery, anime environments and traveler. |
 | Gemini, Groq and OpenRouter | Each provider's applicable terms | Optional remote creative direction. See [AI.md](docs/AI.md). |
 
-Demo audio was synthesized for the project. The walkthrough captures PromoCut with its bundled sample media. Uploaded media remains subject to its own rights.
+Demo audio was synthesized for the project. The walkthrough captures NextTrim with its bundled sample media. Uploaded media remains subject to its own rights.
 
 ## Repository references
 
-The implementation reviewed these repositories at the revisions and under the terms described in [REPOSITORY_RESEARCH.md](docs/REPOSITORY_RESEARCH.md). Their source, branding, fonts and media were not incorporated into PromoCut.
+The implementation reviewed these repositories at the revisions and under the terms described in [REPOSITORY_RESEARCH.md](docs/REPOSITORY_RESEARCH.md). Their source, branding, fonts and media were not incorporated into NextTrim.
 
 | Reference | Upstream license finding |
 | --- | --- |
@@ -34,7 +34,7 @@ The implementation reviewed these repositories at the revisions and under the te
 
 The review covered tracked application imports, build dependencies and asset provenance against the project research. The app uses browser APIs and Node built-ins and calls FFmpeg as a subprocess. No vendored source or copied upstream notices were found in the source tree. The upstream notices remain applicable to their own distributions.
 
-The PromoCut Originals marketplace recordings and motion loops were synthesized for this project. The evaluation license covers their use within the demo. The sample artist Sora Vale is fictional.
+The NextTrim Originals marketplace recordings and motion loops were synthesized for this project. The evaluation license covers their use within the demo. The sample artist Sora Vale is fictional.
 
 ### GSAP and ScrollTrigger 3.13.0
 

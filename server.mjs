@@ -14,6 +14,8 @@ if(existsSync(join(root,'.env'))) process.loadEnvFile(join(root,'.env'))
 const port=Number(process.env.PROMOCUT_PORT||process.env.PORT||4180)
 const renderHost=process.env.RENDER_EXTERNAL_HOSTNAME
 const allowedOrigins=new Map([
+  ['nexttrim.in','https://nexttrim.in'],
+  ['www.nexttrim.in','https://www.nexttrim.in'],
   ['127.0.0.1:'+port,'http://127.0.0.1:'+port],
   ['localhost:'+port,'http://localhost:'+port],
 ])
@@ -80,7 +82,7 @@ async function begin(req,q){
   const j={id:randomUUID(),width,height,length,bytes:0,updated:Date.now()}
   jobs.set(j.id,j)
   try{
-    j.dir=await mkdtemp(join(tmpdir(),'promocut-'))
+    j.dir=await mkdtemp(join(tmpdir(),'nexttrim-'))
     const audio=join(j.dir,'audio.bin')
     j.output=join(j.dir,'render.mp4')
     await writeFile(audio,await body(req,150*1024**2))
@@ -140,7 +142,7 @@ http.createServer(async(req,res)=>{
     const origin=allowedOrigins.get(host)
     requireOK(origin,'Invalid host',403)
     const {pathname:path,searchParams:q}=new URL(req.url,origin)
-    if(path==='/health' && ['HEAD','GET'].includes(req.method))return res.end(JSON.stringify(health()))
+    if(path==='/health' && ['HEAD','GET'].includes(req.method))return res.end(JSON.stringify({available:!health().offline}))
     if(['HEAD','GET'].includes(req.method))return await serve(req,res,path)
     requireOK(req.method==='POST' && (!req.headers.origin || req.headers.origin===origin) && req.headers['sec-fetch-site']!=='cross-site','Same-origin requests only',403)
     let result
@@ -150,7 +152,14 @@ http.createServer(async(req,res)=>{
       const raw=await body(req,path==='/ai'?64000:8192)
       let input
       try{input=JSON.parse(raw.toString())}catch{requireOK(false,'Invalid JSON')}
-      result=await (path==='/ai'?campaign(input):idea(input))
+      try{
+        const response=await (path==='/ai'?campaign(input):idea(input))
+        result={...response}
+        delete result.provider
+      }catch(error){
+        res.statusCode=error.status||500
+        return res.end(JSON.stringify({error:'NextTrim AI could not complete this request.'}))
+      }
     }
     else requireOK(false,'Unknown endpoint',404)
     if(!res.writableEnded)res.end(JSON.stringify(result))
@@ -159,4 +168,4 @@ http.createServer(async(req,res)=>{
     res.statusCode=e.status||500
     res.end(JSON.stringify({error:e.status?e.message:'Local request failed. Check the inputs and FFmpeg installation.'}))
   }
-}).listen(port,renderHost?'0.0.0.0':'127.0.0.1',()=>console.log('PromoCut listening on port '+port))
+}).listen(port,renderHost?'0.0.0.0':'127.0.0.1',()=>console.log('NextTrim listening on port '+port))

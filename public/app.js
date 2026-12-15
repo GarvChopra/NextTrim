@@ -94,7 +94,7 @@ async function home(){
   cover.src='/cover.jpg'
   await cover.decode()
  }catch(error){
-  console.error('PromoCut preview failed',error)
+  console.error('NextTrim preview failed',error)
   if(audio===a)toast('Demo previews could not load. Refresh to retry.')
   return
  }
@@ -246,21 +246,21 @@ async function direction(){
  const pack=p.pack
  const cuts=plan(p);$('#highlight').textContent='Suggested highlight from '+p.start.toFixed(2)+'s · '+p.length.toFixed(1)+' seconds'
  const analysis=p.analysis
- $('#concept').innerHTML='<small>'+esc(pack?.provider||'OFFLINE · LOCAL ANALYSIS')+'</small><p>'+esc(pack?[pack.concept,pack.progression,pack.segmentReason].join(' '):[(analysis.sections||[]).length+' sections',analysis.transitions?.length+' transitions',analysis.chorus!=null?'Possible chorus at '+Number(analysis.chorus).toFixed(1)+'s':'No clear repeated peak'].join(' · '))+'</p><details><summary>Four-scene storyboard</summary>'+cuts.map((s,i)=>'<p><b>'+s.at.toFixed(2)+'s</b> &nbsp; '+esc(s.ai?[s.ai.theme,s.ai.emotion,s.ai.action,s.ai.camera,s.ai.transition].join(' · '):(p.style==='Anime Cinematic'?worlds[s.world]:s.environment)+' · '+Math.round(s.mean*100)+'% energy')+'</p>').join('')+'</details><details><summary>Audio structure · estimates</summary>'+(analysis.sections||[]).map(s=>'<p>'+s.start.toFixed(1)+'s · '+esc(s.role)+' · '+esc(s.vocals)+'</p>').join('')+'</details>'
+ $('#concept').innerHTML='<small>'+(pack?'NextTrim AI':'Track analysis')+'</small><p>'+esc(pack?[pack.concept,pack.progression,pack.segmentReason].join(' '):[(analysis.sections||[]).length+' sections',analysis.transitions?.length+' transitions',analysis.chorus!=null?'Possible chorus at '+Number(analysis.chorus).toFixed(1)+'s':'No clear repeated peak'].join(' · '))+'</p><details><summary>Four-scene storyboard</summary>'+cuts.map((s,i)=>'<p><b>'+s.at.toFixed(2)+'s</b> &nbsp; '+esc(s.ai?[s.ai.theme,s.ai.emotion,s.ai.action,s.ai.camera,s.ai.transition].join(' · '):(p.style==='Anime Cinematic'?worlds[s.world]:s.environment)+' · '+Math.round(s.mean*100)+'% energy')+'</p>').join('')+'</details><details><summary>Audio structure · estimates</summary>'+(analysis.sections||[]).map(s=>'<p>'+s.start.toFixed(1)+'s · '+esc(s.role)+' · '+esc(s.vocals)+'</p>').join('')+'</details>'
  }
  update();bind(update)
  let t=performance.now()
  function loop(){draw($('.stage canvas'),p,p.start+1+(performance.now()-t)/1000%(Math.max(1,p.length-2)),images);raf=requestAnimationFrame(loop)}loop()
  $('#open').onclick=editor
  $('#ai').onclick=async e=>{
- if(!confirm('Send song details, lyrics, creative notes, asset types and analysis summary to configured providers (Gemini, Groq, OpenRouter, in order)? Free services may retain or train on text. No audio or artwork leaves your device.'))return
+ if(!confirm('Send song details, lyrics, creative notes, asset types and analysis summary to NextTrim AI? External AI services may retain or train on submitted text. No audio or artwork leaves your device.'))return
  const btn=e.target;btn.disabled=true;btn.textContent='Directing…'
  const {title,artist,genre,mood,date,link,language,instructions,style,color,lyrics,start,length,analysis:{duration,bpm}}=p
  try{
  const r=await post('/ai',JSON.stringify({title,artist,genre,mood,date,link,language,instructions,style,color,lyrics:lyrics.slice(0,12000),start,length,duration,bpm,format:p.format,anime:p.style==='Anime Cinematic'?p.anime:'',candidates:[p.start,0,p.analysis.start,p.analysis.start30,...(p.analysis.highlights||[]).map(x=>x.start)],sections:p.analysis.sections?.slice(0,24),energy:p.analysis.energy.filter((_,i)=>i%50===0),assets:Object.keys(p.media).join(', ')}))
  const pack=await r.json();if(!btn.isConnected)return
  p.start=pack.start;p.pack=pack;if(p.style==='Anime Cinematic')pack.style=p.style;$('#style').value=p.style=pack.style;$('#color').value=p.color=pack.color;$('#worlds').hidden=p.style!=='Anime Cinematic';update()
- }catch(e){toast(e.message+' Offline tools available.')}finally{btn.disabled=false;btn.textContent='Generate with AI ↗'}
+ }catch(e){toast('NextTrim AI is unavailable right now. You can still open the editor.')}finally{btn.disabled=false;btn.textContent='Generate with AI ↗'}
  }
 }
 function dimensions(px){
@@ -384,15 +384,15 @@ async function render(list){
 }
 function offline(){
  const {title:t,artist:a,genre:g,mood:m,date,link}=p,by=a?' by '+a:'',song=t+by
- return {provider:'Offline · templates',titles:[a?a+' — '+t:t+' | New single',song+' | Lyric teaser','First listen: '+song,t+' • '+(g||'Music')+' preview','Inside the sound of '+song],description:['Listen to “'+t+'”'+by+'.',[m,g].filter(Boolean).join(' '),date?'Release date: '+date:'',link].filter(Boolean).join('\n'),hashtags:[t,a,g,'NewMusic'].map(x=>x.replace(/[^\p{Letter}\p{Mark}\p{Number}]/gu,'')).filter(Boolean).map(x=>'#'+x).join(' '),caption:['Turn it up. “'+t+'”'+by+'.',date,link].filter(Boolean).join(' ')}
+ return {titles:[a?a+' — '+t:t+' | New single',song+' | Lyric teaser','First listen: '+song,t+' • '+(g||'Music')+' preview','Inside the sound of '+song],description:['Listen to “'+t+'”'+by+'.',[m,g].filter(Boolean).join(' '),date?'Release date: '+date:'',link].filter(Boolean).join('\n'),hashtags:[t,a,g,'NewMusic'].map(x=>x.replace(/[^\p{Letter}\p{Mark}\p{Number}]/gu,'')).filter(Boolean).map(x=>'#'+x).join(' '),caption:['Turn it up. “'+t+'”'+by+'.',date,link].filter(Boolean).join(' ')}
 }
 function results(){
  const pack=p.pack||offline(),downloads=[]
  const items=[['YouTube titles',pack.titles.join('\n')],['YouTube description',pack.description],['Hashtags',pack.hashtags],['Instagram caption',pack.caption]]
  screen(`<section class="page campaign"><div class=bar><small>CAMPAIGN · ${p.demo?'SAMPLE':''}</small><button data-go=studio>← Back to editor</button></div><h2>${esc(p.title)}</h2>
- <div class=grid>${Object.entries(p.exports).map(([k,{file,width,height,length}])=>{const src=URL.createObjectURL(file);downloads.push(src);return `<div><video controls playsinline preload="metadata" src="${src}"></video><strong>${names[formats.indexOf(k)]}</strong><code>${width} × ${height} · ${width===height?"1:1":width>height?"16:9":"9:16"} · Ready · ${length.toFixed(1)}s</code><div class=row><a href="${src}" download="PromoCut-${k}.mp4">Download ↓</a><button data-edit=${k}>Edit</button><button data-redo=${k}>Regenerate</button></div></div>`}).join('')}</div>
+ <div class=grid>${Object.entries(p.exports).map(([k,{file,width,height,length}])=>{const src=URL.createObjectURL(file);downloads.push(src);return `<div><video controls playsinline preload="metadata" src="${src}"></video><strong>${names[formats.indexOf(k)]}</strong><code>${width} × ${height} · ${width===height?"1:1":width>height?"16:9":"9:16"} · Ready · ${length.toFixed(1)}s</code><div class=row><a href="${src}" download="NextTrim-${k}.mp4">Download ↓</a><button data-edit=${k}>Edit</button><button data-redo=${k}>Regenerate</button></div></div>`}).join('')}</div>
  ${Object.keys(p.exports).length?'':'<p>Export a video in the studio to add it here.</p>'}
- <small>MARKETING COPY / ${esc(pack.provider)}</small><div class=pair>${items.map(([name,value])=>`<div><div class=bar><h3>${name}</h3><button class=copy>Copy</button></div><textarea rows=6>${esc(value)}</textarea></div>`).join('')}</div></section>`)
+ <small>CAMPAIGN COPY</small><div class=pair>${items.map(([name,value])=>`<div><div class=bar><h3>${name}</h3><button class=copy>Copy</button></div><textarea rows=6>${esc(value)}</textarea></div>`).join('')}</div></section>`)
  urls=downloads;main.querySelectorAll('.copy').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(b.parentElement.nextElementSibling.value);toast('Copied')})
  main.querySelectorAll('[data-edit],[data-redo]').forEach(b=>b.onclick=async()=>{p.format=b.dataset.edit||b.dataset.redo;await editor();if(b.dataset.redo)render([p.format])})
 }
@@ -408,20 +408,24 @@ async function projects(){
  })
 }
 async function settings(){
- screen('<section class=page><small>SETTINGS</small><h2>AI connections</h2><div id=health>Checking server…</div><button class=outline data-go=settings>Refresh</button></section>')
- const status=await (await fetch('/health')).json()
- if(!$('#health'))return
- $('#health').innerHTML=`<p>${esc(status.active)} · ${status.offline?'Offline mode':status.fallback?'Fallback in use':'Online mode'} · ${status.cacheHits} cached responses</p>
- ${status.providers.map(v=>`<section class=project><h3>${esc(v.name)} · ${esc(v.status)}</h3><code>${esc(v.model)} · ${v.configured?'Configured':'Key missing'} · ${v.available?'Available':'Unavailable'}</code>
- <p>${v.requests} requests · ${v.rateLimits} rate limits · Last success ${v.lastSuccess?new Date(v.lastSuccess).toLocaleString():'—'} · Reported tokens ${v.tokens??'—'} ${v.retryAt?'· Retry after '+new Date(v.retryAt).toLocaleString():''}</p></section>`).join('')}
- <p>Server totals since restart. Remaining provider credits are unknown.</p>`
+ screen('<section class="page settings"><small>SETTINGS</small><h2>NextTrim AI</h2><div class="panel bar"><div><h3>AI Engine Status</h3><div id="health" role="status">Checking availability…</div></div><button class="outline" data-go="settings">Refresh</button></div></section>')
+ const indicator=$('#health')
+ try{
+  const response=await fetch('/health',{cache:'no-store'})
+  if(!response.ok)throw Error()
+  const {available}=await response.json()
+  indicator.textContent=available?'Available':'Currently unavailable'
+  indicator.classList.toggle('ready',available)
+ }catch{
+  indicator.textContent='Could not check status'
+ }
 }
 function ideas(){
  screen(`<section class="page ideas"><small>IDEA MACHINE</small><h2>What’s the story?</h2>
  <form id=brief><h3>YouTube titles, description & hashtags</h3><label>Project<select id=kind><option value=song>Song</option><option value=film>Film</option></select></label>
  <label>Title or topic<textarea required id=topic maxlength=300 placeholder="A midnight train through a city of memories"></textarea></label>
  <div class=row><button class=primary type=submit>Generate with AI ↗</button><button type=button id=local>Use templates</button></div>
- <p>AI sends your topic to configured providers. Templates run in your browser.</p></form><div id=ideas></div></section>`)
+ <p>NextTrim AI uses your topic to draft YouTube copy.</p></form><div id=ideas></div></section>`)
  const form=$('#brief')
  async function generate(remote){
  const topic=$('#topic').value.trim(),kind=$('#kind').value
@@ -429,16 +433,16 @@ function ideas(){
  const out=$('#ideas')
  let pack
  if(remote){
- if(!confirm('Send this topic to configured Gemini, Groq or OpenRouter providers? They may retain inputs.'))return
+ if(!confirm('Send this topic to NextTrim AI? External AI services may retain submitted text.'))return
  form.inert=true;out.textContent='Writing campaign copy…'
  try{pack=await (await post('/idea',JSON.stringify({topic,kind}))).json()}
- catch{toast('AI unavailable. Showing local templates.')}
+ catch{toast('NextTrim AI is unavailable. You can still edit your draft.')}
  finally{form.inert=false}
  }
  if(!out.isConnected)return
  const film=kind==='film'
- pack??={provider:'Local templates',titles:[topic,topic+' | '+(film?'Official trailer':'First listen'),(film?'A first look at ':'The sound of ')+topic,topic+' — Behind the scenes',topic+' | '+(film?'Film preview':'Lyric teaser')],description:(film?'Watch the first scenes from ':'Listen to a preview of ')+topic+'. What stayed with you?',hashtags:(film?'#Film #Trailer ':'#Music #FirstListen ')+topic.split(/\s+/).filter(x=>x.length>3).slice(0,3).map(x=>'#'+x.replace(/[^\p{L}\p{N}]/gu,'')).join(' ')}
- out.innerHTML='<small>'+esc(pack.provider)+'</small>'+[['YouTube titles',pack.titles.join('\n')],['Description',pack.description],['Hashtags',pack.hashtags]].map(([k,v])=>`<div class=bar><h3>${k}</h3><button>Copy</button></div><textarea rows="${k==='YouTube titles'?5:2}">${esc(v)}</textarea>`).join('')
+ pack??={titles:[topic,topic+' | '+(film?'Official trailer':'First listen'),(film?'A first look at ':'The sound of ')+topic,topic+' — Behind the scenes',topic+' | '+(film?'Film preview':'Lyric teaser')],description:(film?'Watch the first scenes from ':'Listen to a preview of ')+topic+'. What stayed with you?',hashtags:(film?'#Film #Trailer ':'#Music #FirstListen ')+topic.split(/\s+/).filter(x=>x.length>3).slice(0,3).map(x=>'#'+x.replace(/[^\p{L}\p{N}]/gu,'')).join(' ')}
+ out.innerHTML='<small>YOUTUBE COPY</small>'+[['YouTube titles',pack.titles.join('\n')],['Description',pack.description],['Hashtags',pack.hashtags]].map(([k,v])=>`<div class=bar><h3>${k}</h3><button>Copy</button></div><textarea rows="${k==='YouTube titles'?5:2}">${esc(v)}</textarea>`).join('')
  out.querySelectorAll('button').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(b.parentElement.nextElementSibling.value);toast('Copied')})
  }
  form.onsubmit=e=>{e.preventDefault();generate(true)}
