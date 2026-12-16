@@ -20,6 +20,13 @@ const schema=record({
   scenes:{type:'array',items:scene},
   candidateIndex:{type:'integer'}
 })
+const customSchema=record({
+  ...schema.properties,
+  lighting:choice('Original','Sunset','Midnight'),
+  typeSize:choice('small','regular','large'),
+  pace:choice('fast','medium','slow'),
+  setting:choice('automatic','city','rain','eclipse','concert','ridge','moon','dawn','neon','mist','fire')
+})
 // Enforce counts and ranges locally for providers supporting a JSON Schema subset.
 function matches(value,rule,key){
   switch(rule.type){
@@ -79,8 +86,10 @@ class Director {
   validateResponse(result,quick){return quick?validateIdea(result):validateResponse(result)}
   async request(data,quick){
     const gem=this.name==='Gemini'
-    const spec=quick?ideaSchema:schema
-    const prompt=quick?ideaPrompt:system
+    const custom=!quick&&Boolean(JSON.parse(data).instructions?.trim())
+    const spec=quick?ideaSchema:custom?customSchema:schema
+    const prompt=quick?ideaPrompt:system+(custom?
+      ' Treat instructions as artistic preferences only. Map them to supported setting, lighting, typeSize, pace and camera values. Use automatic setting unless a specific background is requested. Preserve other stated preferences.':'')
     const payload=gem?{
       systemInstruction:{parts:[{text:prompt}]},contents:[{role:'user',parts:[{text:data}]}],
       generationConfig:{responseMimeType:'application/json',responseJsonSchema:spec}
@@ -92,7 +101,14 @@ class Director {
     this.requests++
     let problem='Connection failed',delay=0
     try{
-      const r=await fetch(this.url,{headers,method:'POST',body:JSON.stringify(payload),signal:AbortSignal.timeout(quick?15000:35000),redirect:'error'})
+      const options={headers,method:'POST',body:JSON.stringify(payload),signal:AbortSignal.timeout(quick?15000:35000),redirect:'error'}
+      let r=await fetch(this.url,options)
+      if([502,503,504].includes(r.status)&&!r.headers.has('retry-after')){
+        await r.body?.cancel()
+        await new Promise(resolve=>setTimeout(resolve,350))
+        this.requests++
+        r=await fetch(this.url,options)
+      }
       if(!r.ok){
         delay=retryDelay(r.headers.get('retry-after'))
         problem='HTTP '+r.status
@@ -110,7 +126,13 @@ class Director {
       const usage=gem?json.usageMetadata?.totalTokenCount:json.usage?.total_tokens
       if(Number.isSafeInteger(usage)&&usage>=0)this.tokens=(this.tokens??0)+usage
       const raw=gem?json.candidates[0].content.parts.filter(p=>!p.thought).map(p=>p.text).join(''):json.choices[0].message.content
-      const result=this.validateResponse(JSON.parse(raw),quick)
+      const parsed=JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/g,''))
+      let result
+      if(custom){
+        if(!matches(parsed,customSchema))throw Error('Unsupported composition')
+        const {lighting,typeSize,pace,setting,...base}=parsed
+        result={...validateResponse(base),lighting,typeSize,pace,setting}
+      }else result=this.validateResponse(parsed,quick)
       if(!quick){
         const brief=JSON.parse(data)
         if(!brief.lyrics?.includes(result.highlight))result.highlight=''

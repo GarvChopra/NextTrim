@@ -11,12 +11,20 @@ const tracks=[
  ['Arc Light','arc','neon','Electronic','Energetic',30,128,'Anime'],
  ['Low Tide','tide','moon','Cinematic','Melancholic',32,60,'Sad Instrumental']
 ].map(([title,id,art,genre,mood,duration,bpm,tags])=>({id,title,art,genre,mood,duration,bpm,tags,artist:id==='demo'?'Sora Vale':'NextTrim Originals',src:id==='demo'?'demo.wav':id+'.mp3'}))
+tracks.unshift({
+ id:'auld',title:'Auld Lang Syne',artist:'Bautsch',art:'ridge',genre:'Folk',mood:'Nostalgic',
+ duration:43,tags:'Vocals Acoustic Traditional',src:'auld.mp3',license:'CC0 1.0',
+ lyrics:"Should auld acquaintance be forgot,\nAnd never brought to mind?\nShould auld acquaintance be forgot,\nAnd auld lang syne?\nFor auld lang syne, my dear,\nFor auld lang syne,\nWe’ll take a cup of kindness yet,\nFor auld lang syne."
+})
 const visuals=[
  ['Night train','neon','Neon cityscapes','Nocturnal'],['Live at dusk','loop','Cinematic footage','Bold','stage'],
  ['Cloud country','mist','Landscapes','Dreamy'],['Solar drift','prism','Abstract motion','Warm',''],
  ['First light','dawn','Anime backgrounds','Tender'],['Burning sky','fire','Anime backgrounds','Bold'],
  ['Moon garden','moon','Landscapes','Melancholic'],['Afterglow','cover','Album artwork','Energetic'],
- ['Silver dust','dust','Particles','Dreamy',''],['Super 8','grain','Film textures','Warm','']
+ ['Silver dust','dust','Particles','Dreamy',''],['Super 8','grain','Film textures','Warm',''],
+ ['Penumbra','eclipse','Space','Dreamy'],['Alpine layers','ridge','Nature','Warm'],
+ ['Encore','concert','Live stage','Energetic'],['Horizon lights','city','Urban','Bold'],
+ ['Monsoon','rain','Weather','Nocturnal']
 ].map(([title,id,genre,mood,poster])=>({id:'v-'+id,title,genre,mood,art:poster??id,video:poster!=null,src:id+(poster!=null?'.mp4':'.jpg'),tags:poster!=null?'animated footage visual effects':'image'}))
 const templates=[
  ['Word by word','Kinetic typography','Bold','Experimental typography','Lyric','fire','Kinetic'],
@@ -25,8 +33,16 @@ const templates=[
  ['Petal fall','Anime lyrics','Tender','Anime Cinematic','Lyric','dawn','Atmospheric','Romantic'],
  ['Premiere','Release announcements','Warm','Energetic','Release','cover'],
  ['Film diary','Film transitions','Melancholic','Vintage film','Cinematic','moon'],
- ['Quiet type','Editorial motion','Dreamy','Minimal editorial','Lyric','mist']
-].map(([title,genre,mood,style,format,art,lyricStyle='Editorial',anime='Melancholic'],i)=>({id:'t-'+i,title,genre,mood,art,options:{style,format,anime,lyricStyle}}))
+ ['Quiet type','Editorial motion','Dreamy','Minimal editorial','Lyric','mist'],
+ ['Redline','Music trailers','Energetic','Energetic','Cinematic','concert','Kinetic','Action',{camera:'push',transition:'flash',intensity:90}],
+ ['After rain','Emotional storytelling','Dreamy','Anime Cinematic','Lyric','rain','Atmospheric','Melancholic',{camera:'rise',grade:'Midnight',transition:'dissolve',transitionMs:900}],
+ ['Golden hour','Artist introduction','Warm','Dreamy','Audio','ridge','Editorial','Romantic',{camera:'pull',grade:'Sunset',font:'Georgia'}],
+ ['Night shift','Social clips','Bold','Futuristic','Release','city','Kinetic','Cyberpunk',{transition:'wipe',ratio:'1:1',camera:'left'}],
+ ['Orbit','Album trailer','Dreamy','Cinematic','Release','eclipse','Editorial','Fantasy',{ratio:'16:9',font:'Georgia',transition:'dissolve',camera:'pull'}],
+ ['Street type','Hip-hop','Bold','Experimental typography','Audio','neon','Kinetic','Action',{font:'Impact',transition:'cut',grade:'Midnight'}],
+ ['Analog letter','Indie lyrics','Warm','Vintage film','Lyric','mist','Atmospheric','Lo-fi',{camera:'right',font:'Courier New',ratio:'1:1'}],
+ ['Gallery','Modern commercial','Tender','Minimal editorial','Release','dawn','Editorial','Romantic',{transition:'wipe',font:'Arial',camera:'rise',intensity:26}]
+].map(([title,genre,mood,style,format,art,lyricStyle='Editorial',anime='Melancholic',controls={}],i)=>({id:'t-'+i,title,genre,mood,art,options:{style,format,anime,lyricStyle,...controls}}))
 const data={music:tracks,visuals,templates}
 const read=k=>{try{return JSON.parse(localStorage.getItem('promocut.'+k))||[]}catch{return []}}
 const write=(k,v)=>{try{localStorage.setItem('promocut.'+k,JSON.stringify(v))}catch{}}
@@ -49,7 +65,8 @@ export async function marketplace({main,choose,hasSong}){
  <div class="lib-top"><div><small>NEXTTRIM &nbsp; / &nbsp; FREE LIBRARY</small><h2>Marketplace</h2></div>
  <div class="lib-nav">${Object.keys(data).map(k=>`<button data-tab="${k}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div></div>
  <div class="lib-tools"><input type=search id=lib-search aria-label="Search assets" placeholder="Search the collection…"><select id=lib-category aria-label="Category"></select><select id=lib-mood aria-label="Mood"></select></div>
- <div class="lib-filters"><button data-view="All">All</button><button data-view="Featured">Featured</button><button data-view="New">Recently added</button><button data-view="Saved">♥ Favorites</button><button data-view="Recent">Recently used</button></div>
+ <div class="lib-filters"><button data-view="All">All</button><button data-view="Featured">Featured</button><button data-view="New">Recently added</button><button data-view="Saved">♥ Favorites</button><button data-view="Recent">Recently used</button>
+ <select id="lib-sort" aria-label="Sort library"><option value="">Recommended</option><option value="title">Title A–Z</option><option value="duration">Longest first</option></select></div>
  <div class="lib-note"></div><div id="lib-list"></div>
  <dialog class="lib-modal"><button class="lib-close" aria-label="Close preview">×</button><div class="lib-body"></div></dialog></section>`
  const root=main.firstElementChild,$=q=>root.querySelector(q),list=$('#lib-list'),modal=$('dialog'),body=$('.lib-body'),query=$('#lib-search'),cat=$('#lib-category'),mood=$('#lib-mood')
@@ -79,6 +96,10 @@ export async function marketplace({main,choose,hasSong}){
   if(view==='Saved')all=all.filter(a=>saved.has(a.id))
   if(view==='Recent')all=recent.map(get).filter(Boolean)
   all=all.filter(a=>(!cat.value||a.genre===cat.value||a.tags?.split(' ').includes(cat.value))&&(!mood.value||mood.value===a.mood)&&[a.title,a.genre,a.tags,a.artist,a.mood,a.options?.style].join(' ').toLowerCase().includes(query.value.trim().toLowerCase()))
+  const sort=$('#lib-sort')
+  sort.options[2].disabled=tab!=='music'
+  if(sort.value==='title')all.sort((a,b)=>a.title.localeCompare(b.title))
+  if(sort.value==='duration'&&tab==='music')all.sort((a,b)=>b.duration-a.duration)
   $('.lib-note').textContent=tab==='music'?'Choose a track to start a new project.':hasSong?'Add to your current project.':'Add to a draft, then choose your song.'
   list.className=tab
   list.innerHTML=all.map(a=>`<div class="lib-item">
@@ -87,12 +108,12 @@ export async function marketplace({main,choose,hasSong}){
   <span>${a.src&&!a.video&&!a.artist?'⤢':'▶'}</span>
   ${a.duration?`<code>0:${a.duration}</code>`:''}</button>
   <button class="lib-fav" data-fav="${a.id}" aria-label="Favorite ${a.title}" aria-pressed="${saved.has(a.id)}">${saved.has(a.id)?'♥':'♡'}</button>
-  <div class="lib-meta"><h3>${a.title}</h3>${a.artist?`<div>${a.artist} · ${a.bpm} BPM</div>`:''}<div>${a.genre} · ${a.mood}</div></div>
-  <div class="lib-action"><span>Evaluation only</span>${use(a)}</div></div>`).join('')||'<p>No matches here. Try another tab or <button data-reset>clear filters</button>.</p>'
+  <div class="lib-meta"><h3>${a.title}</h3>${a.artist?`<div>${a.artist}${a.bpm?' · '+a.bpm+' BPM':' · Vocals'}</div>`:''}<div>${a.genre} · ${a.mood}</div></div>
+  <div class="lib-action"><span>${a.license||'Evaluation only'}</span>${use(a)}</div></div>`).join('')||'<p>No matches here. Try another tab or <button data-reset>clear filters</button>.</p>'
  }
  async function preview(a){
   const token=++serial
-  body.innerHTML=`<h3>${a.title}</h3><div class="lib-media"></div><p>${a.artist||'NextTrim Originals'} · ${a.genre} · ${a.mood}</p><p>Free for project evaluation. No commercial reuse or redistribution.</p>${use(a)}`
+  body.innerHTML=`<h3>${a.title}</h3><div class="lib-media"></div><p>${a.artist||'NextTrim Originals'} · ${a.genre} · ${a.mood}</p><p>${a.license?'Recording by Bautsch · CC0 1.0 · MP3 conversion. <a href="https://commons.wikimedia.org/wiki/File:AuldLangSyne.ogg" target="_blank" rel="noopener">Source</a>':'Free for project evaluation. No commercial reuse or redistribution.'}</p>${use(a)}`
   const media=$('.lib-media')
   modal.showModal()
   if(a.options){
@@ -114,6 +135,29 @@ export async function marketplace({main,choose,hasSong}){
    playing=media.querySelector('audio,video')
   }
   if(playing)await playing.play().catch(()=>{})
+  if(a.artist&&token===serial){
+   const player=playing
+   const file=await asset(a.src)
+   const analysis=await analyze(file)
+   if(token!==serial)return
+   const canvas=document.createElement('canvas')
+   canvas.width=640
+   canvas.height=72
+   canvas.className='musicWave'
+   media.append(canvas)
+   const c=canvas.getContext('2d')
+   const paint=()=>{
+    c.clearRect(0,0,640,72)
+    for(let x=0;x<640;x+=5){
+     const h=3+64*analysis.waveform[Math.floor(x*analysis.waveform.length/640)]
+     c.fillStyle=x/640<player.currentTime/analysis.duration?'#ff6042':'#ddd1c9'
+     c.fillRect(x,36-h/2,3,h)
+    }
+   }
+   player.ontimeupdate=paint
+   canvas.onclick=e=>player.currentTime=e.offsetX/canvas.clientWidth*analysis.duration
+   paint()
+  }
  }
  root.onclick=async e=>{
   const btn=e.target.closest('button')
@@ -130,14 +174,14 @@ export async function marketplace({main,choose,hasSong}){
    stop();const token=serial
    for(const b of root.querySelectorAll('button'))b.disabled=true
    $('.lib-note').textContent='Preparing '+title+'…'
-   const payload=artist?{title,artist,genre,mood,tempo:a.bpm,song:await asset(a.src),cover:await asset(a.art+'.jpg')}:a.options?{...a.options}:{[a.video?'footage':'background']:await asset(a.src)}
+   const payload=artist?{title,artist,genre,mood,tempo:a.bpm,lyrics:a.lyrics||'',song:await asset(a.src),cover:await asset(a.art+'.jpg')}:a.options?{...a.options}:{[a.video?'footage':'background']:await asset(a.src)}
    if(!root.isConnected||serial!==token)return
    await choose(payload)
    recent=[key,...recent.filter(x=>x!==key)].slice(0,20);write('used',recent)
   }catch{stop();$('.lib-note').textContent='Could not load this asset. Try again or choose another.'}
   finally{if(key)for(const b of root.querySelectorAll('button'))b.disabled=false}
  }
- query.oninput=cat.onchange=mood.onchange=render
+ $('#lib-sort').onchange=query.oninput=cat.onchange=mood.onchange=render
  switchTab(tab)
 }
 

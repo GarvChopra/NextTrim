@@ -22,7 +22,7 @@ Enter a song or film topic to generate five YouTube titles, a description and ha
 
 ## Marketplace
 
-Preview eight original tracks, ten visuals and seven motion templates. Search by mood or genre, save favorites and use a track to start a new project. The collection is included for evaluation under the [project license](LICENSE).
+Browse nine tracks, fifteen visuals and fifteen starting compositions. The sung recording of [Auld Lang Syne](https://commons.wikimedia.org/wiki/File:AuldLangSyne.ogg) by Bautsch is CC0. Search by mood or genre, save favorites and use a track to start a new project. Original NextTrim assets are included for evaluation under the [project license](LICENSE).
 
 ![NextTrim marketplace with music previews and mood filters](docs/assets/marketplace.jpg)
 
@@ -52,7 +52,7 @@ For precise line timing, import an LRC file. With plain text, adjust the estimat
 
 ### Choose the moment
 
-Start with the built-in demo or upload MP3, WAV or M4A. NextTrim measures tempo, onset strength, energy and repeated phrases to suggest an excerpt. You can move the start point yourself.
+Start with the built-in demo or upload MP3, WAV or M4A. NextTrim measures tempo, onset strength, energy and repeated phrases to suggest an excerpt. Move the start point, select a format and choose **Preview video**. For a custom storyboard, use **AI creative direction**. In Advanced Studio, click the preview to place a headline. Split scenes at the playhead, adjust boundaries, reorder clips and save a look for reuse. Choose 360 for a draft or 720 or 1080 for delivery.
 
 <img src="docs/assets/home.jpg" width="78%" alt="Desktop homepage with sample player"> <img src="docs/assets/mobile.jpg" width="20%" alt="Mobile homepage">
 
@@ -96,7 +96,9 @@ Check availability in **Settings**. Generation asks for permission before sendin
 
 ![NextTrim pipeline from Web Audio through Canvas and FFmpeg to saved campaigns](docs/assets/architecture.svg)
 
-The preview and export share a frame renderer. IndexedDB stores project state. The Node server queues one encode at a time. [Architecture notes](docs/ARCHITECTURE.md) · [Test results](docs/TEST_RESULTS.md)
+The preview and export share a frame renderer. IndexedDB stores project state. The Node server accepts one encode at a time and returns a busy response for concurrent submissions. [Architecture notes](docs/ARCHITECTURE.md) · [Test results](docs/TEST_RESULTS.md)
+
+[Engineering report and performance measurements](docs/UPGRADE.md)
 
 ## Known limitations
 

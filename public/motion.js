@@ -1,6 +1,6 @@
 // Absolute-time scene choreography shared by playback and export.
 export const worlds=['Melancholic','Cyberpunk','Romantic','Fantasy','Action','Atmospheric','Lo-fi']
-const backgrounds=['moon','neon','dawn','mist','fire','traveler'],art=[]
+const backgrounds=['moon','neon','dawn','mist','fire','traveler','rain','city','concert','eclipse','ridge'],art=[]
 let pending
 export function preload(){
  return pending??=Promise.all(backgrounds.map(async(name,i)=>{
@@ -35,7 +35,7 @@ export function plan(p){
  }
  edges.push(end)
  let previous=-1
- return edges.slice(0,-1).map((at,i)=>{
+ const baseScenes=edges.slice(0,-1).map((at,i)=>{
   const next=edges[i+1],lines=p.lines.filter(l=>l.start<next&&l.end>at)
   const cue=emotion(lines.map(l=>l.text).join(' '))
   const energy=a.energy.slice(Math.floor(at*50),Math.ceil(next*50))
@@ -55,15 +55,27 @@ export function plan(p){
   const index=ai?environments.indexOf(ai.environment):sequence?.[i]??(Math.round(mean*10)+i+offset+Math.floor(a.bpm/10))%6
   return {at,next,world,mean,cue,ai,variation,environment:environments[(index+variation)%6]}
  })
+ if(!p.timeline?.length)return baseScenes
+ let cursor=start
+ return p.timeline.map((clip,index)=>{
+  const at=cursor
+  cursor=index===p.timeline.length-1?end:cursor+clip.weight*p.length
+  const original=baseScenes[clip.source]
+  const variation=clip.variation??original.variation
+  const delta=variation-original.variation
+  const world=(original.world+3*delta+worlds.length*100)%worlds.length
+  return {...original,source:clip.source,at,next:cursor,clip,variation,world}
+ })
 }
 let cached,key
 export function draw(canvas,p,time,images={}){
  const c=canvas.getContext('2d'),unit=Math.min(canvas.width,canvas.height)
  const W=canvas.width/unit,H=canvas.height/unit,X=W/2,Y=H/2
  const a=p.analysis,t=Math.max(0,time-p.start),anime=p.style==='Anime Cinematic',style=modes.indexOf(p.style)
- const cache=[a,p.start,p.length,p.lines,p.anime,p.pack,p.lines.length,p.lyrics,p.format,p.style,p.genre,p.mood,p.variations?.join()]
+ const cache=[a,p.timeline,p.start,p.length,p.lines,p.anime,p.pack,p.lines.length,p.lyrics,p.format,p.style,p.genre,p.mood,p.variations?.join()]
  if(!key||cache.some((v,i)=>key[i]!==v)){key=cache;cached=plan(p)}
- const i=Math.max(0,cached.findLastIndex(s=>s.at<=time)),s=cached[i],ai=s.ai
+ const index=Math.max(0,cached.findLastIndex(s=>s.at<=time)),s=cached[index],ai=s.ai
+ const i=s.source??index
  const local=Math.max(0,time-s.at),u=clamp(local/(s.next-s.at)),remain=s.next-time
  const frame=Math.floor(time*50),e=a.energy[frame]||0
  const power=p.intensity/100*(ai?(.5+ai.intensity/100):1)
@@ -74,8 +86,8 @@ export function draw(canvas,p,time,images={}){
  const bold=style===3||style===6||world===4&&anime,mono=style===5||anime&&world===1
  const font=p.font!=='Auto'?p.font:ai?({mono:'Consolas',sans:'Arial',serif:'Georgia'}[ai.type]):bold?'Impact':mono?'Consolas':style===1?'Arial':'Georgia'
  const source=images.cover||images.artistImage||images.background
- const variant=s.variation,custom=images['scene'+i]
- const camera=(!variant&&ai?.camera)||['rise','left','push','pull','right'][(i+variant)%5]
+ const variant=s.variation,custom=images['scene'+(s.clip?.image??i)]
+ const camera=s.clip?.camera||p.camera||(!variant&&ai?.camera)||['rise','left','push','pull','right'][(i+variant)%5]
  const xpan=camera==='left'?.82-.64*u:camera==='right'?.18+.64*u:.5+.25*Math.sin(2*u+i+variant)
  const ypan=camera==='rise'?.68-.5*u:.31+.12*Math.sin(variant+i)
  const zoom=1.03+(.13+.09*power)*(camera==='pull'?1-u:u)+.009*pulse+.09*(variant%3)+.19*(1-ease(local/.64))*(bold?1:.23)
@@ -100,6 +112,10 @@ export function draw(canvas,p,time,images={}){
   if(!value)return
   c.save();c.scale(.001,.001);c.textAlign=align;c.textBaseline='middle'
   const label=kind==='label',heavy=kind==='heavy'
+  if(!label){
+   size*=Number(p.textScale??100)/100
+   color=p.ink||color
+  }
   c.font=(label||heavy?'bold ':kind==='italic'?'italic ':'')+size*1000+'px '+(label?'Arial':heavy?'Impact':font)+', sans-serif'
   c.letterSpacing=label?size*182+'px':'0px'
   c.fillStyle=color;c.shadowColor='#03030aca';c.shadowBlur=.013*unit
@@ -165,7 +181,7 @@ export function draw(canvas,p,time,images={}){
  const footage=images.footage
  const useFootage=footage&&(film||anime)&&(i===1||i===2)
  const provided=[images.background,images.artistImage,images.background,images.cover][i]
- const backdrop=custom||(useFootage?footage:anime?(provided||plate):
+ const backdrop=custom||art[backgrounds.indexOf(p.setting)]||(useFootage?footage:anime?(provided||plate):
   (images.background&&i===0?images.background:images.artistImage&&i===1?images.artistImage:
   release?i===1?source:null:lyric?i===2?source:null:(i===0||i===3)?source:null))
  if(!backdrop||style===1&&!custom)scenery()
@@ -405,29 +421,42 @@ export function draw(canvas,p,time,images={}){
   }
  }
  if(images.logo)fill(images.logo,.04,.04,.09,.09)
- const transition=ai?.transition||(bold?'cut':i===2?'wipe':'dissolve')
- if(i<3&&remain<.31&&cached[i+1].ai?.transition!=='cut'&&!bold){
+ if(p.grade==='Sunset')box(0,0,W,H,'#ff640024')
+ if(p.grade==='Midnight')box(0,0,W,H,'#3832a330')
+ if(p.overlay){
+  const align=p.align||'center'
+  const x=align==='center'?X:align==='left'?W*.07:W*.93
+  const y=H*(p.textY??70)/100
+  const offset=p.entrance==='Rise'?.12*(1-ease(local/.55)):0
   c.save()
-  const q=(1-clamp(remain/.31))**2
-  if((cached[i+1].ai?.transition||((i===1)?'wipe':'dissolve'))==='wipe'){
+  c.globalAlpha=p.entrance==='Still'?1:ease(local/.42)
+  text(p.overlay,x,y+offset,.065,W*.86,'normal',p.ink||white,align)
+  c.restore()
+ }
+ const span=Number(p.transitionMs??420)/1000
+ const transition=p.transition||ai?.transition||(bold?'cut':i===2?'wipe':'dissolve')
+ if(index<cached.length-1&&remain<span*.75&&(p.transition||cached[index+1].ai?.transition)!=='cut'&&(!bold||p.transition)){
+  c.save()
+  const q=(1-clamp(remain/(span*.75)))**2
+  if((p.transition||cached[index+1].ai?.transition||((i===1)?'wipe':'dissolve'))==='wipe'){
    box(W*(1-q),0,W*q,H,black);box(W*(1-q),0,.006,H,accent)
   }else{
    c.globalAlpha=.7*q;box(0,0,W,H,black)
   }
   c.restore()
  }
- if(i>0&&local<.44){
+ if(index>0&&local<span){
   c.save()
   if(transition==='wipe'){
-   const w=(1-ease(local/.42))*W
+   const w=(1-ease(local/span))*W
    box(0,0,w,H,black);box(w,0,.006*(w/W),H,accent)
   }else if(transition!=='cut'){
-   c.globalAlpha=clamp(1-local/.4)*(transition==='flash'?.26:.78)
+   c.globalAlpha=clamp(1-local/span)*(transition==='flash'?.26:.78)
    box(0,0,W,H,transition==='flash'?accent:black)
   }
   c.restore()
  }
  if(hit>.1)glow(X,0,W,accent,Math.min(.12,hit*.13))
- if(i===3){c.globalAlpha=1-clamp(remain/.48);box(0,0,W,H,'#000000')}
+ if(index===cached.length-1){c.globalAlpha=1-clamp(remain/.48);box(0,0,W,H,'#000000')}
  c.restore()
 }

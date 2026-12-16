@@ -136,7 +136,15 @@ function structure(data,voicing){
  return {intensity,sections,transitions,chorus,highlights,start:highlights[0].start,start30:candidates(30)[0].start}
 }
 
-export async function analyze(blob){
+const analyses=new WeakMap()
+export function analyze(blob){
+ if(!analyses.has(blob)){
+  const task=measure(blob).catch(error=>{analyses.delete(blob);throw error})
+  analyses.set(blob,task)
+ }
+ return analyses.get(blob)
+}
+async function measure(blob){
  const ac=new AudioContext({sampleRate:24000})
  let pcm
  try{pcm=await ac.decodeAudioData(await blob.arrayBuffer())}

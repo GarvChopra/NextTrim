@@ -205,3 +205,19 @@ progress{height:8px;accent-color:#ff5c43}
 .settings #health{margin:8px 0 0;color:#d2ced1;font-size:14px}
 .settings #health:before{content:'';display:inline-block;width:8px;height:8px;background:#eea462;border-radius:50%;margin-right:9px}
 .settings #health.ready:before{background:#62dcac}
+#track{display:flex;position:relative;gap:3px;background:#101014;margin:14px 0 28px;border-radius:12px;padding:6px;overflow:auto}
+#track:after{position:absolute;content:'';inset:0 auto 0 var(--cursor);width:2px;background:#ff6149;pointer-events:none}
+#track>div{flex-basis:0;min-width:76px;background:linear-gradient(130deg,#492923,#291d25);border-radius:8px;padding:8px}
+#track button{font-size:13px;padding:6px}
+#track input{display:block;padding:0}
+#preview{cursor:text}
+#typography .row{gap:6px}
+.edit button:disabled{cursor:default}
+#lib-sort{width:auto;font-size:13px;margin-left:auto}
+.lib-media canvas.musicWave{height:52px;width:100%;cursor:pointer}
+@media(max-width:680px){
+ .create>.bar:last-child .row{width:100%;flex-wrap:nowrap;gap:6px}
+ .create #next{width:45%;font-size:12px}
+ .create #quick{flex:1;padding:10px}
+ #scenes{gap:8px}
+}

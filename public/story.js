@@ -23,7 +23,7 @@ export function mountStory(wave){
     return image
   })
   Promise.all(assets.map(image=>image.decode())).then(()=>{
-    if(closed)return
+    if(closed||window.scrollY>hero.offsetHeight)return
     media.add('(prefers-reduced-motion: no-preference) and (min-height: 640px)',()=>{
       if(hero.offsetHeight>innerHeight+2)return
       const [sky,traveler,studio,phone]=assets
@@ -137,7 +137,7 @@ export function mountStory(wave){
       const timeline=gsap.timeline({scrollTrigger:{
         trigger:hero,start:'top top',
         end:()=>'+='+Math.round(innerHeight*(innerWidth<760?1.12:1.7)),
-        pin:true,scrub:.16,onRefresh:resize
+        pin:true,anticipatePin:1,scrub:.23,onRefresh:resize
       }})
       timeline.to(head,{time:100,duration:1,ease:'none',onUpdate:paint})
       return ()=>{

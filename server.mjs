@@ -1,6 +1,7 @@
 import http from 'node:http'
-import {readFile, writeFile, mkdtemp, rm, stat} from 'node:fs/promises'
-import {createReadStream,existsSync} from 'node:fs'
+import {mkdtemp, rm, stat} from 'node:fs/promises'
+import {pipeline} from "node:stream/promises"
+import {createWriteStream,createReadStream,existsSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join,extname} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -29,6 +30,7 @@ async function serve(req,res,path){
   const mime=types[extname(file)]
   requireOK(mime && /^[\w -][\w .\/-]*$/.test(file) && !file.includes('..'),'File unavailable',404)
   const target=join(root,'public',file)
+  if(!['.html','.js','.css'].includes(extname(file)))res.setHeader('Cache-Control','public, max-age=3600')
   const info=await stat(target).catch(()=>null)
   requireOK(info?.isFile(),'File unavailable',404)
   let start=0,end=info.size-1
@@ -60,14 +62,69 @@ async function body(req,limit){
   }
   return Buffer.concat(parts)
 }
+// Chrome canvas exports baseline JPEG. Check every frame before feeding the decoder.
+function frameCount(data,job){
+  let offset=0,count=0
+  while(offset<data.length){
+    requireOK(data[offset]===255 && data[offset+1]===216,'Invalid JPEG')
+    offset+=2
+    let sized=false
+    while(offset<data.length){
+      requireOK(data[offset]===255 && offset+4<=data.length,'Invalid JPEG header')
+      const marker=data[offset+1]
+      const size=data.readUInt16BE(offset+2)
+      requireOK(size>=2 && offset+size+2<=data.length,'Invalid JPEG segment')
+      if(marker===192 || marker===194){
+        requireOK(!sized && size>=8 && data.readUInt16BE(offset+5)===job.height &&
+          data.readUInt16BE(offset+7)===job.width,'Frame dimensions changed')
+        sized=true
+      }
+      offset+=size+2
+      if(marker===218)break
+    }
+    const end=data.indexOf(Buffer.from([255,217]),offset)
+    requireOK(sized && end>=offset && ++count<=32,'Invalid frame batch')
+    offset=end+2
+  }
+  return count
+}
 const jobs=new Map()
+function reportAI(){
+  const {providers}=health()
+  console.info('AI readiness',JSON.stringify(providers.map(({name,status})=>({name,status}))))
+}
+reportAI()
+const visitors=new Map()
+function client(req){
+  const forwarded=renderHost && req.headers['x-forwarded-for']
+  return forwarded ? forwarded.split(',').at(-1).trim() : req.socket.remoteAddress
+}
+function limit(key,max,windowMs){
+  let bucket=visitors.get(key)
+  if(!bucket || bucket.until<=Date.now()){
+    requireOK(bucket||visitors.size<5000,'Service busy. Try again shortly.',503)
+    bucket={until:Date.now()+windowMs,count:0}
+    visitors.set(key,bucket)
+  }
+  requireOK(++bucket.count<=max,'Please wait before trying again.',429)
+}
+async function* boundedAudio(source){
+  let bytes=0
+  for await(const part of source){
+    bytes+=part.length
+    requireOK(bytes<=150*1024**2,'Song exceeds 150 MB',413)
+    yield part
+  }
+}
 async function dispose(j){
   jobs.delete(j.id)
+  j.controller.abort()
   if(j.proc && j.proc.exitCode===null) j.proc.kill()
   if(j.dir)await rm(j.dir,{recursive:true,force:true,maxRetries:5}).catch(()=>console.warn('Temporary file cleanup failed'))
 }
 setInterval(()=>{
-  for(const j of jobs.values()) if(Date.now()-j.updated>240000) void dispose(j)
+  for(const [key,bucket] of visitors)if(bucket.until<Date.now())visitors.delete(key)
+  for(const j of jobs.values()) if(Date.now()-j.updated>90000 || Date.now()-j.created>900000) void dispose(j)
 },30000).unref()
 for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{
   await Promise.all([...jobs.values()].map(dispose))
@@ -77,20 +134,23 @@ for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{
 async function begin(req,q){
   const [start,length,width,height]=['start','length','width','height'].map(k=>Number(q.get(k)))
   requireOK(start>=0 && start<86400 && length>0 && length<=30.01,'Choose an excerpt of up to 30 seconds')
-  requireOK([720,1080].includes(Math.min(width,height)) && (width===height || Math.max(width,height)===Math.min(width,height)*16/9),'Choose a supported resolution')
-  requireOK(!jobs.size,'Another export is active. Finish or cancel it first.',409)
-  const j={id:randomUUID(),width,height,length,bytes:0,updated:Date.now()}
+  requireOK([360,720,1080].includes(Math.min(width,height)) && (width===height || Math.max(width,height)===Math.min(width,height)*16/9),'Choose a supported resolution')
+  requireOK(!jobs.size,'The renderer is busy. Please retry shortly.',409)
+  limit('export:'+client(req),10,60000)
+  const j={id:randomUUID(),controller:new AbortController(),created:Date.now(),frames:0,width,height,length,bytes:0,updated:Date.now()}
   jobs.set(j.id,j)
   try{
     j.dir=await mkdtemp(join(tmpdir(),'nexttrim-'))
     const audio=join(j.dir,'audio.bin')
     j.output=join(j.dir,'render.mp4')
-    await writeFile(audio,await body(req,150*1024**2))
+    requireOK(Number(req.headers['content-length']||0)<=150*1024**2,'Song exceeds 150 MB',413)
+    await pipeline(req,boundedAudio,createWriteStream(audio,{flags:'wx'}),{signal:j.controller.signal})
     // Explicit demuxers prevent uploaded playlists from opening other files.
     const inputs=['-protocol_whitelist','file','-format_whitelist','mp3,wav,mov,ogg,flac,aac,matroska','-i',audio]
     const {stdout}=await promisify(execFile)('ffprobe',['-v','error','-select_streams','a:0','-show_entries','stream=codec_name','-of','json',...inputs],{windowsHide:true,timeout:15000})
       .catch(()=>({stdout:'{}'}))
     requireOK(JSON.parse(stdout).streams?.length,'Cannot decode music. Try a WAV or MP3 file.')
+    j.controller.signal.throwIfAborted()
     const proc=j.proc=spawn('ffmpeg',['-v','error','-nostdin','-ss',String(start),...inputs,
       '-f','mjpeg','-framerate','30','-threads','2','-i','pipe:0','-map','1:v:0','-map','0:a:0','-map_metadata','-1',
       '-t',String(length),'-c:v','libx264','-threads','4','-preset','veryfast','-crf','18','-pix_fmt','yuv420p',
@@ -116,20 +176,24 @@ async function handleJob(req,res,path,q){
     requireOK(!j.failed,'Encoder stopped. Check FFmpeg and your source files.')
     if(path==='/frame'){
       const data=await body(req,32*1024**2)
+      j.frames+=frameCount(data,j)
+      requireOK(j.frames<=Math.round(j.length*30),'Too many frames')
       j.bytes+=data.length
       requireOK(j.bytes<=1200*1024**2 && data[0]===255 && data[1]===216 && data.at(-2)===255 && data.at(-1)===217,'Expected a batch of JPEG frames')
       await new Promise((resolve,reject)=>j.proc.stdin.write(data,err=>err?reject(err):resolve()))
       j.busy=false
       return {ok:true}
     }
+    requireOK(j.frames===Math.round(j.length*30),'Incomplete export')
     j.proc.stdin.end()
     requireOK(await j.done,'Encoding failed. Check FFmpeg with libx264 and AAC support.')
     const {stdout}=await promisify(execFile)('ffprobe',['-v','error','-show_streams','-of','json',j.output],{timeout:10000,windowsHide:true})
     const [v,a]=JSON.parse(stdout).streams
     requireOK(v?.codec_name==='h264' && a?.codec_name==='aac' && v.width===j.width && v.height===j.height && v.r_frame_rate==='30/1' && [v,a].every(s=>Math.abs(+s.duration-j.length)<.12),'Export verification failed. Check the excerpt and frame count.')
-    const data=await readFile(j.output)
+    const info=await stat(j.output)
+    res.setHeader('Content-Length',info.size)
     res.setHeader('Content-Type','video/mp4')
-    res.end(data)
+    await pipeline(createReadStream(j.output),res)
   }finally{if(j.busy) await dispose(j)}
 }
 http.createServer(async(req,res)=>{
@@ -146,9 +210,12 @@ http.createServer(async(req,res)=>{
     if(['HEAD','GET'].includes(req.method))return await serve(req,res,path)
     requireOK(req.method==='POST' && (!req.headers.origin || req.headers.origin===origin) && req.headers['sec-fetch-site']!=='cross-site','Same-origin requests only',403)
     let result
+    if(path==='/begin')limit('attempt:'+client(req),24,60000)
     if(path==='/begin')result=await begin(req,q)
     else if(['/frame','/finish','/cancel'].includes(path))result=await handleJob(req,res,path,q)
     else if(path==='/ai'||path==='/idea'){
+      limit('ai:'+client(req),6,60000)
+      limit('total',60,3600000)
       const raw=await body(req,path==='/ai'?64000:8192)
       let input
       try{input=JSON.parse(raw.toString())}catch{requireOK(false,'Invalid JSON')}
@@ -157,6 +224,7 @@ http.createServer(async(req,res)=>{
         result={...response}
         delete result.provider
       }catch(error){
+        if(error.status===503)reportAI()
         res.statusCode=error.status||500
         return res.end(JSON.stringify({error:'NextTrim AI could not complete this request.'}))
       }
