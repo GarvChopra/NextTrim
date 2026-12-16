@@ -72,7 +72,7 @@ The creative director maps four scenes to the track. NextTrim AI interprets lyri
 
 Audition a 15- or 30-second excerpt, change the framing and tune the motion while the track plays. Open **Layers** to add text, footage, images or audio. Drag a selected element on the canvas and set its end position to animate it. Adjust mix levels, opacity and blend modes independently. Save your look and text as a reusable template.
 
-<img src="docs/assets/studio-after.jpg" width="78%" alt="Desktop video editor with waveform and composition controls"> <img src="docs/assets/studio-mobile.jpg" width="20%" alt="Mobile editor preview">
+<p align="center"><img src="docs/assets/studio-desktop.jpg" width="77%" alt="NextTrim desktop Studio with Anime Cinematic preview"><img src="docs/assets/studio-mobile.jpg" width="22%" alt="NextTrim mobile Studio"></p>
 
 ### Deliver the campaign
 
