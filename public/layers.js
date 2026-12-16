@@ -75,18 +75,26 @@ export function paintLayers(c,project,elapsed,media){
   }
   c.restore()
  }
+ const size=Math.min(width,height)*.021
+ c.save()
  if(project.credit){
-  const size=Math.min(width,height)*.021
-  c.save()
   c.fillStyle='#08080bd9'
-  c.fillRect(0,height-size*3.4,width,size*3.4)
+  c.fillRect(0,height-size*5,width,size*5)
   c.font=size+'px Arial'
   c.textAlign='center'
   c.fillStyle='white'
-  c.fillText(project.credit,width/2,height-1.98*size,width*.96)
-  c.fillText('Excerpt adapted · CC BY 3.0 · creativecommons.org/licenses/by/3.0/',width/2,height-.6*size,width*.96)
-  c.restore()
+  c.fillText(project.credit,width/2,height-3.58*size,width*.96)
+  c.fillText('Excerpt adapted · CC BY 3.0 · creativecommons.org/licenses/by/3.0/',width/2,height-2.2*size,width*.96)
  }
+ c.font='500 '+size+'px Arial, sans-serif'
+ c.textAlign='right'
+ c.textBaseline='alphabetic'
+ c.fillStyle='rgba(255,255,255,.82)'
+ c.shadowColor='rgba(0,0,0,.95)'
+ c.shadowBlur=size*.24
+ c.shadowOffsetY=size*.08
+ c.fillText('Made with NextTrim',width-size*1.25,height-size*(project.credit ? .63 : 1.1))
+ c.restore()
 }
 
 export async function syncLayers(project,media,elapsed,playing,rendering=false){
