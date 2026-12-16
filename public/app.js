@@ -1,3 +1,4 @@
+import {syncLayers,soundtrack,layerPanel} from './layers.js'
 import {mountStory} from "./story.js"
 let disposeStory
 import {draw,plan,worlds,preload,emotion} from './motion.js'
@@ -19,13 +20,14 @@ window.addEventListener('unhandledrejection',event=>{
  const error=event.reason
  // Other scripts can reject promises in this window. Only report studio failures here.
  const frames=String(error?.stack||'').split('\n').slice(1)
- const modules=['app.js','motion.js','engine.js','library.js','footage.js']
+ const modules=['layers.js','app.js','motion.js','engine.js','library.js','footage.js']
  if(!frames.some(frame=>modules.some(file=>frame.includes(location.origin+'/'+file+':'))))return
  toast(error instanceof TypeError?'Something went wrong. Please retry the action.':error.message||'Please try again.')
 })
 function url(b){const u=URL.createObjectURL(b);urls.push(u);return u}
 function screen(html,home=false){disposeStory?.();disposeStory=null;
  main.querySelectorAll("audio,video").forEach(m=>m.pause());$('aside').textContent='';
+ for(const asset of Object.values(images))asset.pause?.()
  audio?.pause();audio=null;cancelAnimationFrame(raf);urls.forEach(URL.revokeObjectURL);urls=[]
  document.body.className=home?'home':''
  main.innerHTML=html
@@ -39,7 +41,16 @@ function screen(html,home=false){disposeStory?.();disposeStory=null;
 }
 const fresh=()=>({id:crypto.randomUUID(),title:'',artist:'',genre:'',mood:'',date:'',link:'',instructions:'',language:'',lyrics:'',lines:[],media:{},exports:{},anime:'Melancholic',style:styles[0],format:'Audio',lyricStyle:'Editorial',font:'Auto',color:'#ff553b',intensity:65,start:0,length:15,ratio:'9:16',resolution:720,cta:'New single'})
 async function media(k,b){
- const video=k==='footage',el=video?document.createElement('video'):new Image()
+ if(k==='audio'){
+  const track=new Audio()
+  await new Promise((resolve,reject)=>{
+   track.onloadeddata=resolve
+   track.onerror=reject
+   track.src=url(b)
+  })
+  return track
+ }
+ const video=k==='footage'||k==='video',el=video?document.createElement('video'):new Image()
  if(video){el.muted=true;el.playsInline=true;await new Promise((ok,no)=>{el.onloadeddata=ok;el.onerror=no;el.src=url(b)})}
  else{
   const local=URL.createObjectURL(b)
@@ -50,6 +61,10 @@ async function media(k,b){
 async function loadImages(){
  await preload()
  const loaded=images={}
+ for(const layer of p.layers||[]){
+  if(images!==loaded)return
+  if(layer.file)loaded[layer.id]=await media(layer.kind,layer.file)
+ }
  for(const [k,b] of Object.entries(p.media)){
   if(images!==loaded)return
   loaded[k]=await media(k,b)
@@ -208,7 +223,7 @@ function create(){
  try{
  if(file.size>150*1048576||!file.name.match(/\.(mp3|wav|m4a|ogg|aac|flac)$/i))throw Error()
  const a=await analyze(file);if(!panel.isConnected)return; if(a.duration<1||n!==version)throw Error()
- p.analysis=a;p.pack=null;p.timeline=null;p.song=file;p.demo=false;p.start=a.start;p.length=Math.min(15,a.duration);p.lines=[];p.exports={};if(!p.title)$('#title').value=p.title=file.name.replace(/\.[^.]+$/,'');info()
+ p.analysis=a;p.pendingExport=null;p.credit=null;p.pack=null;p.timeline=null;p.song=file;p.demo=false;p.start=a.start;p.length=Math.min(15,a.duration);p.lines=[];p.exports={};if(!p.title)$('#title').value=p.title=file.name.replace(/\.[^.]+$/,'');info()
  }catch{if(n===version){toast('Invalid audio. Choose a playable song of at least 1 second, up to 150 MB.');$('#info').textContent='';if(p.song)info()}}
  finally{if(n===version&&panel.isConnected){panel.removeAttribute('aria-busy');$('#next').disabled=false}}
  }
@@ -262,12 +277,21 @@ async function direction(){
  const btn=e.target;btn.disabled=true;btn.textContent='Directing…'
  const {title,artist,genre,mood,date,link,language,instructions,style,color,lyrics,start,length,analysis:{duration,bpm}}=p
  try{
- const r=await post('/ai',JSON.stringify({title,artist,genre,mood,date,link,language,instructions,style,color,lyrics:lyrics.slice(0,12000),start,length,duration,bpm,format:p.format,anime:p.style==='Anime Cinematic'?p.anime:'',candidates:[p.start,0,p.analysis.start,p.analysis.start30,...(p.analysis.highlights||[]).map(x=>x.start)],sections:p.analysis.sections?.slice(0,24),energy:p.analysis.energy.filter((_,i)=>i%50===0),assets:Object.keys(p.media).join(', ')}))
+ const r=await post('/ai',JSON.stringify({title,artist,genre,mood,date,link,language,instructions,style,color,look:JSON.stringify({setting:p.setting,lighting:p.grade,atmosphere:p.atmosphere,size:p.textScale,transitionMs:p.transitionMs}),lyrics:lyrics.slice(0,12000),start,length,duration,bpm,format:p.format,anime:p.style==='Anime Cinematic'?p.anime:'',candidates:[p.start,0,p.analysis.start,p.analysis.start30,...(p.analysis.highlights||[]).map(x=>x.start)],sections:p.analysis.sections?.slice(0,24),energy:p.analysis.energy.filter((_,i)=>i%50===0),assets:Object.keys(p.media).join(', ')}))
  const pack=await r.json();if(!btn.isConnected)return
  if(pack.setting){
+  p.atmosphere=pack.atmosphere||'Off'
+  p.ink=pack.textColor||'#fff9ef'
+  if(pack.headlineMode&&pack.headlineMode!=='none'){
+   p.overlay=pack.headlineMode==='artist'?p.artist:p.title
+   p.entrance=pack.headlineMotion
+   p.textY={upper:18,center:50,lower:82}[pack.headlinePosition]
+  }
   p.setting=pack.setting
   p.grade=pack.lighting
-  p.textScale={small:78,regular:100,large:132}[pack.typeSize]
+  const relative=instructions.match(/\b(larger|bigger|smaller)\s+(?:text|type|typography|font|headline)\b/i)
+  const factor=relative?.[1].toLowerCase()==='smaller'?0.8:1.25
+  p.textScale=relative?Math.min(175,Math.max(50,Math.round((p.textScale??100)*factor))):{small:78,regular:100,large:132}[pack.typeSize]
   p.transitionMs={fast:140,medium:420,slow:900}[pack.pace]
   p.camera=''
   p.transition=''
@@ -291,11 +315,12 @@ async function editor(){
  p.align??='center'
  p.entrance??='Still'
  p.grade??='Original'
+ p.atmosphere??='Off'
  const undo=[],redo=[]
  screen(`<section class="page edit"><div class=bar><small>ADVANCED STUDIO · ${p.demo?'SAMPLE · ':''}${esc(p.title)}</small>
  <div class=row><button id=save>Save project</button><button id=results>Campaign & copy →</button><button id=export class=primary>Export MP4 ↗</button></div></div>
  <h3>${esc(p.title)} &nbsp; <code>${p.analysis.bpm} BPM · ${p.analysis.duration.toFixed(1)}s</code></h3>
- <div class=editor><div class=panel><small>COMPOSITION</small><h3>Video format</h3>
+ <div class=editor><div class=panel><small>COMPOSITION</small><details id=stack><summary>Layers & audio mix</summary><div id=layers></div></details><h3>Video format</h3>
  <div class=row>${formats.map((f,i)=>`<button data-f="${f}">${names[i]}</button>`).join('')}</div>
  ${treatment('Treatment')+select('lyricStyle','Lyric motion',['Editorial','Kinetic','Atmospheric'])}
  <div class=row><button id=timing>Lyric timing (${p.lines.length})</button><button data-go=edit>Edit song & lyrics</button></div>
@@ -307,10 +332,10 @@ async function editor(){
  <div class=row><button id=here>Start at playhead</button><button id=play>▶ Play excerpt</button></div></div>
  <div class=panel><small>OUTPUT</small><h3>Video settings</h3>${select('ratio','Aspect ratio',['9:16','1:1','16:9'])+select('length','Duration in seconds',[...new Set([15,30,p.length])].filter(n=>n<=p.analysis.duration))+select('resolution','Resolution (px) · 360 draft',[360,720,1080])+select('font','Typeface',['Auto','Georgia','Arial','Impact','Courier New'])+field('color','Accent','color')+field('intensity','Motion intensity','range')}
  <details id=typography><summary>Text & motion</summary>
- ${field('overlay','Headline')+select('align','Alignment',['left','center','right'])+field('textY','Vertical position','range')+field('textScale','Text size','range')+field('ink','Text color','color')+select('entrance','Headline animation',['Still','Fade','Rise'])+select('camera','Camera',['','push','pull','left','right','rise'])+select('transition','Transition',['','cut','wipe','dissolve','flash'])+field('transitionMs','Transition duration (ms)','range')+select('setting','Environment',['automatic','rain','city','eclipse','concert','ridge','moon','neon','dawn','mist','fire'])+select('grade','Lighting',['Original','Sunset','Midnight'])}
- <div class=row><button id=storeLook>Save preset</button><button id=loadLook>Apply preset</button></div></details>
+ ${field('overlay','Headline')+select('align','Alignment',['left','center','right'])+field('textY','Vertical position','range')+field('textScale','Text size','range')+field('ink','Text color','color')+select('entrance','Headline animation',['Still','Fade','Rise'])+select('camera','Camera',['','push','pull','left','right','rise'])+select('transition','Transition',['','cut','wipe','dissolve','flash'])+field('transitionMs','Transition duration (ms)','range')+select('setting','Environment',['automatic','rain','city','eclipse','concert','ridge','moon','neon','dawn','mist','fire'])+select('atmosphere','Motion overlay',['Off','Aurora','Rain','Snow','Embers','Tunnel','Radar','Leaks'])+select('grade','Lighting',['Original','Sunset','Midnight'])}
+ <label>My templates<select id=looks></select></label><div class=row><button id=storeLook>Save as template</button><button id=loadLook>Apply</button></div></details>
  <details><summary>Release details</summary>${field('cta','Call to action')+field('date','Date','date')+field('link','Streaming link')}</details>
- <button class=outline id=all>Export core campaign</button></div></div><div class=bar><h3>Timeline</h3><div class=row><button id=undo disabled>Undo</button><button id=redo disabled>Redo</button><button id=split>Split at playhead</button></div></div><div id=track></div><h3>Storyboard</h3><div id=scenes></div></section>`)
+ <button class=outline id=all>Export core campaign</button></div></div><div class=bar><h3>Timeline</h3><div class=row><button id=undo disabled>Undo</button><button id=redo disabled>Redo</button><button id=split>Split at playhead</button></div></div><div id=track></div><div id=lanes></div><h3>Storyboard</h3><div id=scenes></div></section>`)
  audio=$('audio');audio.src=url(p.song);await loadImages();if(!$('#preview'))return
  const cv=$('#preview'),scrub=$('#scrub'),a=audio; $('#wave').onclick=e=>a.currentTime=p.analysis.duration*e.offsetX/e.target.clientWidth
  function sync(){
@@ -325,18 +350,40 @@ async function editor(){
   el.value=value
  }
  for(const el of [$('#camera'),$('#transition')])el.options[0].textContent='Automatic'
- const look=['setting','style','anime','lyricStyle','font','color','intensity','textScale','ink','align','textY','camera','transition','transitionMs','grade','entrance']
+ const look=['atmosphere','setting','style','anime','lyricStyle','font','color','intensity','textScale','ink','align','textY','camera','transition','transitionMs','grade','entrance']
+ const presets=new Map(JSON.parse(localStorage.getItem('nexttrim.templates')||'[]'))
+ const legacy=localStorage.getItem('nexttrim.look')
+ if(legacy&&!presets.has('Saved look'))presets.set('Saved look',JSON.parse(legacy))
+ const listLooks=()=>{
+  $('#looks').replaceChildren()
+  for(const name of presets.keys())$('#looks').add(new Option(name,name))
+  $('#loadLook').disabled=!presets.size
+ }
+ listLooks()
  $('#storeLook').onclick=()=>{
-  localStorage.setItem('nexttrim.look',JSON.stringify(Object.fromEntries(look.map(k=>[k,p[k]]))))
-  toast('Preset saved on this device')
+  const name=prompt('Name this template','Look '+(presets.size+1))?.trim()
+  if(!name)return
+  const fields=Object.fromEntries(look.map(k=>[k,p[k]]))
+  fields.textLayers=p.layers.filter(layer=>layer.kind==='text')
+  presets.set(name,structuredClone(fields))
+  localStorage.setItem('nexttrim.templates',JSON.stringify([...presets]))
+  listLooks()
+  $('#looks').value=name
+  toast('Template saved on this device')
  }
  $('#loadLook').onclick=()=>{
-  const preset=JSON.parse(localStorage.getItem('nexttrim.look')||'null')
-  if(!preset)return toast('Save a preset first')
+  const preset=presets.get($('#looks').value)
+  if(!preset)return
   for(const key of look)if(key in preset)p[key]=preset[key]
+  if(preset.textLayers?.length){
+   const other=p.layers.filter(l=>l.kind!=='text')
+   p.layers=other.concat(structuredClone(preset.textLayers)).slice(0,12)
+  }
   editor()
  }
+ layerPanel(p,images,cv,a,media,save,toast)
  cv.onclick=e=>{
+  if($('#stack').open&&p.layers.length)return
   $('#typography').open=true
   $('#textY').value=p.textY=Math.round(100*e.offsetY/cv.clientHeight)
   $('#overlay').focus()
@@ -391,12 +438,14 @@ async function editor(){
  sync();scenes()
  bind(k=>{
   if(k==='ratio'||k==='length')sync()
-  if(k!=='intensity')scenes()
+  if(k==='length')layerPanel(p,images,cv,a,media,save,toast)
+  if(k!=='intensity'&&!['textScale','textY','transitionMs','overlay','ink'].includes(k))scenes()
  })
  bindAssets()
  const workspace=$('.edit')
  let timer
  workspace.onchange=event=>{
+  if(event.target.closest('#layers'))return
   if(event.target.type==="file")return
   scenes()
   clearTimeout(timer)
@@ -412,7 +461,7 @@ async function editor(){
  $('#export').onclick=()=>render([p.format]);$('#all').onclick=()=>render(formats.slice(0,3))
  let last=0
  function tick(now){
- if(!busy&&now-last>32){
+ if(!busy&&now-last>(a.paused?78:32)){
  last=now
  let t=a.currentTime
  if(t>=p.start+p.length&&!a.paused&&!dialog.open){a.pause();a.currentTime=t=p.start}
@@ -421,6 +470,7 @@ async function editor(){
   const target=sourceTime(v,p,t)
   if(Math.abs(v.currentTime-target)>.032)v.currentTime=target
  }
+ syncLayers(p,images,t-p.start,!a.paused)
  draw(cv,p,t,images)
  $('#track').style.setProperty('--cursor',Math.max(0,Math.min(100,(t-p.start)/p.length*100))+'%')
  waveform(p.analysis.waveform,t/p.analysis.duration,p.start/p.analysis.duration,(p.start+p.length)/p.analysis.duration)
@@ -451,19 +501,51 @@ async function post(path,body){
  if(!res.ok)throw Error((await res.json()).error||'Request failed')
  return res
 }
-async function render(list){
+const renderFiles=new WeakMap()
+function exportKey(format){
+ const {analysis,exports,pendingExport,updated,...inputs}=p
+ return JSON.stringify({...inputs,format},(_,value)=>{
+  if(!(value instanceof Blob))return value
+  if(!renderFiles.has(value))renderFiles.set(value,crypto.randomUUID())
+  return renderFiles.get(value)
+ })
+}
+const completed=new WeakMap()
+async function render(list,force=false){
  if(busy)return
  if(list.includes('Lyric')&&!p.lines.some(r=>r.text.trim()&&r.end>p.start&&r.start<p.start+p.length&&r.end>r.start))return toast('Add timed lyrics within this cut first.')
- busy=true;audio.pause();let id,stop=false
+ if(!force){
+  list=list.filter(format=>{
+   const file=p.exports[format]?.file
+   return !file||completed.get(file)!==exportKey(format)
+  })
+  if(!list.length)return results()
+ }
+ busy=true;audio.pause();for(const asset of Object.values(images))asset.pause?.();let id,ticket,stop=false
  modal.innerHTML='<h3></h3><progress></progress><p>Keep this tab open while encoding.</p><button>Cancel export</button>'
  $('dialog form').hidden=true;modal.querySelector('button').onclick=()=>stop=true;dialog.oncancel=e=>{e.preventDefault();stop=true};dialog.showModal()
  const cv=document.createElement('canvas'),[width,height]=dimensions(p.resolution);cv.width=width;cv.height=height
  const {start,length}=p,N=Math.round(length*30),progress=$('progress');progress.max=N*list.length
  try{
+ modal.querySelector('h3').textContent='Preparing audio…'
+ p.pendingExport={formats:list,started:Date.now()}
+ await save()
+ const mix=await soundtrack(p)
  for(const [j,format] of list.entries()){
  modal.querySelector('h3').textContent='Rendering '+format+' · '+(j+1)+' / '+list.length
- id=(await (await post('/begin?'+new URLSearchParams({width,height,start,length}),p.song)).json()).id
+ ticket=(await (await post('/queue')).json()).id
+ while(!stop){
+  const {ahead}=await (await post('/queue?id='+ticket)).json()
+  if(!ahead)break
+  modal.querySelector('h3').textContent='Waiting · '+ahead+' ahead'
+  await new Promise(resolve=>setTimeout(resolve,1200))
+ }
+ if(stop)throw Error('Export cancelled')
+ modal.querySelector('h3').textContent='Rendering '+format+' · '+(j+1)+' / '+list.length
+ id=(await (await post('/begin?'+new URLSearchParams({width,height,start:mix.start,length,ticket}),mix.song)).json()).id
+ ticket=null
  const project={...p,format}
+ const hasVideoLayers=p.layers?.some(l=>l.kind==='video')
  let captures=[],batch=[],pending=Promise.resolve(),uploadError
  const flush=async()=>{
   await pending
@@ -477,6 +559,7 @@ async function render(list){
  if(stop)throw Error('Export cancelled')
  const t=start+i/30,v=images.footage
  if(v&&(format==='Cinematic'||p.style==='Anime Cinematic'))await seek(v,sourceTime(v,p,t))
+ if(hasVideoLayers)await syncLayers(p,images,t-start,false,true)
  draw(cv,project,t,images)
  // toBlob snapshots at invocation. Keep at most three uncompressed frames outstanding.
  captures.push(new Promise(ok=>cv.toBlob(ok,'image/jpeg',.93)))
@@ -492,10 +575,13 @@ async function render(list){
  if(uploadError)throw uploadError
  if(stop)throw Error('Export cancelled')
  const file=await (await post('/finish?id='+id)).blob();id=null
- p.exports[format]={file,width,height,length};await save()
+ completed.set(file,exportKey(format))
+ p.exports[format]={file,width,height,length}
+ p.pendingExport=j+1<list.length?{formats:list.slice(j+1),started:Date.now()}:null
+ await save()
  }
  dialog.close();results()
- }catch(e){if(id)await post('/cancel?id='+id).catch(()=>{});toast(e.message)}
+ }catch(e){if(stop){p.pendingExport=null;await save().catch(()=>{})}if(ticket)await post('/queue?leave&id='+ticket).catch(()=>{});if(id)await post('/cancel?id='+id).catch(()=>{});toast(e.message)}
  finally{busy=false;dialog.close();dialog.oncancel=null;$('dialog form').hidden=false;modal.innerHTML=''}
 }
 function offline(){
@@ -508,16 +594,26 @@ function results(){
  screen(`<section class="page campaign"><div class=bar><small>CAMPAIGN · ${p.demo?'SAMPLE':''}</small><button data-go=studio>← Back to editor</button></div><h2>${esc(p.title)}</h2>
  <div class=grid>${Object.entries(p.exports).map(([k,{file,width,height,length}])=>{const src=URL.createObjectURL(file);downloads.push(src);return `<div><video controls playsinline preload="metadata" src="${src}"></video><strong>${names[formats.indexOf(k)]}</strong><code>${width} × ${height} · ${width===height?"1:1":width>height?"16:9":"9:16"} · Ready · ${length.toFixed(1)}s</code><div class=row><a href="${src}" download="NextTrim-${k}.mp4">Download ↓</a><button data-edit=${k}>Edit</button><button data-redo=${k}>Regenerate</button></div></div>`}).join('')}</div>
  ${Object.keys(p.exports).length?'':'<p>Export a video in the studio to add it here.</p>'}
- <small>CAMPAIGN COPY</small><div class=pair>${items.map(([name,value])=>`<div><div class=bar><h3>${name}</h3><button class=copy>Copy</button></div><textarea rows=6>${esc(value)}</textarea></div>`).join('')}</div></section>`)
+ ${p.credit?'<p>'+esc(p.credit)+' · Edited excerpt · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></p>':''}<small>CAMPAIGN COPY</small><div class=pair>${items.map(([name,value])=>`<div><div class=bar><h3>${name}</h3><button class=copy>Copy</button></div><textarea rows=6>${esc(value)}</textarea></div>`).join('')}</div></section>`)
  urls=downloads;main.querySelectorAll('.copy').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(b.parentElement.nextElementSibling.value);toast('Copied')})
- main.querySelectorAll('[data-edit],[data-redo]').forEach(b=>b.onclick=async()=>{p.format=b.dataset.edit||b.dataset.redo;await editor();if(b.dataset.redo)render([p.format])})
+ main.querySelectorAll('[data-edit],[data-redo]').forEach(b=>b.onclick=async()=>{p.format=b.dataset.edit||b.dataset.redo;await editor();if(b.dataset.redo)render([p.format],true)})
 }
 async function projects(){
  const rows=(await store('getAll')).sort((a,b)=>(b.updated||0)-(a.updated||0))
  screen(`<section class="page projects"><small>ON THIS DEVICE</small><h2>My Projects</h2>${rows.length?'':'<p>Save a song in the studio to find it here.</p>'}${rows.map(r=>`<div class="project bar"><strong>${esc(r.title)} · ${esc(r.artist)}</strong><div class=row><button>Open</button><button>Rename</button><button>Delete</button><button>Duplicate</button></div></div>`).join('')}<button class=primary data-go=create>Create project ↗</button></section>`)
  main.querySelectorAll('.project').forEach((row,i)=>{
  const [open,rename,del,duplicate]=row.querySelectorAll('button'),r=rows[i]
- duplicate.onclick=async()=>{await store("put",{...r,id:crypto.randomUUID(),title:r.title+" copy",exports:{},updated:Date.now()});projects()}
+ duplicate.onclick=async()=>{await store("put",{...r,id:crypto.randomUUID(),pendingExport:null,title:r.title+" copy",exports:{},updated:Date.now()});projects()}
+ if(r.pendingExport){
+  const retry=document.createElement('button')
+  retry.textContent='Restart interrupted export'
+  retry.onclick=async()=>{
+   p=r
+   await editor()
+   if(p===r&&$('#preview'))render(r.pendingExport.formats)
+  }
+  row.append(retry)
+ }
  open.onclick=()=>{p=r;editor()}
  rename.onclick=async()=>{const name=prompt('Song title',r.title)?.trim();if(name){r.title=name;r.pack=null;await store('put',r);if(p?.id===r.id)p=r;projects()}}
  del.onclick=async()=>{if(confirm('Delete this project, its media and local exports?')){await store('delete',r.id);if(p?.id===r.id){p=null;images={}}projects()}}
@@ -570,23 +666,23 @@ async function browse(){
  screen('')
  await marketplace({main,hasSong:!!p?.song,choose:async item=>{
  if(item.song){
- const a=libraryCache.get(item.title)||await analyze(item.song)
+ const a=libraryCache.get(item.song.name)||await analyze(item.song)
  if(item.tempo && a.bpm!==item.tempo){
   a.bpm=item.tempo
   a.beats=Array.from({length:Math.ceil(a.duration*a.bpm/60)},(_,i)=>60*i/a.bpm)
  }
- libraryCache.set(item.title,a)
+ libraryCache.set(item.song.name,a)
  p={...fresh(),...item,media:item.cover?{cover:item.cover}:{},analysis:a,start:a.start,length:Math.min(15,a.duration)}
  delete p.cover
  if(p.lyrics)p.lines=parse(p.lyrics,a.duration)
  return create()
  }
  p??=fresh()
- if(item.background)p.media.background=item.background
+ if(item.background){p.setting='automatic';p.media.background=item.background}
  else if(item.footage){
  const video=await media('footage',item.footage)
  p.shots=await inspect(video);p.media.footage=item.footage;p.format='Cinematic'
- }else{Object.assign(p,item);p.selectedTemplate=true}
+ }else{Object.assign(p,item);if(item.format)p.selectedTemplate=true}
  if(p.song)return editor()
  create();toast('Added to your draft. Choose a song.')
  }})

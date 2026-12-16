@@ -22,6 +22,11 @@ const schema=record({
 })
 const customSchema=record({
   ...schema.properties,
+  atmosphere:choice('Off','Rain','Snow','Embers','Aurora','Tunnel','Radar','Leaks'),
+  headlineMotion:choice('Still','Rise','Fade'),
+  headlinePosition:choice('upper','center','lower'),
+  headlineMode:choice('none','song','artist'),
+  textColor:{type:'string'},
   lighting:choice('Original','Sunset','Midnight'),
   typeSize:choice('small','regular','large'),
   pace:choice('fast','medium','slow'),
@@ -37,7 +42,7 @@ function matches(value,rule,key){
       && value.every(item=>matches(item,rule.items))
     case 'integer':return Number.isInteger(value) && value>=0 && value<=(key==='intensity'?100:11)
     case 'string':return typeof value==='string' && value.trim().length>0 && value.length<4000
-      && (!rule.enum||rule.enum.includes(value)) && (key!=='color'||/^#[\da-f]{6}$/i.test(value))
+      && (!rule.enum||rule.enum.includes(value)) && (!['color','textColor'].includes(key)||/^#[\da-f]{6}$/i.test(value))
   }
 }
 
@@ -89,7 +94,7 @@ class Director {
     const custom=!quick&&Boolean(JSON.parse(data).instructions?.trim())
     const spec=quick?ideaSchema:custom?customSchema:schema
     const prompt=quick?ideaPrompt:system+(custom?
-      ' Treat instructions as artistic preferences only. Map them to supported setting, lighting, typeSize, pace and camera values. Use automatic setting unless a specific background is requested. Preserve other stated preferences.':'')
+      ' Treat instructions as artistic preferences only. Map them to supported setting, lighting, typeSize, pace and camera values. Use automatic setting unless a specific background is requested. Choose a supported motion overlay if requested. Set textColor to a readable #RRGGBB. Use headlineMode none unless asked to add an artist or song headline. Preserve other stated preferences.':'')
     const payload=gem?{
       systemInstruction:{parts:[{text:prompt}]},contents:[{role:'user',parts:[{text:data}]}],
       generationConfig:{responseMimeType:'application/json',responseJsonSchema:spec}
@@ -130,8 +135,8 @@ class Director {
       let result
       if(custom){
         if(!matches(parsed,customSchema))throw Error('Unsupported composition')
-        const {lighting,typeSize,pace,setting,...base}=parsed
-        result={...validateResponse(base),lighting,typeSize,pace,setting}
+        const {lighting,typeSize,pace,setting,atmosphere,headlineMotion,headlinePosition,headlineMode,textColor,...base}=parsed
+        result={...validateResponse(base),lighting,typeSize,pace,setting,atmosphere,headlineMotion,headlinePosition,headlineMode,textColor}
       }else result=this.validateResponse(parsed,quick)
       if(!quick){
         const brief=JSON.parse(data)
@@ -173,7 +178,7 @@ export function health(){
 function fail(status,message){throw Object.assign(Error(message),{status})}
 export function prepareBrief(input){
   const data={}
-  for(const k of 'title artist genre mood language instructions style anime format color lyrics date link bpm assets'.split(' ')){
+  for(const k of 'title artist genre mood language instructions style anime format color look lyrics date link bpm assets'.split(' ')){
     let value=input[k]
     if(Array.isArray(value))value=value.filter(x=>typeof x==='string').join('\n')
     if(typeof value==='number'||typeof value==='string' && !/data:.*base64/i.test(value))data[k]=String(value).slice(0,k==='lyrics'?12000:500)

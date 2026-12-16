@@ -1,3 +1,5 @@
+> Historical report. See [current local results and limitations](../REQUIREMENTS_AUDIT.md).
+
 # NextTrim verification
 
 ## Music and motion

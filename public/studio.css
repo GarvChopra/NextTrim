@@ -221,3 +221,40 @@ progress{height:8px;accent-color:#ff5c43}
  .create #quick{flex:1;padding:10px}
  #scenes{gap:8px}
 }
+.edit .editor{grid-template-columns:minmax(255px,1fr) minmax(330px,1.65fr) minmax(255px,1fr);gap:14px}
+.edit>.bar:first-child{border-bottom:1px solid #ffffff17;padding-bottom:14px}
+.edit .panel:not(.stage){max-height:78vh;overflow:auto;scrollbar-width:thin;scrollbar-color:#554541 transparent}
+.edit #stack summary,.edit #typography summary{font-weight:600;color:#ffaf97}
+.edit #layers button,.edit #track button,.edit :is(#undo,#redo,#split){background:#242327;border-radius:8px;padding:9px 11px;font-size:13px;margin:3px 2px}
+#layers .layerRows button{width:100%;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#layers button[aria-pressed=true]{background:#4b261f;color:#ffad94}
+#layers label{margin:12px 0}
+#layers input[type=range]{margin:4px 0}
+.edit:has(#stack[open]) #preview{touch-action:none;cursor:move}
+.lib-art canvas{width:100%;height:100%;background:#161429}
+#track>div{background:linear-gradient(130deg,#563028,#2a2027)}
+#track .jump{background:none;font-variant-numeric:tabular-nums}
+@media(max-width:985px){
+ .edit .editor{grid-template-columns:1fr}
+ .edit .panel:not(.stage){max-height:none;overflow:visible}
+ .edit .stage{grid-row:1}
+ .edit .row{flex-wrap:wrap}
+}
+@media(min-width:986px){
+ .edit .editor .stage{position:sticky;top:12px}
+ .edit .stage #preview{max-height:49vh}
+}
+#lanes{display:grid;gap:4px;margin:-20px 6px 24px}
+#lanes button{--paint:#284057;background:linear-gradient(90deg,#141416 var(--in),var(--paint) var(--in) var(--out),#141416 var(--out));padding:7px 13px;text-align:left;border-radius:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+#lanes button[data-kind=audio]{--paint:#215143}
+#lanes button[data-kind=text]{--paint:#503859}
+.edit #stack[open]~:is(h3,.row,label,#worlds){display:none}
+#stack summary{padding:5px}
+@media(max-width:680px){#lanes{grid-template-columns:minmax(0,1fr)}}
+
+#lanes button{position:relative;cursor:grab;touch-action:pan-y;user-select:none}
+#lanes button:active{cursor:grabbing}
+#lanes button::before,#lanes button::after{content:"";position:absolute;top:22%;bottom:22%;width:3px;border-radius:4px;background:#fff9;cursor:ew-resize}
+#lanes button::before{left:calc(var(--in) + 3px)}
+#lanes button::after{right:calc(100% - var(--out) + 3px)}
+#stack[open] ~ canvas,body:has(#stack[open]) #preview{touch-action:none}

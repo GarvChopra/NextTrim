@@ -1,3 +1,4 @@
+import {paintLayers} from './layers.js'
 // Absolute-time scene choreography shared by playback and export.
 export const worlds=['Melancholic','Cyberpunk','Romantic','Fantasy','Action','Atmospheric','Lo-fi']
 const backgrounds=['moon','neon','dawn','mist','fire','traveler','rain','city','concert','eclipse','ridge'],art=[]
@@ -459,4 +460,5 @@ export function draw(canvas,p,time,images={}){
  if(hit>.1)glow(X,0,W,accent,Math.min(.12,hit*.13))
  if(index===cached.length-1){c.globalAlpha=1-clamp(remain/.48);box(0,0,W,H,'#000000')}
  c.restore()
+ paintLayers(c,p,t,images)
 }

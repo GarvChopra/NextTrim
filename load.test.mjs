@@ -1,0 +1,57 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {spawn,execFileSync} from 'node:child_process'
+import {readFile} from 'node:fs/promises'
+import {createInterface} from 'node:readline'
+import {setTimeout as sleep} from 'node:timers/promises'
+
+const jpg=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','testsrc=size=360x640','-frames:v','1','-c:v','mjpeg','-f','image2pipe','-'],{windowsHide:true})
+const frames=Buffer.concat(Array(30).fill(jpg))
+const audio=await readFile('public/demo.wav')
+for(const count of [5,10,25,50])test('One-second export burst '+count,{timeout:60000},async t=>{
+ const port=4300+count,root='http://127.0.0.1:'+port
+ const server=spawn(process.execPath,['server.mjs'],{windowsHide:true,env:{...process.env,PROMOCUT_PORT:String(port),FREE_ACCOUNT_CONFIRMED:'false',RENDER_EXTERNAL_HOSTNAME:''}})
+ t.after(()=>server.kill())
+ for await(const line of createInterface({input:server.stdout}))if(line.includes('listening'))break
+ const users=await Promise.all(Array.from({length:count},async()=>{
+  const res=await fetch(root)
+  const cookie=res.headers.get('set-cookie').split(';')[0]
+  await res.text()
+  return (path,body)=>fetch(root+path,{method:'POST',headers:{cookie},body})
+ }))
+ const start=Date.now()
+ const tickets=await Promise.all(users.map(async post=>{
+  const res=await post('/queue')
+  const ticket=await res.json()
+  if(res.status===429)return null
+  assert.equal(res.status,200)
+  return {post,id:ticket.id}
+ }))
+ const accepted=tickets.filter(Boolean)
+ assert.equal(accepted.length,Math.min(count,8))
+ const waits=[],times=[],browse=[]
+ await Promise.all(accepted.map(async({post,id})=>{
+  for(;;){
+   const status=await (await post('/queue?id='+id)).json()
+   if(status.ahead===0)break
+   assert.ok(status.ahead>0)
+   await sleep(50)
+  }
+  const begin=Date.now()
+  waits.push(begin-start)
+  const job=await (await post('/begin?width=360&height=640&start=0&length=1&ticket='+id,audio)).json()
+  assert.ok(job.id)
+  const res=await post('/frame?id='+job.id,frames)
+  assert.ok(res.ok)
+  await res.text()
+  const end=post('/finish?id='+job.id)
+  const probe=Date.now()
+  assert.ok((await (await fetch(root)).text()).includes('NextTrim'))
+  browse.push(Date.now()-probe)
+  const result=await end
+  assert.ok(result.ok)
+  assert.ok((await result.arrayBuffer()).byteLength>1000)
+  times.push(Date.now()-begin)
+ }))
+ console.log({count,completed:times.length,rejected:count-times.length,maxWaitMs:Math.max(...waits),maxRenderMs:Math.max(...times),maxHomeMs:Math.max(...browse)})
+})

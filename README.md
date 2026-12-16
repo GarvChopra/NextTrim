@@ -22,9 +22,13 @@ Enter a song or film topic to generate five YouTube titles, a description and ha
 
 ## Marketplace
 
-Browse nine tracks, fifteen visuals and fifteen starting compositions. The sung recording of [Auld Lang Syne](https://commons.wikimedia.org/wiki/File:AuldLangSyne.ogg) by Bautsch is CC0. Search by mood or genre, save favorites and use a track to start a new project. Original NextTrim assets are included for evaluation under the [project license](LICENSE).
+Browse **38 tracks, 22 visuals and 20 starting compositions**. Preview vocal recordings by Josh Woodward and explore rap, folk and electronic releases. The [29 CC BY excerpts](docs/MUSIC.md) include artist and source credits in the exported video. The sung recording of [Auld Lang Syne](https://commons.wikimedia.org/wiki/File:AuldLangSyne.ogg) by Bautsch is CC0. Search by mood or genre, save favorites and use a track to start a new project. Original NextTrim assets are included for evaluation under the [project license](LICENSE).
 
-![NextTrim marketplace with music previews and mood filters](docs/assets/marketplace.jpg)
+![NextTrim marketplace with music previews and mood filters](docs/assets/discovery.jpg)
+
+### Hear the layered mix
+
+[Play the 15-second Studio export](https://raw.githubusercontent.com/GarvChopra/NextTrim/main/docs/assets/disappear.mp4) · Josh Woodward, *Disappear* ([credits](docs/MUSIC.md), CC BY 3.0). This 360p draft combines a vocal excerpt with Arc Light, a moonlit street image and moving dust.
 
 ## Four cuts from the studio
 
@@ -56,6 +60,8 @@ Start with the built-in demo or upload MP3, WAV or M4A. NextTrim measures tempo,
 
 <img src="docs/assets/home.jpg" width="78%" alt="Desktop homepage with sample player"> <img src="docs/assets/mobile.jpg" width="20%" alt="Mobile homepage">
 
+![Choose a song excerpt in Quick Create](docs/assets/quick.jpg)
+
 ### Direct the scenes
 
 The creative director maps four scenes to the track. NextTrim AI interprets lyrics and proposes camera moves, transitions, colors and type. Vocal and chorus labels are estimates.
@@ -64,15 +70,15 @@ The creative director maps four scenes to the track. NextTrim AI interprets lyri
 
 ### Edit to the beat
 
-Audition a 15- or 30-second excerpt, change the framing and tune the motion while the track plays. On smaller screens the preview appears above the controls.
+Audition a 15- or 30-second excerpt, change the framing and tune the motion while the track plays. Open **Layers** to add text, footage, images or audio. Drag a selected element on the canvas and set its end position to animate it. Adjust mix levels, opacity and blend modes independently. Save your look and text as a reusable template.
 
-<img src="docs/assets/editor.jpg" width="78%" alt="Desktop video editor with waveform and composition controls"> <img src="docs/assets/phone.jpg" width="20%" alt="Mobile editor preview">
+<img src="docs/assets/studio-after.jpg" width="78%" alt="Desktop video editor with waveform and composition controls"> <img src="docs/assets/studio-mobile.jpg" width="20%" alt="Mobile editor preview">
 
 ### Deliver the campaign
 
 Export one video or queue the audio, lyric and release cuts together. Each MP4 pairs H.264 video at 30 fps with AAC audio. The campaign view also collects five YouTube titles, a description, hashtags and an Instagram caption. The recorded demo uses labeled templates and speeds up encoding.
 
-![Completed campaign with playable exports and download controls](docs/assets/results.jpg)
+![Completed campaign with playable exports and download controls](docs/assets/delivery.jpg)
 
 ## Quick start
 
@@ -96,14 +102,14 @@ Check availability in **Settings**. Generation asks for permission before sendin
 
 ![NextTrim pipeline from Web Audio through Canvas and FFmpeg to saved campaigns](docs/assets/architecture.svg)
 
-The preview and export share a frame renderer. IndexedDB stores project state. The Node server accepts one encode at a time and returns a busy response for concurrent submissions. [Architecture notes](docs/ARCHITECTURE.md) · [Test results](docs/TEST_RESULTS.md)
+The preview and export share a frame renderer. IndexedDB stores project state. The Node server runs one encode at a time with up to eight waiting reservations. [Architecture notes](docs/ARCHITECTURE.md) · [Test results](docs/TEST_RESULTS.md)
 
-[Engineering report and performance measurements](docs/UPGRADE.md)
+[Local verification, benchmarks and remaining work](REQUIREMENTS_AUDIT.md) · [Earlier engineering report](docs/UPGRADE.md)
 
 ## Known limitations
 
 
-Tempo can land at half or double speed on syncopated recordings. Marketplace tracks use their curated BPM. Vocal and chorus indicators are estimates. Each storyboard shot can receive an alternate take or replacement image. Motion textures occupy the footage slot. The server handles one export at a time.
+Tempo can land at half or double speed on syncopated recordings. Some marketplace tracks include a curated BPM. Vocal and chorus indicators are estimates. Each storyboard shot can receive an alternate take or replacement image. Extra video layers play muted. Import sound separately to mix it. The server handles one export at a time.
 
 ## Intellectual Property & Licensing
 

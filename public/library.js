@@ -1,3 +1,5 @@
+import {catalog} from './catalog.js'
+import {atmosphere} from './layers.js'
 import {draw,preload} from './motion.js'
 import {analyze} from './engine.js'
 
@@ -16,6 +18,7 @@ tracks.unshift({
  duration:43,tags:'Vocals Acoustic Traditional',src:'auld.mp3',license:'CC0 1.0',
  lyrics:"Should auld acquaintance be forgot,\nAnd never brought to mind?\nShould auld acquaintance be forgot,\nAnd auld lang syne?\nFor auld lang syne, my dear,\nFor auld lang syne,\nWe’ll take a cup of kindness yet,\nFor auld lang syne."
 })
+tracks.push(...catalog)
 const visuals=[
  ['Night train','neon','Neon cityscapes','Nocturnal'],['Live at dusk','loop','Cinematic footage','Bold','stage'],
  ['Cloud country','mist','Landscapes','Dreamy'],['Solar drift','prism','Abstract motion','Warm',''],
@@ -26,6 +29,9 @@ const visuals=[
  ['Encore','concert','Live stage','Energetic'],['Horizon lights','city','Urban','Bold'],
  ['Monsoon','rain','Weather','Nocturnal']
 ].map(([title,id,genre,mood,poster])=>({id:'v-'+id,title,genre,mood,art:poster??id,video:poster!=null,src:id+(poster!=null?'.mp4':'.jpg'),tags:poster!=null?'animated footage visual effects':'image'}))
+for(const [type,genre,mood] of [['Rain','Weather','Melancholic'],['Snow','Weather','Tender'],['Embers','Particles','Warm'],['Leaks','Light leaks','Warm'],['Aurora','Atmosphere','Dreamy'],['Tunnel','Motion graphics','Energetic'],['Radar','Motion graphics','Bold']]){
+ visuals.push({id:'fx-'+type,title:type,genre,mood,tags:'overlay motion animated',art:'effect-'+type,fx:type})
+}
 const templates=[
  ['Word by word','Kinetic typography','Bold','Experimental typography','Lyric','fire','Kinetic'],
  ['Midnight opening','Cinematic reveals','Nocturnal','Cinematic','Cinematic','stage'],
@@ -42,14 +48,24 @@ const templates=[
  ['Street type','Hip-hop','Bold','Experimental typography','Audio','neon','Kinetic','Action',{font:'Impact',transition:'cut',grade:'Midnight'}],
  ['Analog letter','Indie lyrics','Warm','Vintage film','Lyric','mist','Atmospheric','Lo-fi',{camera:'right',font:'Courier New',ratio:'1:1'}],
  ['Gallery','Modern commercial','Tender','Minimal editorial','Release','dawn','Editorial','Romantic',{transition:'wipe',font:'Arial',camera:'rise',intensity:26}]
+,['Whiteout','Winter ballad','Tender','Anime Cinematic','Lyric','moon','Atmospheric','Melancholic',{atmosphere:'Snow',setting:'moon',camera:'pull',transition:'dissolve'}],
+ ['Northern lights','Landscape trailer','Dreamy','Cinematic','Cinematic','ridge','Editorial','Atmospheric',{atmosphere:'Aurora',setting:'ridge',camera:'rise',ratio:'16:9'}],
+ ['Portal','Club visualizer','Energetic','Futuristic','Audio','eclipse','Kinetic','Cyberpunk',{atmosphere:'Tunnel',setting:'eclipse',transition:'flash',ratio:'1:1'}],
+ ['Late summer','Retro release','Warm','Vintage film','Release','dawn','Editorial','Romantic',{atmosphere:'Leaks',setting:'dawn',camera:'left',font:'Georgia'}],
+ ['Storm lights','Street lyric','Melancholic','Anime Cinematic','Lyric','city','Kinetic','Cyberpunk',{atmosphere:'Rain',setting:'city',camera:'push',transition:'wipe'}]
 ].map(([title,genre,mood,style,format,art,lyricStyle='Editorial',anime='Melancholic',controls={}],i)=>({id:'t-'+i,title,genre,mood,art,options:{style,format,anime,lyricStyle,...controls}}))
 const data={music:tracks,visuals,templates}
 const read=k=>{try{return JSON.parse(localStorage.getItem('promocut.'+k))||[]}catch{return []}}
 const write=(k,v)=>{try{localStorage.setItem('promocut.'+k,JSON.stringify(v))}catch{}}
+const assetCache=new Map()
 async function asset(src){
+ if(assetCache.has(src))return assetCache.get(src)
  const r=await fetch('/'+src)
  if(!r.ok)throw Error('Asset unavailable')
- return new File([await r.blob()],src,{type:r.headers.get('content-type')})
+ const file=new File([await r.blob()],src,{type:r.headers.get('content-type')})
+ if(assetCache.size>=8)assetCache.delete(assetCache.keys().next().value)
+ assetCache.set(src,file)
+ return file
 }
 let sample
 async function example(){
@@ -104,19 +120,33 @@ export async function marketplace({main,choose,hasSong}){
   list.className=tab
   list.innerHTML=all.map(a=>`<div class="lib-item">
   <button class="lib-art" data-preview="${a.id}" aria-label="Preview ${a.title}">
-  ${a.art?`<img loading="lazy" alt="" src="/${a.art}.jpg">`:`<video muted playsinline preload="metadata" src="/${a.src}#t=0.1"></video>`}
+  ${a.fx?`<canvas width=360 height=240 data-effect="${a.fx}"></canvas>`:a.art?`<img loading="lazy" alt="" src="/${a.art}.jpg">`:`<video muted playsinline preload="metadata" src="/${a.src}#t=0.1"></video>`}
   <span>${a.src&&!a.video&&!a.artist?'⤢':'▶'}</span>
   ${a.duration?`<code>0:${a.duration}</code>`:''}</button>
   <button class="lib-fav" data-fav="${a.id}" aria-label="Favorite ${a.title}" aria-pressed="${saved.has(a.id)}">${saved.has(a.id)?'♥':'♡'}</button>
-  <div class="lib-meta"><h3>${a.title}</h3>${a.artist?`<div>${a.artist}${a.bpm?' · '+a.bpm+' BPM':' · Vocals'}</div>`:''}<div>${a.genre} · ${a.mood}</div></div>
+  <div class="lib-meta"><h3>${a.title}</h3>${a.artist?`<div>${a.artist}${a.bpm?' · '+a.bpm+' BPM':a.id==='auld'?' · Vocals':''}</div>`:''}<div>${a.genre} · ${a.mood}</div></div>
   <div class="lib-action"><span>${a.license||'Evaluation only'}</span>${use(a)}</div></div>`).join('')||'<p>No matches here. Try another tab or <button data-reset>clear filters</button>.</p>'
+  for(const canvas of list.querySelectorAll('[data-effect]'))atmosphere(canvas.getContext('2d'),canvas.dataset.effect,2,360,240)
  }
  async function preview(a){
   const token=++serial
-  body.innerHTML=`<h3>${a.title}</h3><div class="lib-media"></div><p>${a.artist||'NextTrim Originals'} · ${a.genre} · ${a.mood}</p><p>${a.license?'Recording by Bautsch · CC0 1.0 · MP3 conversion. <a href="https://commons.wikimedia.org/wiki/File:AuldLangSyne.ogg" target="_blank" rel="noopener">Source</a>':'Free for project evaluation. No commercial reuse or redistribution.'}</p>${use(a)}`
+  body.innerHTML=`<h3>${a.title}</h3><div class="lib-media"></div><p>${a.artist||'NextTrim Originals'} · ${a.genre} · ${a.mood}</p><p>${a.source?'CC BY 3.0 · Edited excerpt · <a target="_blank" rel="noopener" href="'+a.source+'">Recording credits</a>':a.license?'Recording by Bautsch · CC0 1.0 · MP3 conversion. <a href="https://commons.wikimedia.org/wiki/File:AuldLangSyne.ogg" target="_blank" rel="noopener">Source</a>':'Free for project evaluation. No commercial reuse or redistribution.'}</p>${use(a)}`
   const media=$('.lib-media')
   modal.showModal()
-  if(a.options){
+  if(a.fx){
+   const cv=document.createElement('canvas')
+   cv.width=420;cv.height=570
+   media.append(cv)
+   function play(t){
+    if(serial!==token)return
+    const c=cv.getContext('2d')
+    c.fillStyle='#101023'
+    c.fillRect(0,0,420,570)
+    atmosphere(c,a.fx,t/1000,420,570)
+    raf=requestAnimationFrame(play)
+   }
+   play(0)
+  }else if(a.options){
    media.textContent='Preparing motion preview…'
    const {project,cover}=await example()
    if(serial!==token)return
@@ -174,7 +204,7 @@ export async function marketplace({main,choose,hasSong}){
    stop();const token=serial
    for(const b of root.querySelectorAll('button'))b.disabled=true
    $('.lib-note').textContent='Preparing '+title+'…'
-   const payload=artist?{title,artist,genre,mood,tempo:a.bpm,lyrics:a.lyrics||'',song:await asset(a.src),cover:await asset(a.art+'.jpg')}:a.options?{...a.options}:{[a.video?'footage':'background']:await asset(a.src)}
+   const payload=a.fx?{atmosphere:a.fx}:artist?{title,artist,credit:a.credit,genre,mood,tempo:a.bpm,lyrics:a.lyrics||'',song:await asset(a.src),cover:await asset(a.art+'.jpg')}:a.options?{...a.options}:{[a.video?'footage':'background']:await asset(a.src)}
    if(!root.isConnected||serial!==token)return
    await choose(payload)
    recent=[key,...recent.filter(x=>x!==key)].slice(0,20);write('used',recent)

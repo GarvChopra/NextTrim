@@ -1,5 +1,5 @@
 import http from 'node:http'
-import {mkdtemp, rm, stat} from 'node:fs/promises'
+import {mkdtemp, rm, stat, statfs} from 'node:fs/promises'
 import {pipeline} from "node:stream/promises"
 import {createWriteStream,createReadStream,existsSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -89,6 +89,33 @@ function frameCount(data,job){
   return count
 }
 const jobs=new Map()
+const maxWaiting=8
+const waiting=new Map()
+function queue(req,q){
+  const owner=req.session
+  requireOK(owner,'Reload the studio to start a session.',403)
+  const id=q.get('id')
+  if(!id){
+    limit('queue:'+client(req),20,60000)
+    const duplicate=[...waiting].find(([,v])=>v.owner===owner)
+    requireOK(!duplicate&&![...jobs.values()].some(j=>j.owner===owner),'An export is already in progress in this browser.',409)
+    requireOK(waiting.size<maxWaiting,'Export queue full. Retry shortly.',429)
+    const key=randomUUID()
+    waiting.set(key,{owner,updated:Date.now()})
+    return {id:key}
+  }
+  const ticket=waiting.get(id)
+  requireOK(ticket?.owner===owner,'Queue entry expired. Retry export.',404)
+  if(q.has('leave')){
+    waiting.delete(id)
+    return {cancelled:true}
+  }
+  ticket.updated=Date.now()
+  return {ahead:[...waiting.keys()].indexOf(id)+jobs.size}
+}
+setInterval(()=>{
+  for(const [id,ticket] of waiting)if(Date.now()-ticket.updated>20000)waiting.delete(id)
+},5000).unref()
 function reportAI(){
   const {providers}=health()
   console.info('AI readiness',JSON.stringify(providers.map(({name,status})=>({name,status}))))
@@ -135,11 +162,18 @@ async function begin(req,q){
   const [start,length,width,height]=['start','length','width','height'].map(k=>Number(q.get(k)))
   requireOK(start>=0 && start<86400 && length>0 && length<=30.01,'Choose an excerpt of up to 30 seconds')
   requireOK([360,720,1080].includes(Math.min(width,height)) && (width===height || Math.max(width,height)===Math.min(width,height)*16/9),'Choose a supported resolution')
+  const ticket=q.get('ticket')
+  requireOK(req.session&&waiting.get(ticket)?.owner===req.session,'Reserve an export slot first.',403)
+  requireOK(waiting.keys().next().value===ticket,'Waiting for an export slot.',409)
   requireOK(!jobs.size,'The renderer is busy. Please retry shortly.',409)
   limit('export:'+client(req),10,60000)
-  const j={id:randomUUID(),controller:new AbortController(),created:Date.now(),frames:0,width,height,length,bytes:0,updated:Date.now()}
+  waiting.delete(ticket)
+  const j={owner:req.session,id:randomUUID(),controller:new AbortController(),created:Date.now(),frames:0,width,height,length,bytes:0,updated:Date.now()}
   jobs.set(j.id,j)
   try{
+    // JPEG batches are streamed. Reserve headroom for uploaded audio and encoded output.
+    const disk=await statfs(tmpdir())
+    requireOK(disk.bavail*disk.bsize>=384*1024**2,'Temporary storage is low. Retry later.',503)
     j.dir=await mkdtemp(join(tmpdir(),'nexttrim-'))
     const audio=join(j.dir,'audio.bin')
     j.output=join(j.dir,'render.mp4')
@@ -167,7 +201,7 @@ async function begin(req,q){
 }
 async function handleJob(req,res,path,q){
   const j=jobs.get(q.get('id'))
-  requireOK(j,'Export expired. Start again.',404)
+  requireOK(j&&j.owner===req.session,'Export expired. Start again.',404)
   if(path==='/cancel'){await dispose(j);return {ok:true}}
   requireOK(!j.busy,'Submit frame batches sequentially',409)
   j.updated=Date.now()
@@ -206,12 +240,17 @@ http.createServer(async(req,res)=>{
     const origin=allowedOrigins.get(host)
     requireOK(origin,'Invalid host',403)
     const {pathname:path,searchParams:q}=new URL(req.url,origin)
+    req.session=req.headers.cookie?.match(/(?:^|; *)nt_session=([a-f0-9-]{36})(?:;|$)/)?.[1]
+    if(!req.session && (path==='/'||path==='/index.html')){
+      res.setHeader('Set-Cookie','nt_session='+randomUUID()+'; Path=/; HttpOnly; SameSite=Strict'+(origin.startsWith('https:')?'; Secure':''))
+    }
     if(path==='/health' && ['HEAD','GET'].includes(req.method))return res.end(JSON.stringify({available:!health().offline}))
     if(['HEAD','GET'].includes(req.method))return await serve(req,res,path)
     requireOK(req.method==='POST' && (!req.headers.origin || req.headers.origin===origin) && req.headers['sec-fetch-site']!=='cross-site','Same-origin requests only',403)
     let result
     if(path==='/begin')limit('attempt:'+client(req),24,60000)
-    if(path==='/begin')result=await begin(req,q)
+    if(path==='/queue')result=queue(req,q)
+    else if(path==='/begin')result=await begin(req,q)
     else if(['/frame','/finish','/cancel'].includes(path))result=await handleJob(req,res,path,q)
     else if(path==='/ai'||path==='/idea'){
       limit('ai:'+client(req),6,60000)

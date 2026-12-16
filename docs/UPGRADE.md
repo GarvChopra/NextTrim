@@ -1,3 +1,5 @@
+> Historical report. See [current local results and limitations](../REQUIREMENTS_AUDIT.md).
+
 # NextTrim studio upgrade · 16 December 2026
 
 ## Findings and priorities
