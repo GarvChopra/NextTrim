@@ -6,13 +6,13 @@
 
 <p align="center">
   <a href="https://nexttrim.in/"><strong>nexttrim.in</strong></a>
-  &nbsp; · &nbsp; <a href="https://raw.githubusercontent.com/GarvChopra/PromoCut/main/docs/assets/NextTrim.mp4"><strong>Watch the 49-second demo</strong></a>
+  &nbsp; · &nbsp; <a href="https://raw.githubusercontent.com/GarvChopra/NextTrim/main/docs/assets/NextTrim.mp4"><strong>Watch the 49-second demo</strong></a>
   &nbsp; · &nbsp; <a href="#quick-start">Quick start</a>
 </p>
 
 NextTrim turns a song into short promotional videos. Pick a highlight from the waveform, time the lyrics, and export a campaign with music, artwork and release details. The same editor creates vertical, square and landscape cuts.
 
-[![NextTrim editing a lyric teaser and reviewing timed lines](docs/assets/editor.gif)](https://raw.githubusercontent.com/GarvChopra/PromoCut/main/docs/assets/NextTrim.mp4)
+[![NextTrim editing a lyric teaser and reviewing timed lines](docs/assets/editor.gif)](https://raw.githubusercontent.com/GarvChopra/NextTrim/main/docs/assets/NextTrim.mp4)
 
 ## Quick Idea Machine
 
@@ -32,7 +32,7 @@ Select a frame to open its 15-second MP4 with sound.
 
 | Audio teaser | Lyric teaser | Announcement | Anime cinematic |
 |:--:|:--:|:--:|:--:|
-| [![Rush](docs/assets/Rush.jpg)](https://raw.githubusercontent.com/GarvChopra/PromoCut/main/docs/assets/Rush.mp4) | [![Dawn](docs/assets/Dawn.jpg)](https://raw.githubusercontent.com/GarvChopra/PromoCut/main/docs/assets/Dawn.mp4) | [![Afterglow](docs/assets/Afterglow.jpg)](https://raw.githubusercontent.com/GarvChopra/PromoCut/main/docs/assets/Afterglow.mp4) | [![Horizon](docs/assets/Horizon.jpg)](https://raw.githubusercontent.com/GarvChopra/PromoCut/main/docs/assets/Horizon.mp4) |
+| [![Rush](docs/assets/Rush.jpg)](https://raw.githubusercontent.com/GarvChopra/NextTrim/main/docs/assets/Rush.mp4) | [![Dawn](docs/assets/Dawn.jpg)](https://raw.githubusercontent.com/GarvChopra/NextTrim/main/docs/assets/Dawn.mp4) | [![Afterglow](docs/assets/Afterglow.jpg)](https://raw.githubusercontent.com/GarvChopra/NextTrim/main/docs/assets/Afterglow.mp4) | [![Horizon](docs/assets/Horizon.jpg)](https://raw.githubusercontent.com/GarvChopra/NextTrim/main/docs/assets/Horizon.mp4) |
 | **Rush** · Action | **Dawn** · Romantic | **Afterglow** · Melancholic | **Horizon** · Atmospheric |
 
 <table><tr><td width="32%"><img src="docs/assets/lyrics.gif" width="100%" alt="Dawn kinetic typography and layered anime scenery"></td>
@@ -79,7 +79,7 @@ Export one video or queue the audio, lyric and release cuts together. Each MP4 p
 Install **Node.js 24** and **FFmpeg** with ffprobe, libx264 and AAC on your PATH. The studio uses native browser modules and Node built-ins.
 
 ```sh
-git clone https://github.com/GarvChopra/PromoCut.git NextTrim
+git clone https://github.com/GarvChopra/NextTrim.git
 cd NextTrim
 node server.mjs
 ```
