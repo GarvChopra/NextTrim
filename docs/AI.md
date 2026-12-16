@@ -25,7 +25,7 @@ The request includes metadata and a compact summary of the music. It may include
 
 The plan describes visual themes, emotional progression and a sequence of four shots. Each shot specifies a supported environment, camera move, transition, font family, motion strength and color. Creative notes are descriptive text. The renderer uses bounded controls and local audio timing. The APIs produce no footage. A plan with missing fields, extra properties, unsupported controls, identical environments throughout or invalid colors is rejected. Timings and technical metadata cannot be added to the plan by the model.
 
-Run node --test providers.test.mjs to check validation, excerpt bounds, media exclusion, quota handling and request deduplication. Tests use mock HTTP responses and synthetic keys. They verify quota handling, marketing copy caching, model restrictions and usage reporting without contacting live services.
+Run node --test tests/providers.test.mjs to check validation, excerpt bounds, media exclusion, quota handling and request deduplication. Tests use mock HTTP responses and synthetic keys. They verify quota handling, marketing copy caching, model restrictions and usage reporting without contacting live services.
 
 
 ## Quick Idea Machine and quota protection

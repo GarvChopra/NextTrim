@@ -3,7 +3,7 @@ const assert=require('node:assert/strict')
 process.env.PROMOCUT_PORT='4277'
 process.env.FREE_ACCOUNT_CONFIRMED='false'
 ;(async()=>{
- await import('./server.mjs')
+ await import('../server.mjs')
  const browser=await chromium.launch({channel:'chrome'})
  const p=await browser.newPage({viewport:{width:1440,height:920}})
  p.setDefaultTimeout(12000)

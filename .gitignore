@@ -18,3 +18,23 @@ node_modules/
 *.bundle
 .DS_Store
 Thumbs.db
+
+# Local review notes and retired screenshot drafts
+/THIRD_PARTY_NOTICES.md
+/docs/assets/disappear.jpg
+/docs/assets/editor.jpg
+/docs/assets/marketplace.jpg
+/docs/assets/phone.jpg
+/docs/assets/results.jpg
+
+# Local caches, coverage and editor files
+.cache/
+coverage/
+.nyc_output/
+*.tmp
+*.bak
+*.swp
+*.tsbuildinfo
+*.local
+.vscode/
+.idea/

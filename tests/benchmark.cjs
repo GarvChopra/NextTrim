@@ -4,7 +4,7 @@ fs.mkdirSync('screenshots',{recursive:true})
 process.env.FREE_ACCOUNT_CONFIRMED='false'
 process.env.PROMOCUT_PORT='4284'
 ;(async()=>{
-await import('./server.mjs')
+await import('../server.mjs')
 const b=await chromium.launch({channel:'chrome'})
 for(const [seconds,px] of [[15,720],[15,1080],[30,720],[30,1080]]){
  const p=await b.newPage({viewport:{width:1440,height:920}})

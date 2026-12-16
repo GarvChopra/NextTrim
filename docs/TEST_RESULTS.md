@@ -19,8 +19,8 @@ FFprobe verified each downloadable MP4 at 720 × 1280 with H.264, 30 fps and 15 
 
 ## Browser and provider tests
 
-- Run `node browser.test.cjs` with Chrome and Playwright installed. It starts its own server on 4183, rewrites screenshots and core samples and checks playback, invalid WAV rejection, upload, artwork, multilingual text, timing edits, clipboard and three campaign downloads.
-- Run `node --test providers.test.mjs` to test measured candidate bounds, media exclusion, storyboard validation and unavailable-provider handling. These are local validation and failure tests. No simulated response is used by the application.
+- Run `node tests/browser.test.cjs` with Chrome and Playwright installed. It starts its own server on 4183, rewrites screenshots and core samples and checks playback, invalid WAV rejection, upload, artwork, multilingual text, timing edits, clipboard and three campaign downloads.
+- Run `node --test tests/providers.test.mjs` to test measured candidate bounds, media exclusion, storyboard validation and unavailable-provider handling. These are local validation and failure tests. No simulated response is used by the application.
 - Additional development runs exercised MP3 and M4A decoding, LRC timing, square and landscape export, browser storage and project deletion.
 - No live provider key was available during the tests. The walkthrough contains no claims of live AI output. Physical phone browsers, long variable-tempo recordings and every possible asset combination remain untested.
 

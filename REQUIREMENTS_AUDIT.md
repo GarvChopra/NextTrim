@@ -27,7 +27,7 @@
 | 12. Responsive UX | Partial | public/studio.css, public/app.js, public/library.js | Desktop and 390 px previews, upload, navigation, marketplace, editor, export, project recovery and results. No horizontal overflow on tested editor pages. | Physical phones, assistive technology, all error states and full cross-browser visual review still needed. |
 | 13. Idea Machine and campaign copy | Complete | providers.mjs, public/app.js | Real local generation returned titles, description and hashtags. Provider tests checked reuse and Retry-After. | Requires user consent and available quota. |
 | 14. Local QA and traffic | Partial | browser.test.cjs, queue.test.mjs, load.test.mjs, benchmark.cjs | Browser regression covered invalid and valid uploads, lyrics, clipboard and three 15-second 720p campaign formats. Anime tested separately. | No sustained multi-host or 50 concurrent full-length encode claim. |
-| 15. Documentation and examples | Partial | README.md, THIRD_PARTY_NOTICES.md, docs | Updated screenshots, layered MP4, credits and reproducible tests. | The 49-second walkthrough predates layer editing. |
+| 15. Documentation and examples | Partial | README.md, docs/MUSIC.md | Updated screenshots, layered MP4, credits and reproducible tests. | The 49-second walkthrough predates layer editing. |
 
 ## Real exports
 
@@ -60,9 +60,9 @@ No admitted job failed in these samples. In a separate two-browser burst with ac
 Use Node 24, FFmpeg and FFprobe. Browser scripts require Playwright and Chrome. Use an isolated test profile. The commands below do not require live AI access.
 
 ~~~sh
-node --test providers.test.mjs queue.test.mjs load.test.mjs
-node browser.test.cjs
-node multitrack.test.cjs
-node recovery.test.cjs
-node benchmark.cjs
+node --test tests/providers.test.mjs tests/queue.test.mjs tests/load.test.mjs
+node tests/browser.test.cjs
+node tests/multitrack.test.cjs
+node tests/recovery.test.cjs
+node tests/benchmark.cjs
 ~~~

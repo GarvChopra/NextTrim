@@ -118,4 +118,8 @@ Copyright © 2026 Garv Chopra. All Rights Reserved.
 NextTrim is publicly visible for demonstration and evaluation. The [proprietary evaluation license](LICENSE) permits reviewers to inspect and run an unmodified local copy solely for assessment. Unauthorized commercial use, redistribution, modification, republication and reuse of original NextTrim material are prohibited. Ownership remains with Garv Chopra, subject to applicable assessment terms. Third-party materials retain their own terms.
 
 
-[Implementation research](docs/REPOSITORY_RESEARCH.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+### Third-party credits
+
+GSAP and ScrollTrigger © GreenSock, used under the [GSAP Standard License](https://gsap.com/standard-license/). The original notices remain in the bundled scripts. [Recording credits](docs/MUSIC.md) list the artists, sources and edits for the [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) excerpts. [Auld Lang Syne by Bautsch](https://commons.wikimedia.org/wiki/File:AuldLangSyne.ogg) was converted to MP3 under [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+Node.js, [FFmpeg and FFprobe](https://ffmpeg.org/legal.html) and Playwright are installed separately.

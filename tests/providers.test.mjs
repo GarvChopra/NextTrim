@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {campaign,prepareBrief,validateResponse} from './providers.mjs'
+import {campaign,prepareBrief,validateResponse} from '../providers.mjs'
 
 test('Audio summaries retain real candidate times and strip media',()=>{
   const input={start:18.4,duration:60,length:15,candidates:[-1,18.4,36.01,49,NaN],energy:[0.14,0.8],
@@ -72,7 +72,7 @@ async function freeFixture(t,suffix){
     process.env[name+'_API_KEY']='unit-test-private-key'
     delete process.env[name+'_MODEL']
   }
-  return import('./providers.mjs?test='+suffix)
+  return import('../providers.mjs?test='+suffix)
 }
 
 test('Quick film idea respects provider Retry-After, tracks reported tokens and reuses copy',async t=>{

@@ -1,7 +1,7 @@
 const {chromium}=require('playwright')
 const fs=require('node:fs'), path=require('node:path'), {execFileSync}=require('node:child_process')
 const assert=require('node:assert/strict')
-process.chdir(__dirname);const host='http://127.0.0.1:4183'
+process.chdir(path.resolve(__dirname,'..'));const host='http://127.0.0.1:4183'
 const shots='screenshots', samples='samples'
 for (const dir of [shots,samples]) fs.mkdirSync(dir,{recursive:true})
 let failures=0
@@ -100,7 +100,7 @@ async function run(){
  }finally{await browser.close()}
  if(failures)process.exitCode=1
 }
-process.env.PROMOCUT_PORT='4183';import('./server.mjs').then(run).finally(()=>setTimeout(()=>process.exit(process.exitCode||0),500)).catch(e=>{console.error(e);process.exitCode=1})
+process.env.PROMOCUT_PORT='4183';import('../server.mjs').then(run).finally(()=>setTimeout(()=>process.exit(process.exitCode||0),500)).catch(e=>{console.error(e);process.exitCode=1})
 
 
 
