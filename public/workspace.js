@@ -395,6 +395,7 @@ export function workspace({p,a,images,save,toast,scenes,change,clips,generate,sy
   }catch{toast('Could not import this item. Try another asset.')}
  }
  function library(name){
+  if(left.classList.contains('showBoard'))modesBar.lastElementChild.click()
   layout.classList.remove('compact')
   for(const b of toolbar.children)b.setAttribute('aria-pressed',b.textContent===name)
   layout.classList.remove('mixFirst')
@@ -508,11 +509,10 @@ export function workspace({p,a,images,save,toast,scenes,change,clips,generate,sy
  scroll.append(lanes)
  timeline.append(scroll)
  lanes.append(track,$('#lanes'),cues,sound)
- const board=document.createElement('details')
- board.id='boards';board.innerHTML='<summary>Storyboard</summary>'
  const cards=$('#scenes')
  cards.previousElementSibling.remove()
- cards.before(board);board.append(cards)
+ left.prepend(cards)
+ cards.setAttribute('aria-label','Storyboard')
  const switches=document.createElement('div')
  switches.className='panelSwitch'
  for(const [text,el] of [['Assets',left],['Live mixer',right],['Timeline',timeline]]){
@@ -536,8 +536,12 @@ export function workspace({p,a,images,save,toast,scenes,change,clips,generate,sy
    for(const el of modesBar.children)el.setAttribute('aria-pressed',el===btn)
    layout.classList.remove('compact','hideRight')
    assist.open=name==='AI Director'
-   board.open=name==='Storyboard'
-   if(board.open)board.scrollIntoView({block:'nearest'})
+   left.classList.toggle('showBoard',name==='Storyboard')
+   left.scrollTop=0
+   if(name==='Storyboard'){
+    layout.classList.remove('mixFirst')
+    left.scrollIntoView({block:'nearest'})
+   }
    else if(assist.open){right.scrollTop=0;input.focus()}
    else layout.scrollIntoView({block:'nearest'})
   }

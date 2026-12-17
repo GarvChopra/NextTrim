@@ -156,7 +156,7 @@ body:has(.edit) header{min-height:0;height:auto;padding:12px 3vw}
 
 /* Editing desk */
 body:has(.cutDesk) header{display:none}
-.page.edit:has(.cutDesk){max-width:none;padding:0 14px 40px;background:#0e0f11;display:grid;grid-template-columns:76px minmax(0,1fr);gap:0}
+.page.edit:has(.cutDesk){max-width:none;padding:0 14px;background:#0e0f11;display:grid;grid-template-columns:76px minmax(0,1fr);gap:0}
 .edit:has(.cutDesk)>:not(#toolbox,.editor){grid-column:1/-1;min-width:0}
 .edit:has(.cutDesk)>.bar:first-child{padding:10px 4px;min-height:60px;gap:12px;margin:0;border-bottom:1px solid #ffffff12;flex-wrap:wrap}
 .edit:has(.cutDesk)>.bar:first-child small{color:#f6f3ed;letter-spacing:0;font:600 15px/1.3 Arial;text-transform:none;max-width:13vw}
@@ -242,7 +242,7 @@ body:has(.cutDesk) header{display:none}
 #timeline #wave{display:block;width:100%;height:44px;cursor:crosshair}
 #lyricLane:not(:empty){position:relative;height:25px;margin:5px 0}
 #lyricLane button{position:absolute;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;padding:5px 8px;text-align:left;font:12px Arial;background:#453661;border-right:2px solid #171720;color:#e5d8fe;border-radius:4px}
-#boards summary{font-size:15px;padding:15px 0}
+
 @media(max-width:1150px){
  .edit .editor.cutDesk{grid-template-columns:var(--left,26%) 6px minmax(0,1fr) 6px var(--right,26%)}
  .edit:has(.cutDesk)>.bar:first-child{gap:8px}
@@ -302,4 +302,20 @@ body:has(.cutDesk) header{display:none}
  .edit:has(.cutDesk)>.bar:first-child .modesBar{grid-column:1/-1}
  .edit:has(.cutDesk)>.bar:first-child #undo,.edit:has(.cutDesk)>.bar:first-child #redo{font-size:19px}
  .edit:has(.cutDesk)>.bar:first-child small{max-width:48vw}
+}
+
+/* Keep the timeline at the edge of the workspace. */
+body:has(.cutDesk) .legal-footer{display:none}
+.edit .cutDesk #scenes,.cutDesk .showBoard>:not(#scenes){display:none}
+.edit .cutDesk .showBoard #scenes{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:0;overflow:visible}
+.edit .cutDesk #scenes>div{max-width:none;padding:0;border-radius:0}
+.edit .cutDesk #scenes .shot{display:flex;align-items:center;gap:12px;padding:8px;text-align:left;font-size:13px;line-height:1.45}
+.edit .cutDesk #scenes .shot:is(:hover,:focus){background:#28282d}
+.edit .cutDesk #scenes canvas{width:38%;flex:none;margin:0;border-radius:4px}
+.edit .cutDesk #scenes :is(.variant,label){display:none}
+@media(min-width:951px){
+ .page.edit:has(.cutDesk){height:100dvh;grid-template-rows:auto minmax(0,1fr) auto}
+ .page.edit .editor.cutDesk,.page.edit .editor.cutDesk .panel:not(:fullscreen),.edit #toolbox{min-height:0;max-height:100%;height:100%}
+ .edit #toolbox{overflow-y:auto;scrollbar-width:thin}
+ .edit #timeline{max-height:36dvh;overflow-y:auto}
 }
