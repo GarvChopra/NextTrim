@@ -347,3 +347,6 @@ dialog.stylePopup{width:min(440px,94vw);max-height:94dvh;padding:22px}
 .stylePopup canvas{display:block;height:min(58dvh,135vw);width:auto;margin:10px auto}
 .stylePopup audio,.stylePopup textarea{width:100%}
 .stylePopup #useLines{background:#ff6645;color:#130e0a;padding:12px}
+
+#editVideoTitle input{width:100%;font-size:18px;padding:12px;margin-bottom:16px}
+#editVideoTitle button[type=submit]{background:#ff6645;color:#130e0a;padding:12px 18px;border-radius:7px}

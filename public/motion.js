@@ -102,6 +102,7 @@ export function plan(p){
 }
 let cached,key
 export function draw(canvas,p,time,images={}){
+ if(canvas.id==='preview')canvas.titleAreas=[]
  const title=p.hideTitle?'':p.title
  const c=canvas.getContext('2d'),unit=Math.min(canvas.width,canvas.height)
  const W=canvas.width/unit,H=canvas.height/unit,X=W/2,Y=H/2
@@ -157,6 +158,10 @@ export function draw(canvas,p,time,images={}){
   if(value===title){
    const fit=Math.min(1,width*1000/Math.max(1,c.measureText(rendered).width))
    c.translate(x*1000,y*1000);c.scale(fit,fit)
+   if(canvas.titleAreas&&c.globalAlpha>0){
+    const metrics=c.measureText(rendered)
+    canvas.titleAreas.push({inverse:c.getTransform().inverse(),left:-metrics.actualBoundingBoxLeft,right:metrics.actualBoundingBoxRight,top:-metrics.actualBoundingBoxAscent,bottom:metrics.actualBoundingBoxDescent})
+   }
    c.fillText(rendered,0,0)
   }else c.fillText(rendered,x*1000,y*1000,width*1000)
   c.restore()

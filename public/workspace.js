@@ -644,6 +644,52 @@ export function workspace({p,a,demo,images,save,toast,scenes,change,clips,genera
   updateVisibility();refresh()
  }
  bar.querySelector('small').replaceWith(titleBox)
+ const preview=$('#preview')
+ function overTitle(event){
+  if(p.hideTitle||!preview.titleAreas?.length)return false
+  const rect=preview.getBoundingClientRect()
+  const scale=Math.min(rect.width/preview.width,rect.height/preview.height)
+  const x=(event.clientX-rect.left-rect.width/2)/scale+preview.width/2
+  const y=(event.clientY-rect.top-rect.height/2)/scale+preview.height/2
+  if(x<0||y<0||x>preview.width||y>preview.height)return false
+  return preview.titleAreas.some(({inverse,left,right,top,bottom})=>{
+   const point=inverse.transformPoint({x,y})
+   const pad=9*Math.hypot(inverse.a,inverse.b)/scale
+   return point.x>=left-pad&&point.x<=right+pad&&point.y>=top-pad&&point.y<=bottom+pad
+  })
+ }
+ function editTitle(){
+  const box=popup('<h3>Edit video title</h3><form id="editVideoTitle"><input required maxlength="180" aria-label="Video title" autocomplete="off"><div class="row"><button type="submit">Save title</button><button type="button">Hide title</button></div></form>')
+  box.addEventListener('close',()=>preview.scrollIntoView({block:'nearest',behavior:'instant'}),{once:true})
+  const field=box.querySelector('input')
+  field.value=p.title
+  field.focus({preventScroll:true});field.select()
+  field.oninput=()=>field.setCustomValidity(field.value.trim()?'':'Enter a title or choose Hide title.')
+  box.querySelector('#editVideoTitle').onsubmit=e=>{
+   e.preventDefault()
+   if(!field.value.trim())return
+   title.value=field.value.trim()
+   title.oninput();title.onchange()
+   box.close()
+  }
+  box.querySelector('[type=button]').onclick=()=>{visibility.click();box.close()}
+ }
+ let press
+ preview.addEventListener('pointermove',e=>{
+  if(e.pointerType==='mouse')preview.style.cursor=overTitle(e)?'text':''
+ })
+ preview.addEventListener('pointerdown',e=>{
+  press=null
+  if(e.button!==0||!overTitle(e))return
+  e.stopImmediatePropagation()
+  press={x:e.clientX,y:e.clientY}
+ },true)
+ preview.addEventListener('pointercancel',()=>press=null)
+ preview.addEventListener('click',e=>{
+  const hit=press?Math.hypot(e.clientX-press.x,e.clientY-press.y)<12:overTitle(e)
+  press=null
+  if(hit)editTitle()
+ })
  scenes()
  for(const [panel,side] of [[left,'left'],[right,'right']]){
   const grip=document.createElement('div')
