@@ -364,7 +364,7 @@ export function workspace({p,a,images,save,toast,scenes,change,clips,generate,sy
     if(!root.isConnected||document.querySelector('progress'))return
     assetPlayer.pause()
     const length=Math.min(p.length,analysis.duration),start=Math.min(analysis.start,analysis.duration-length)
-    Object.assign(p,{song,analysis,start,length,title:item.title,artist:item.artist,genre:item.genre,mood:item.mood,lyrics:item.lyrics||'',original:item.lyrics||'',lines:item.lyrics?parse(item.lyrics,analysis.duration):[],pack:null,copyDraft:null,credit:item.credit,exports:{},demo:false})
+    Object.assign(p,{song,analysis,start,length,title:item.title,artist:item.artist,genre:item.genre,mood:item.mood,lyrics:item.lyrics||'',original:item.lyrics||'',lines:item.lyrics?parse(item.lyrics,analysis.duration):[],pack:null,copyDraft:null,audioId:null,lyricSource:null,lyricPermission:false,transcriptReviewed:false,album:null,credit:item.credit,exports:{},demo:false})
     if(p.format==='Lyric'&&!p.lines.length)p.format='Audio'
     await editor()
    }else if(item.video){
@@ -565,7 +565,32 @@ export function workspace({p,a,images,save,toast,scenes,change,clips,generate,sy
  logo.className='studioHome';logo.dataset.go='home';logo.title='NextTrim home'
  logo.innerHTML='<img width="28" height="28" alt="NextTrim home" src="/favicon.svg">'
  bar.prepend(logo)
- bar.querySelector('small').textContent=p.title
+ const titleBox=document.createElement('div')
+ titleBox.className='projectName'
+ titleBox.innerHTML='<input aria-label="Song title" maxlength=180 placeholder="Song title" title="Edit song title"><button title="Hide or show the song title in the video"></button>'
+ const title=titleBox.firstChild,visibility=titleBox.lastChild
+ title.value=p.title
+ const updateVisibility=()=>{
+  visibility.textContent=p.hideTitle?'Show title':'Hide title'
+  visibility.setAttribute('aria-pressed',String(!!p.hideTitle))
+ }
+ updateVisibility()
+ title.oninput=()=>{
+  const value=title.value.trim()
+  if(!value)return
+  if(p.overlay===p.title)p.overlay=$('#overlay').value=value
+  p.title=value;p.pack=null
+ }
+ title.onchange=()=>{
+  title.value=p.title
+  refresh()
+ }
+ title.onkeydown=e=>{if(e.key==='Enter')title.blur()}
+ visibility.onclick=()=>{
+  p.hideTitle=!p.hideTitle
+  updateVisibility();refresh()
+ }
+ bar.querySelector('small').replaceWith(titleBox)
  scenes()
  for(const [panel,side] of [[left,'left'],[right,'right']]){
   const grip=document.createElement('div')

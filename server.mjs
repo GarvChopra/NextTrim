@@ -1,5 +1,5 @@
 import http from 'node:http'
-import {mkdtemp, rm, stat, statfs} from 'node:fs/promises'
+import {readFile, writeFile, mkdtemp, rm, stat, statfs} from 'node:fs/promises'
 import {pipeline} from "node:stream/promises"
 import {createWriteStream,createReadStream,existsSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -51,6 +51,58 @@ async function serve(req,res,path){
   res.on('close',()=>stream.destroy())
   stream.on('error',()=>res.destroy()).pipe(res)
 }
+
+// Local-only recognition. Neither model nor executable is supplied by a request.
+const voiceBin=process.env.NEXTTRIM_WHISPER_BIN
+const voiceModel=process.env.NEXTTRIM_WHISPER_MODEL
+const voiceReady=!renderHost&&!!voiceBin&&!!voiceModel&&existsSync(voiceBin)&&existsSync(voiceModel)
+let listening=false
+async function localTranscript(req,res){
+ requireOK(voiceReady&&req.session&&req.socket.remoteAddress==='127.0.0.1','Local transcription disabled.',404)
+ requireOK(!listening&&!jobs.size,'Local processor is busy.',429)
+ limit('transcript',4,60000)
+ listening=true
+ const controller=new AbortController()
+ let dir
+ const abort=()=>controller.abort()
+ res.once('close',abort)
+ try{
+  const pcm=await body(req,16000*2*300)
+  requireOK(pcm.length>=32000&&pcm.length%2===0,'Invalid audio length.',400)
+  let peak=0
+  for(let i=0;i<pcm.length;i+=2)peak=Math.max(peak,Math.abs(pcm.readInt16LE(i)))
+  if(peak<100)return {text:''}
+  dir=await mkdtemp(join(tmpdir(),'nexttrim-speech-'))
+  const file=join(dir,'voice.wav'),out=join(dir,'result')
+  const wav=Buffer.alloc(44)
+  wav.write('RIFF');wav.writeUInt32LE(pcm.length+36,4);wav.write('WAVEfmt ',8)
+  wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22)
+  wav.writeUInt32LE(16000,24);wav.writeUInt32LE(32000,28)
+  wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34)
+  wav.write('data',36);wav.writeUInt32LE(pcm.length,40)
+  await writeFile(file,Buffer.concat([wav,pcm]),{mode:0o600})
+  await promisify(execFile)(voiceBin,['-m',voiceModel,'-l','auto','-ng','-t','3','-ojf','-of',out,'-f',file],
+    {timeout:300000,windowsHide:true,signal:controller.signal,maxBuffer:2097152})
+  const raw=JSON.parse(await readFile(out+'.json','utf8'))
+  if(!['en','hi'].includes(raw.result?.language))return {text:''}
+  const stamp=ms=>'['+Math.floor(ms/60000)+':'+((ms%60000)/1000).toFixed(3)+']'
+  const lines=[]
+  for(const s of raw.transcription||[]){
+   const text=s.text?.trim()||'',{from,to}=s.offsets
+   const tokens=(s.tokens||[]).filter(t=>!t.text.startsWith('[_')&&Number.isFinite(t.p))
+   const confidence=tokens.reduce((sum,t)=>sum+t.p,0)/Math.max(1,tokens.length)
+   if(!Number.isFinite(from)||!Number.isFinite(to)||from<0||to<=from||to>pcm.length/32+200)continue
+   if(!/\p{L}/u.test(text)||confidence<.53||/(.{2,30})\1{3,}/iu.test(text)||/^\s*[\[(]|thank(s| you) for watching|subscribe|subtitles by|amara\.org/i.test(text))continue
+   lines.push(stamp(from)+text,stamp(to))
+  }
+  return {text:lines.join('\n'),language:raw.result?.language}
+ }finally{
+  res.off('close',abort)
+  if(dir)await rm(dir,{recursive:true,force:true,maxRetries:3}).catch(()=>{})
+  listening=false
+ }
+}
+
 
 async function body(req,limit){
   const parts=[]
@@ -244,12 +296,14 @@ http.createServer(async(req,res)=>{
     if(!req.session && (path==='/'||path==='/index.html')){
       res.setHeader('Set-Cookie','nt_session='+randomUUID()+'; Path=/; HttpOnly; SameSite=Strict'+(origin.startsWith('https:')?'; Secure':''))
     }
+    if(path==='/local-transcript'&&req.method==='GET')return res.end(JSON.stringify({ready:voiceReady}))
     if(path==='/health' && ['HEAD','GET'].includes(req.method))return res.end(JSON.stringify({available:!health().offline}))
     if(['HEAD','GET'].includes(req.method))return await serve(req,res,path)
     requireOK(req.method==='POST' && (!req.headers.origin || req.headers.origin===origin) && req.headers['sec-fetch-site']!=='cross-site','Same-origin requests only',403)
     let result
     if(path==='/begin')limit('attempt:'+client(req),24,60000)
-    if(path==='/queue')result=queue(req,q)
+    if(path==='/local-transcript')result=await localTranscript(req,res)
+    else if(path==='/queue')result=queue(req,q)
     else if(path==='/begin')result=await begin(req,q)
     else if(['/frame','/finish','/cancel'].includes(path))result=await handleJob(req,res,path,q)
     else if(path==='/ai'||path==='/idea'){

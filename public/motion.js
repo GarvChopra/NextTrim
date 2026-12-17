@@ -102,6 +102,7 @@ export function plan(p){
 }
 let cached,key
 export function draw(canvas,p,time,images={}){
+ const title=p.hideTitle?'':p.title
  const c=canvas.getContext('2d'),unit=Math.min(canvas.width,canvas.height)
  const W=canvas.width/unit,H=canvas.height/unit,X=W/2,Y=H/2
  const a=p.analysis,t=Math.max(0,time-p.start),anime=p.style==='Anime Cinematic',style=modes.indexOf(p.style)
@@ -152,7 +153,12 @@ export function draw(canvas,p,time,images={}){
   c.font=(label||heavy?'bold ':kind==='italic'?'italic ':'')+size*1000+'px '+(label?'Arial':heavy?'Impact':font)+', sans-serif'
   c.letterSpacing=label?size*182+'px':'0px'
   c.fillStyle=color;c.shadowColor='#03030aca';c.shadowBlur=.013*unit
-  c.fillText(label||heavy?String(value).toUpperCase():value,x*1000,y*1000,width*1000)
+  const rendered=label||heavy?String(value).toUpperCase():value
+  if(value===title){
+   const fit=Math.min(1,width*1000/Math.max(1,c.measureText(rendered).width))
+   c.translate(x*1000,y*1000);c.scale(fit,fit)
+   c.fillText(rendered,0,0)
+  }else c.fillText(rendered,x*1000,y*1000,width*1000)
   c.restore()
  }
  function arc(x,y,r,color,stroke=.002,start=0,end=tau){
@@ -352,24 +358,24 @@ export function draw(canvas,p,time,images={}){
  const introKind=p.intro||'Automatic'
  if(index===0&&introKind!=='Automatic'){
   if(introKind==='Sleeve')sleeve(X,Y-.08,.57)
-  reveal(introKind==='Lyric'?phrase||p.title:p.title,X,introKind==='Sleeve'?H*.81:Y,.105,.9,titleKind)
+  reveal(introKind==='Lyric'?phrase||title:title,X,introKind==='Sleeve'?H*.81:Y,.105,.9,titleKind)
  }else if(!lyric&&s.clip?.part&&s.role!=='Signature'){
   if(s.role==='Callout'){
-   reveal(p.cta||p.title,X,Y,.09,.84,'label')
+   reveal(p.cta||title,X,Y,.09,.84,'label')
    reveal(p.artist,X,Y+.11,.03,.84,'italic',.12)
   }else if(p.mode==='Animated cover'){
    sleeve(X,Y,.52+.07*pulse);bars(H*.82,W*.62)
   }else if(s.role==='Pulse'||p.mode==='Music visualizer'){
-   bars(Y,W*.84);reveal(p.artist||p.title,X,Y+.15,.035,.85,'label')
+   bars(Y,W*.84);reveal(p.artist||title,X,Y+.15,.035,.85,'label')
   }else if(p.mode==='Promo trailer'){
-   reveal(p.pack?.hook||phrase||p.title,X,Y,.082,.88,'heavy')
+   reveal(p.pack?.hook||phrase||title,X,Y,.082,.88,'heavy')
   }else{
-   reveal(phrase||p.artist||p.title,X,H*.65,.059,.88,'italic')
+   reveal(phrase||p.artist||title,X,H*.65,.059,.88,'italic')
   }
  }else if(audio){
   if(i===0){
    reveal(p.artist,X,H*.14,.026,.83,'label')
-   reveal(p.title,X,H*.72,.126,.89,titleKind,.08)
+   reveal(title,X,H*.72,.126,.89,titleKind,.08)
    bars(H*.86,W*.72)
   }else if(i===1){
    const cy=Y-.045
@@ -383,7 +389,7 @@ export function draw(canvas,p,time,images={}){
    arc(0,0,.224+e*.02,accent);c.restore()
    c.save();c.beginPath();c.arc(X,cy,.205,0,tau);c.clip()
    fill(source||plate,X-.21,cy-.21,.42,.42,1.42+.1*u);c.restore()
-   text(p.title,X,H*(p.credit?.83:.9),.042,.82,'label')
+   text(title,X,H*(p.credit?.83:.9),.042,.82,'label')
   }else if(i===2){
    for(let n=0;n<9;n++){
     c.beginPath()
@@ -394,17 +400,17 @@ export function draw(canvas,p,time,images={}){
     }
     c.strokeStyle=n===0?white:accent+'99';c.lineWidth=.002;c.stroke()
    }
-   c.save();c.translate(X,Y);c.rotate(-.12);text(p.title,0,0,.16,W*(.94+u*.3),'heavy');c.restore()
+   c.save();c.translate(X,Y);c.rotate(-.12);text(title,0,0,.16,W*(.94+u*.3),'heavy');c.restore()
   }else{
    sleeve(X,H*.36,.48+.04*intro)
-   reveal(p.title,X,H*.715,.1,.85,titleKind)
+   reveal(title,X,H*.715,.1,.85,titleKind)
    reveal(p.artist,X,H*.83,.028,.79,'label',.18)
    box(X-.07,H*.9,.14*intro,.005,accent)
   }
  }else if(lyric){
   const cue=p.lines.findLast(l=>l.start<=time&&l.end>time)
   text(p.artist,X,.09*H,.023,.8,'label')
-  text(p.title,X,(p.credit?.84:.91)*H,.042,.8,'italic')
+  text(title,X,(p.credit?.84:.91)*H,.042,.8,'italic')
   if(cue){
    const age=time-cue.start,d=cue.end-cue.start,kinetic=p.lyricStyle==='Kinetic',soft=p.lyricStyle==='Atmospheric'
    const words=cue.text.trim().split(/\s+/u)
@@ -415,7 +421,7 @@ export function draw(canvas,p,time,images={}){
    }
    if(row.length)rows.push(row)
    const size=Math.min(kinetic?.14:.11,.59*H/Math.max(1,rows.length)/1.23)
-   const active=Math.min(words.length-1,Math.floor(age/d*words.length))
+   const active=cue.wordTimes?.length===words.length?cue.wordTimes.findLastIndex(t=>t<=time):Math.min(words.length-1,Math.floor(age/d*words.length))
    let n=0
    c.save();c.globalAlpha=clamp((d-age)/Math.min(.19,d*.2))
    c.translate(X,Y+(soft?.045*Math.cos(t):0)+(i%2?.06:-.04))
@@ -433,7 +439,7 @@ export function draw(canvas,p,time,images={}){
     c.beginPath();c.rect(x-.08,y-size*.58,total+.16,size*1.16);c.clip()
     row.forEach((word,k)=>{
      const reveal=index===0&&t<=.5&&cue.start<=p.start?1:ease((age+.055-n*Math.min(.09,.28*d/words.length))/Math.min(soft?.72:.39,d*.4))
-     const hot=n===active
+     const hot=n===active||cue.accents?.includes(n)
      c.save();c.translate(x+widths[k]/2+(kinetic?.12*(1-reveal):0),y+size*1.15*(1-reveal))
      if(hot&&kinetic)c.scale(1+.055*pulse,1+.055*pulse)
      c.scale(.001,.001);c.textAlign='center';c.textBaseline='middle'
@@ -454,13 +460,13 @@ export function draw(canvas,p,time,images={}){
   }else if(i===1){
    box(0,0,W,H,'#06061255')
    reveal(p.artist,X,Y-.108,.032,.8,'label')
-   reveal(p.title,X,Y+.03,.165,.91,titleKind,.17)
+   reveal(title,X,Y+.03,.165,.91,titleKind,.17)
   }else if(i===2){
    sleeve(X,Y-.04,.6+.1*intro)
-   text(p.title,X,Y+.386,.048,.84,'italic')
+   text(title,X,Y+.386,.048,.84,'italic')
   }else{
    glow(X,Y,.79,black,.86)
-   reveal(p.title,X,Y-.21,.087,.86,titleKind)
+   reveal(title,X,Y-.21,.087,.86,titleKind)
    reveal(p.cta,X,Y,.092,.88,'label',.13)
    reveal(date,X,Y+.17,.035,.89,'label',.23)
    reveal(p.link,X,Y+.28,.028,.85,'normal',.33)
@@ -472,9 +478,9 @@ export function draw(canvas,p,time,images={}){
    const lyric=p.lines.find(l=>l.end>s.at&&l.start<s.next)
    if(lyric)reveal(lyric.text,X,.74*H,.055,.83,'italic',.18)
   }
-  if(i===2)reveal(p.title,X,Y,.158,.9,titleKind)
+  if(i===2)reveal(title,X,Y,.158,.9,titleKind)
   if(i===3){
-   reveal(p.title,X,.69*H,.08,.88,'italic')
+   reveal(title,X,.69*H,.08,.88,'italic')
    reveal([p.cta,p.date].filter(Boolean).join('   /   '),X,H*.8,.025,.86,'label',.2)
   }
  }
@@ -497,7 +503,7 @@ export function draw(canvas,p,time,images={}){
  if(images.logo)fill(images.logo,.04,.04,.09,.09)
  if(p.grade==='Sunset')box(0,0,W,H,'#ff640024')
  if(p.grade==='Midnight')box(0,0,W,H,'#3832a330')
- if(p.overlay){
+ if(p.overlay&&!(p.hideTitle&&p.overlay===p.title)){
   const align=p.align||'center'
   const x=align==='center'?X:align==='left'?W*.07:W*.93
   const y=H*(p.textY??70)/100

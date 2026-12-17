@@ -319,3 +319,19 @@ body:has(.cutDesk) .legal-footer{display:none}
  .edit #toolbox{overflow-y:auto;scrollbar-width:thin}
  .edit #timeline{max-height:36dvh;overflow-y:auto}
 }
+
+.lyricTools label:not([hidden]){display:flex;gap:9px;align-items:flex-start;line-height:1.45;margin:10px 0}
+.lyricTools input[type=checkbox]{width:auto;flex:none;margin:3px 0;accent-color:#ff6040}
+.lyricTools p{color:#bcb9b6;font:13px/1.5 Arial;margin:4px 0 9px}
+.lyricTools .row{gap:10px}
+.lyricTools button{padding:8px 12px;background:#272629;border-radius:6px;font-size:13px}
+.lyricTools [hidden]{display:none}
+#lyricNotice:not(:empty){color:#ffa88d}
+.wordCues{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 16px}
+.wordCues button{font-size:13px;border-radius:5px;padding:6px 9px;background:#25252b}
+.wordCues button[aria-pressed=true]{background:#613324;color:#ffb49e}
+
+.edit .projectName{display:flex;align-items:center;gap:5px;min-width:0}
+.edit .projectName input{width:clamp(130px,14vw,270px);font:600 15px/1.25 Arial;color:#fff;background:#1b1c20;padding:7px 9px;margin:0;border:1px solid #ffffff18;min-width:0;border-radius:5px}
+.edit .projectName button{white-space:nowrap;font-size:11px;color:#ffb09b}
+@media(max-width:620px){.edit .projectName{padding-right:75px}.edit .projectName input{width:100%}}

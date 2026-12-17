@@ -1,3 +1,4 @@
+import {metadata,parse,lyricsUI,displayName} from './lyrics.js'
 import {workspace as mountWorkspace} from './workspace.js'
 import {interpret,modes as routes,reels} from './reels.js'
 import {syncLayers,soundtrack,layerPanel} from './layers.js'
@@ -136,11 +137,6 @@ async function home(){
  raf=requestAnimationFrame(tick)
  }tick(0)
 }
-function parse(text,duration){
- const rows=text.split(/\r?\n/).filter(x=>x.trim()),timed=[]
- for(const row of rows)for(const m of row.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g))timed.push({start:+m[1]*60+Number(m[2]),text:row.replace(/\[\d+:\d+(?:\.\d+)?\]/g,'').trim()})
- return (timed.length?timed.sort((a,b)=>a.start-b.start):rows.map((text,i)=>({text,start:+(duration*i/rows.length).toFixed(3)}))).map((r,i,all)=>({...r,end:all[i+1]?.start??duration}))
-}
 const field=(k,name,type='text')=>`<label>${name}<input id="${k}" data-key="${k}" type="${type}" value="${esc(p[k])}"></label>`
 const select=(k,name,list)=>`<label>${name}<select id="${k}" data-key="${k}">${list.map(v=>`<option ${p[k]==v?'selected':''}>${v}</option>`).join('')}</select></label>`
 function treatment(label){
@@ -194,11 +190,19 @@ function create(){
  <div class=pair><div class=panel><label id=drop><span class=uploadIcon aria-hidden=true>↑</span><strong>Drop your song here</strong><span class=choose>Choose audio</span><input id=audio type=file accept="audio/*,.m4a"><span>MP3, WAV, M4A · Up to 150 MB</span></label><div id=info role=status></div><div id=excerpt hidden><canvas id=wave width=1200 height=60></canvas><label id=cut></label><input type=range id=startAt aria-label="Excerpt start" step=.01 min=0></div><audio controls></audio>
  ${select("format","Video type",formats)}<details><summary>Track details & release</summary><div class=pair>${field('title','Song title')+field('artist','Artist name')+field('genre','Genre')+field('mood','Mood')}</div>
  ${field('date','Release date','date')+field('link','Streaming link','url')}</details></div>
- <div class=panel><h3>Lyrics & visuals</h3><label>Lyrics · Optional<textarea rows=7 id=lyrics data-key=lyrics placeholder="Paste lyrics, one line at a time">${esc(p.lyrics)}</textarea></label>
+ <div class=panel><h3>Lyrics & visuals</h3><div class=lyricTools>
+ <label><input type=checkbox id=allowLookup checked> Auto-match tagged songs on LRCLIB</label>
+ <p>Only title and artist are sent. Duration is checked here. Turn off for private releases.</p>
+ <div class=row><button id=findLyrics>Find lyrics</button><button id=voiceLyrics hidden>Transcribe locally</button><button id=cancelLyrics hidden>Stop</button></div>
+ <p id=lyricNotice role=status></p></div>
+ <label>Lyrics · Optional<textarea rows=7 id=lyrics data-key=lyrics placeholder="Paste lyrics, one line at a time">${esc(p.lyrics)}</textarea></label>
+ <div class=lyricTools><label id=reviewRow hidden><input id=checkWords type=checkbox> I reviewed the uncertain transcript.</label>
+ <label id=rightsRow hidden><input id=rights type=checkbox> I own or have permission to use these lyrics in this video.</label></div>
  <label>Import TXT or LRC<input type=file id=lrc accept=".txt,.lrc"></label>${field('language','Language')}
  <details><summary>Artwork & footage · Optional</summary>${assetFields()}</details>${field('instructions','Creative notes')}</div></div>
  <div class=bar><p>Audio stays on this device until export.</p><div class=row><button id=next>AI creative direction</button><button class=primary id=quick>Preview video →</button></div></div></section>`)
  bind();bindAssets()
+ const lyricUI=lyricsUI(p,$(".create"))
  for(const [key,choices] of Object.entries({
   genre:['Cinematic','Electronic','Hip-hop','Lo-fi','Ambient','Pop','Rock','Anime'],
   mood:['Romantic','Melancholic','Energetic','Dreamy','Atmospheric','Nocturnal']
@@ -227,11 +231,20 @@ function create(){
  let version=0
  async function upload(file){
  if(!file)return
- const panel=$("#info");let n=++version;$('#next').disabled=true;panel.setAttribute('aria-busy','true');panel.textContent='Finding tempo and highlights…'
+ const panel=$("#info");let n=++version;lyricUI.cancel();$('#next').disabled=true;panel.setAttribute('aria-busy','true');panel.textContent='Finding tempo and highlights…'
  try{
  if(file.size>150*1048576||!file.name.match(/\.(mp3|wav|m4a|ogg|aac|flac)$/i))throw Error()
- const a=await analyze(file);if(!panel.isConnected)return; if(a.duration<1||n!==version)throw Error()
- p.analysis=a;p.pendingExport=null;p.copyDraft=null;p.credit=null;p.pack=null;p.timeline=null;p.song=file;p.demo=false;p.start=a.start;p.length=Math.min(15,a.duration);p.lines=[];p.exports={};if(!p.title)$('#title').value=p.title=file.name.replace(/\.[^.]+$/,'');info()
+ const [a,meta]=await Promise.all([analyze(file),metadata(file)])
+ if(!panel.isConnected||n!==version)return
+ if(a.duration<1)throw Error()
+ const replacing=!!p.song
+ p.hideTitle=false
+ lyricUI.reset()
+ const name=displayName(file.name)
+ for(const [key,value] of Object.entries({title:meta.title||name,artist:meta.artist,genre:meta.genre})){
+  if(replacing||!p[key])$('#'+key).value=p[key]=value||''
+ }
+ p.analysis=a;p.pendingExport=null;p.copyDraft=null;p.credit=null;p.pack=null;p.timeline=null;p.song=file;p.demo=false;p.start=a.start;p.length=Math.min(15,a.duration);p.lines=[];p.exports={};info();await lyricUI.load(meta)
  }catch{if(n===version){toast('Invalid audio. Choose a playable song of at least 1 second, up to 150 MB.');$('#info').textContent='';if(p.song)info()}}
  finally{if(n===version&&panel.isConnected){panel.removeAttribute('aria-busy');$('#next').disabled=false}}
  }
@@ -244,11 +257,12 @@ function create(){
   drop.classList.remove('dragging')
   upload(e.dataTransfer.files[0])
  }
- $('#lrc').onchange=async e=>{const f=e.target.files[0];if(f&&f.size<500000)$('#lyrics').value=p.lyrics=await f.text();else toast('Select a text file below 500 KB')}
+ $('#lrc').onchange=async e=>{const f=e.target.files[0];if(f&&f.size<500000){lyricUI.cancel();$('#lyrics').value=await f.text();$('#lyrics').dispatchEvent(new Event('input'));}else toast('Select a text file below 500 KB')}
  $('#quick').onclick=()=>prepare(true)
  $('#next').onclick=()=>prepare(false)
  function prepare(quick){
- if($('#next').disabled)return
+ if($('#next').disabled)return toast('Finishing song analysis. You can stop lyric lookup to continue.')
+ lyricUI.cancel()
  if(!p.song)return toast('Choose a song first.')
  if(!p.title.trim()){$('#title').closest('details').open=true;return toast('Enter a song title.')}
  if(p.original!==p.lyrics||!p.lines.length)p.lines=parse(p.lyrics,p.analysis.duration)
@@ -264,6 +278,7 @@ function create(){
  }
 }
 async function generate(p){
+ if(p.lyricSource&&!p.lyricPermission)throw Error('Confirm lyric permissions first.')
  const {title,artist,genre,mood,date,link,language,instructions,style,color,lyrics,start,length,analysis:{duration,bpm}}=p
  const r=await post('/ai',JSON.stringify({title,artist,genre,mood,date,link,language,instructions,style,color,look:JSON.stringify({setting:p.setting,lighting:p.grade,atmosphere:p.atmosphere,size:p.textScale,transitionMs:p.transitionMs}),lyrics:lyrics.slice(0,12000),start,length,duration,bpm,format:p.format,anime:p.style==='Anime Cinematic'?p.anime:'',candidates:[p.start,0,p.analysis.start,p.analysis.start30,...(p.analysis.highlights||[]).map(x=>x.start)],sections:p.analysis.sections?.slice(0,24),energy:p.analysis.energy.filter((_,i)=>i%50===0),assets:Object.keys(p.media).join(', ')}))
  const pack=await r.json()
@@ -502,18 +517,59 @@ async function editor(){
  await save()
 }
 function timing(){
- if(!p.lines.length)return toast('Add lyrics under Edit song & lyrics first.')
- modal.innerHTML=`<h3>Lyric timing · seconds</h3><p>${/\[\d+:/.test(p.lyrics)?'LRC timestamps':'Approximate timing'} · Adjust start and end. Tap Set to mark a start at playback.</p>
+ if(!p.lines.length){create();$('#lyrics').focus();return}
+ modal.innerHTML=`<h3>Lyric timing · seconds</h3><p>${/\[\d+:/.test(p.lyrics)?'LRC timestamps':'Approximate timing'} · Adjust start and end. Set marks a line start. Select words to accent them, or use the playhead to time a word.</p>
  <div class=row><button id=toggle>Play / pause</button><code id=stamp></code></div><input type=range min=0 max=${p.analysis.duration} value=${audio.currentTime} step=.01 id=seek aria-label="Seek song">
  <div class=timing>Line <div>Start</div><div>End</div></div>${p.lines.map((r,i)=>`<div class=timing><input value="${esc(r.text)}"><input type=number min=0 step=.01 value=${r.start}><input type=number min=0 step=.01 value=${r.end}><button>Set</button></div>`).join('')}`
  $('#toggle').onclick=()=>audio.paused?audio.play():audio.pause();$('#seek').oninput=e=>audio.currentTime=e.target.value
  modal.querySelectorAll('.timing').forEach((row,n)=>{
  if(!n)return
  const [text,start,end,btn]=row.children,r=p.lines[n-1]
- text.oninput=()=>r.text=text.value;start.oninput=()=>r.start=+start.value;end.oninput=()=>r.end=+end.value
- btn.onclick=()=>{r.start=+audio.currentTime.toFixed(2);start.value=r.start}
+ const cues=document.createElement('div')
+ cues.className='wordCues'
+ row.after(cues)
+ let selected=0
+ function words(){
+  cues.replaceChildren()
+  const tokens=r.text.trim().split(/\s+/u).filter(Boolean)
+  tokens.forEach((word,i)=>{
+   const b=document.createElement('button')
+   b.textContent=word
+   b.setAttribute('aria-pressed',!!r.accents?.includes(i))
+   b.title='Toggle highlight · '+(r.wordTimes?.[i]??(r.start+(r.end-r.start)*i/tokens.length)).toFixed(2)+'s'
+   b.onclick=()=>{
+    selected=i
+    const accents=new Set(r.accents)
+    if(accents.has(i))accents.delete(i);else accents.add(i)
+    r.accents=[...accents]
+    words()
+   }
+   cues.append(b)
+  })
+  if(!tokens.length)return
+  const mark=document.createElement('button')
+  mark.textContent='Time “'+tokens[selected]+'” here'
+  mark.onclick=()=>{
+   const t=Number(audio.currentTime.toFixed(3))
+   if(t<r.start||t>=r.end)return toast('Move the playhead inside this line.')
+   const times=r.wordTimes||tokens.map((_,i)=>r.start+i*(r.end-r.start)/tokens.length)
+   if(t<=times[selected-1]||t>=times[selected+1])return toast('Keep words in time order.')
+   times[selected]=t;r.wordTimes=times;words()
+  }
+  cues.append(mark)
+ }
+ words()
+ text.oninput=()=>{r.text=text.value;delete r.accents;delete r.wordTimes;selected=0;words()}
+ function setTime(){
+  r.start=Math.min(p.analysis.duration-.01,Math.max(0,+start.value))
+  r.end=Math.min(p.analysis.duration,Math.max(r.start+.01,+end.value))
+  delete r.wordTimes;words()
+ }
+ start.oninput=end.oninput=setTime
+ start.onchange=end.onchange=()=>{start.value=r.start;end.value=r.end}
+ btn.onclick=()=>{start.value=+audio.currentTime.toFixed(2);setTime();start.value=r.start;end.value=r.end}
  })
- dialog.onclose=()=>{const prior=parse(p.lyrics,p.analysis.duration);if(p.lines.some((l,i)=>l.text!==prior[i]?.text)){p.lyrics=p.lines.map(l=>l.text).join('\n');p.original=p.lyrics;p.pack=null}p.lines=[...p.lines];modal.innerHTML='';audio.pause();audio.currentTime=p.start;dialog.onclose=null}
+ dialog.onclose=()=>{const prior=parse(p.lyrics,p.analysis.duration);if(p.lines.some((l,i)=>l.text!==prior[i]?.text)){p.lyrics=p.lines.map(l=>l.text).join('\n');p.original=p.lyrics;p.lyricPermission=false;p.transcriptReviewed=false;p.pack=null}p.lines=[...p.lines];modal.innerHTML='';audio.pause();audio.currentTime=p.start;dialog.onclose=null;scenes();save()}
  dialog.showModal()
 }
 async function post(path,body){
@@ -533,6 +589,16 @@ function exportKey(format){
 const completed=new WeakMap()
 async function render(list,force=false){
  if(busy)return
+ if((p.lyricSource||!p.demo)&&p.lyrics.trim()){
+  if(p.lyricSource==='Local transcript'&&!p.transcriptReviewed){
+   if(!confirm('Local transcription may be inaccurate. Have you reviewed and corrected these lyrics?'))return
+   p.transcriptReviewed=true
+  }
+  if(!p.lyricPermission){
+   if(!confirm('Lyrics from '+(p.lyricSource||'your draft')+' do not include usage permission. Do you own or have permission to include them in this video? Cancel to skip export.'))return
+   p.lyricPermission=true
+  }
+ }
  if(list.includes('Lyric')&&!p.lines.some(r=>r.text.trim()&&r.end>p.start&&r.start<p.start+p.length&&r.end>r.start))return toast('Add timed lyrics within this cut first.')
  if(!force){
   list=list.filter(format=>{
