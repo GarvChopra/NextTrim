@@ -29,6 +29,7 @@ process.env.PROMOCUT_PORT='4279'
  await p.fill('#browserTools input','')
  await p.click('#browserTools .lookTile:has-text("Moon garden")')
  await choose('style','Anime Cinematic')
+ await p.click('#advancedLook summary')
  await choose('camera','rise')
  await choose('transition','wipe')
  await choose('texture','Film grain')

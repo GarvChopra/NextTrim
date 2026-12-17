@@ -38,6 +38,7 @@ process.env.FREE_ACCOUNT_CONFIRMED='false'
   await p.click('[data-tool=visuals]')
   await p.click('#browserTools .lookTile:has-text("Night train")')
   await p.click('[data-mix=style][data-value="Anime Cinematic"]')
+  await p.click('#advancedLook summary')
   await p.click('[data-mix=particles][data-value=Rain]')
   await p.click('[data-tool=styles]')
   await p.evaluate(()=>{scrollTo(0,0);document.querySelectorAll('.panel').forEach(el=>el.scrollTop=0)})

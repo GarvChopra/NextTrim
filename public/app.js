@@ -370,7 +370,7 @@ async function editor(){
  function sync(){
  ;[cv.width,cv.height]=dimensions(450)
  scrub.max=Math.max(0,p.analysis.duration-p.length);scrub.value=p.start=Math.max(0,Math.min(p.start,+scrub.max));a.currentTime=p.start
- document.querySelectorAll('[data-f]').forEach(el=>{el.className=el.dataset.f===p.format?'active':'';el.onclick=()=>{p.format=el.dataset.f;sync();scenes();if(p.format==='Lyric'&&!p.lines.length)toast('Add lyrics in Edit song & lyrics.')}})
+ document.querySelectorAll('[data-f]').forEach(el=>{el.className=el.dataset.f===p.format?'active':'';el.onclick=()=>{if(el.dataset.f==='Lyric'&&!p.lines.length)return timing();p.format=el.dataset.f;sync();scenes();save()}})
  }
  for(const [id,min,max,value] of [['textScale',50,175,p.textScale],['transitionMs',50,1200,p.transitionMs]]){
   const el=$('#'+id)
@@ -473,7 +473,7 @@ async function editor(){
   if(k!=='intensity'&&!['textScale','textY','transitionMs','overlay','ink'].includes(k))scenes()
  })
  bindAssets()
- mountWorkspace({p,a,images,save,toast,scenes,change,clips,generate,sync,editor,analyze,parse})
+ mountWorkspace({p,a,demo,images,save,toast,scenes,change,clips,generate,sync,editor,analyze,parse})
  const workspace=$('.edit')
  let timer
  workspace.onchange=event=>{
@@ -517,7 +517,7 @@ async function editor(){
  await save()
 }
 function timing(){
- if(!p.lines.length){create();$('#lyrics').focus();return}
+ if(!p.lines.length){document.querySelector('#addWords').click();return}
  modal.innerHTML=`<h3>Lyric timing · seconds</h3><p>${/\[\d+:/.test(p.lyrics)?'LRC timestamps':'Approximate timing'} · Adjust start and end. Set marks a line start. Select words to accent them, or use the playhead to time a word.</p>
  <div class=row><button id=toggle>Play / pause</button><code id=stamp></code></div><input type=range min=0 max=${p.analysis.duration} value=${audio.currentTime} step=.01 id=seek aria-label="Seek song">
  <div class=timing>Line <div>Start</div><div>End</div></div>${p.lines.map((r,i)=>`<div class=timing><input value="${esc(r.text)}"><input type=number min=0 step=.01 value=${r.start}><input type=number min=0 step=.01 value=${r.end}><button>Set</button></div>`).join('')}`

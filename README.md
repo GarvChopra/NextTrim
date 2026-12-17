@@ -110,6 +110,14 @@ node server.mjs
 
 Open `http://127.0.0.1:4180` in Chrome or Edge and choose **Try Demo**. On Windows you can also launch **Start-NextTrim.cmd**. Projects and media are stored in the current browser profile. Download finished cuts before clearing browser data.
 
+### Lyrics and timing
+
+Try **Watch demo** in Studio to preview an animated lyric cut without changing your project. Click the title in the toolbar to rename it or select **Hide title**. Choose **Lyric Teaser** to add text, then **Edit lyrics** to adjust cues and accent individual words.
+
+On upload, music-metadata reads tags in a browser worker. Embedded lyrics take priority. For tagged songs, automatic matching sends only title and artist to [LRCLIB](https://lrclib.net/docs). Turn this off before uploading private releases. The browser checks duration within two seconds. Plain lyrics have estimated timing. Matches and local transcripts are cached in this browser for seven days, misses for ten minutes.
+
+Optional local transcription requires a local whisper.cpp CLI and multilingual model. Set `NEXTTRIM_WHISPER_BIN` and `NEXTTRIM_WHISPER_MODEL` to their absolute paths before starting the local server. Select **Transcribe locally** for English or Hindi tracks up to five minutes. Review every line, especially with backing music. Confirm you have permission before export. NextTrim cannot establish ownership automatically.
+
 ### NextTrim AI
 
 Check availability in **Settings**. Generation asks for permission before sending a topic or song details for processing. Audio and artwork stay out of AI requests. The rendering server receives audio during export.

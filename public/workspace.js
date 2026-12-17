@@ -2,7 +2,7 @@ import {templates,data,asset} from './library.js'
 import {draw,plan} from './motion.js'
 import {reels,modes,interpret} from './reels.js'
 
-export function workspace({p,a,images,save,toast,scenes,change,clips,generate,sync,editor,analyze,parse}){
+export function workspace({p,a,demo,images,save,toast,scenes,change,clips,generate,sync,editor,analyze,parse}){
  const root=document.querySelector('.edit'),$=s=>root.querySelector(s)
  const layout=$('.editor'),left=layout.firstElementChild,right=layout.lastElementChild
  const tools=$('#stack'),type=$('#typography'),stage=$('.stage')
@@ -16,7 +16,6 @@ export function workspace({p,a,images,save,toast,scenes,change,clips,generate,sy
  right.insertAdjacentHTML('afterbegin','<div id=context hidden></div>')
  left.insertAdjacentHTML('afterbegin','<div id=toolbox></div>')
  const context=$('#context')
- const art=left.querySelector('details:not(#stack)')
  const open=panel=>{panel.open=true;panel.scrollIntoView({block:'nearest'})}
  function previewButtons(host,options,choose){
   host.replaceChildren()
@@ -61,9 +60,9 @@ export function workspace({p,a,images,save,toast,scenes,change,clips,generate,sy
   scenes();save()
  }
  function apply(patch){
+  if(patch.format==='Lyric'&&!p.lines.length)return addWords(patch)
   Object.assign(p,patch)
   if(patch.ratio)sync()
-  if(patch.format==='Lyric'&&!p.lines.length)toast('Add lyrics in Edit song & lyrics before export.')
   refresh()
  }
  const formatTiles=left.querySelectorAll('[data-f]')
@@ -236,9 +235,49 @@ export function workspace({p,a,images,save,toast,scenes,change,clips,generate,sy
  right.insertBefore(mixer,context.nextSibling)
  const label=document.createElement('div')
  label.className='mixHeading'
- label.innerHTML='<strong>Live Style Mixer</strong><button id=saveMix>Save look</button>'
+ label.innerHTML='<strong>Video style</strong><button id=watchSample>▶ Watch demo</button>'
  mixer.append(label)
- $('#saveMix').onclick=()=>$('#storeLook').click()
+ function popup(markup){
+  a.pause();assetPlayer.pause()
+  const box=document.createElement('dialog')
+  box.className='stylePopup'
+  box.innerHTML='<form method=dialog><button>Close ×</button></form>'+markup
+  document.body.append(box)
+  box.onclose=()=>{box.querySelector('audio')?.pause();box.remove()}
+  box.showModal()
+  return box
+ }
+ $('#watchSample').onclick=async()=>{
+  const box=popup('<h3>Afterglow · Lyric demo</h3><canvas width=360 height=640></canvas><audio controls src="/demo.wav"></audio>')
+  const player=box.querySelector('audio'),canvas=box.querySelector('canvas')
+  player.play().catch(()=>{})
+  try{
+   const track={...await demo(),format:'Lyric',lyricStyle:'Kinetic',length:15,start:0}
+   let last=-1
+   function frame(){
+    if(!box.open)return
+    if(player.currentTime>=15){player.pause();player.currentTime=0}
+    if(last!==player.currentTime)draw(canvas,track,last=player.currentTime,imagesForDemo)
+    requestAnimationFrame(frame)
+   }
+   const imagesForDemo={}
+   frame()
+  }catch{box.close();toast('Demo unavailable. Try again later.')}
+ }
+ function addWords(patch={}){
+  const box=popup('<h3>Add lyrics</h3><p>Paste lyrics one line at a time or use timed LRC. Plain text gets estimated timing.</p><textarea rows=6 aria-label="Song lyrics" placeholder="Paste your lyrics here"></textarea><div class=row><button id=useLines>Apply lyrics</button><button id=searchLines>Find lyrics</button></div>')
+  const input=box.querySelector('textarea')
+  input.focus()
+  box.querySelector('#searchLines').onclick=()=>{box.close();p.format='Lyric';left.querySelector('[data-go=edit]').click();document.querySelector('#findLyrics')?.focus()}
+  box.querySelector('#useLines').onclick=()=>{
+   const text=input.value.trim(),lines=parse(text,p.analysis.duration)
+   if(!lines.length){input.setCustomValidity('Enter lyrics within the song duration.');input.reportValidity();input.oninput=()=>input.setCustomValidity('');return}
+   Object.assign(p,{lines,lyrics:text,original:text,lyricSource:'Your draft',lyricPermission:false,pack:null,copyDraft:null})
+   box.close()
+   setMix({...patch,format:'Lyric'})
+   $('#timing').textContent='Lyric timing ('+lines.length+')'
+  }
+ }
  const choices=[
   ['style','Treatment',['Cinematic','Anime Cinematic','Dreamy','Vintage film','Futuristic','Energetic','Minimal editorial']],
   ['font','Typography',['Auto','Georgia','Arial','Impact','Courier New']],
@@ -277,21 +316,31 @@ export function workspace({p,a,images,save,toast,scenes,change,clips,generate,sy
  const formats=left.querySelector('.row:has([data-f])')
  formats.classList.add('formatStrip')
  mixer.append(formats)
- for(const args of choices)mixer.append(mixGroup(...args))
+ const advanced=document.createElement('details')
+ advanced.id='advancedLook'
+ advanced.innerHTML='<summary>Effects & motion</summary>'
+ const words=document.createElement('button')
+ words.id='addWords'
+ words.onclick=()=>p.lines.length?$('#timing').click():addWords()
+ mixer.append(formats,words,mixGroup(...choices[0]),backgrounds,advanced)
+ for(const args of choices.slice(1))advanced.append(mixGroup(...args))
+ advanced.prepend(level)
+ right.append(assist)
  const lookBack=[],lookForward=[]
  function setMix(patch){
   if(patch.style&&p.mode==='Atmospheric anime'&&patch.style!=='Anime Cinematic')patch.mode='Hybrid montage'
   if(patch.lyricStyle&&!patch.format&&p.lines.length)patch.format='Lyric'
-  if(patch.lyricStyle&&!patch.format&&!p.lines.length){toast('Add lyrics to use lyric motion.');return}
+  if(patch.lyricStyle&&!patch.format&&!p.lines.length){return addWords(patch)}
   if(patch.atmosphere==='Rain'&&p.particles==='Rain')patch.particles='Off'
   if(patch.particles==='Rain'&&p.atmosphere==='Rain')patch.atmosphere='Off'
-  if(patch.format==='Lyric'&&!p.lines.length){toast('This style needs lyrics. Add them in Text.');return}
+  if(patch.format==='Lyric'&&!p.lines.length){return addWords(patch)}
   const previous=Object.fromEntries(Object.keys(patch).map(k=>[k,p[k]]))
   lookBack.push({patch,previous});lookForward.length=0
   if(lookBack.length>30)lookBack.shift()
   apply(patch);updateMix()
  }
  function updateMix(){
+  words.textContent=p.lines.length?'Edit lyrics · '+p.lines.length+' lines':'+ Add lyrics'
   backgrounds.textContent='Backdrop   ·   '+(p.fixBackdrop?p.setting:'Auto sequence')+'   ↗'
   for(const b of root.querySelectorAll('[data-mix]')){
    const current=p[b.dataset.mix]??choices.find(c=>c[0]===b.dataset.mix)?.[2][0]
@@ -301,7 +350,8 @@ export function workspace({p,a,images,save,toast,scenes,change,clips,generate,sy
   $('#redoMix').disabled=!lookForward.length
   $('#motionRead').textContent=p.intensity+'%'
  }
- label.insertAdjacentHTML('afterend','<div class=mixHistory><button id=undoMix>↶ Undo mix</button><button id=redoMix>↷ Redo mix</button></div>')
+ advanced.insertAdjacentHTML('beforeend','<div class=mixHistory><button id=saveMix>Save look</button><button id=undoMix>↶ Undo mix</button><button id=redoMix>↷ Redo mix</button></div>')
+ $('#saveMix').onclick=()=>$('#storeLook').click()
  $('#undoMix').onclick=()=>{const item=lookBack.pop();lookForward.push(item);apply(item.previous);updateMix()}
  $('#redoMix').onclick=()=>{const item=lookForward.pop();lookBack.push(item);apply(item.patch);updateMix()}
  level.insertAdjacentHTML('beforeend','<output id=motionRead></output>')
@@ -409,10 +459,13 @@ export function workspace({p,a,images,save,toast,scenes,change,clips,generate,sy
   const action=(title,fn)=>{const b=document.createElement('button');b.textContent=title;b.onclick=fn;actions.append(b)}
   if(name==='Uploads'){
    search.remove()
-   action('Upload art or footage',()=>{originalLeft.open=true;open(art)})
-   action('Upload multiple layers',()=>{library('Layers');$('#batch').click()})
-   const drop=document.createElement('div')
-   drop.className='importZone';drop.textContent='Drop images, audio or clips here'
+   action('Background image',()=>$('#background').click())
+   action('Video footage',()=>$('#footage').click())
+   const showLayers=()=>library('Layers')
+   const choose=()=>{const picker=$('#batch');picker.value='';picker.addEventListener('change',showLayers,{once:true});picker.click()}
+   const drop=document.createElement('button')
+   drop.type='button';drop.onclick=choose
+   drop.className='importZone';drop.innerHTML='<strong>+ Choose files</strong>Drop images, audio or clips here'
    drop.ondragover=e=>e.preventDefault()
    drop.ondrop=e=>{e.preventDefault();$('#batch').dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:e.dataTransfer}));library('Layers')}
    actions.append(drop)

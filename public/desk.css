@@ -335,3 +335,15 @@ body:has(.cutDesk) .legal-footer{display:none}
 .edit .projectName input{width:clamp(130px,14vw,270px);font:600 15px/1.25 Arial;color:#fff;background:#1b1c20;padding:7px 9px;margin:0;border:1px solid #ffffff18;min-width:0;border-radius:5px}
 .edit .projectName button{white-space:nowrap;font-size:11px;color:#ffb09b}
 @media(max-width:620px){.edit .projectName{padding-right:75px}.edit .projectName input{width:100%}}
+
+#watchSample,#addWords{color:#ffad95;background:#ff765018;padding:8px 12px;border-radius:6px;font-size:13px}
+#addWords{width:100%;margin:0 0 12px}
+#advancedLook{margin:14px 0;border-block:1px solid #ffffff15;padding:14px 0}
+#advancedLook>label{display:grid;grid-template-columns:1fr auto;margin:14px 0}
+#browserTools .importZone{display:grid;gap:8px;font-size:13px;color:#aaa;background:#ffffff05;border-radius:10px}
+.importZone strong{font-size:15px;color:#fff}
+#browserTools .importZone:hover{background:#ff765012;border-color:#ff9170}
+dialog.stylePopup{width:min(440px,94vw);max-height:94dvh;padding:22px}
+.stylePopup canvas{display:block;height:min(58dvh,135vw);width:auto;margin:10px auto}
+.stylePopup audio,.stylePopup textarea{width:100%}
+.stylePopup #useLines{background:#ff6645;color:#130e0a;padding:12px}

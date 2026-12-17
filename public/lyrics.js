@@ -176,6 +176,7 @@ export function lyricsUI(p,root){
   if(key==='lyrics'){
    p.lyricPermission=false;p.transcriptReviewed=false
    if(!box.value.trim())p.lyricSource=null
+   else if(!p.lyricSource)p.lyricSource='Your draft'
    if(!p.language||p.language.includes('estimated'))$('language').value=p.language=languageOf(box.value)
    status.textContent=box.value.trim()?'Edited lyrics':''
    display()
