@@ -1,3 +1,4 @@
+import {reels,reel} from './reels.js'
 import {paintLayers} from './layers.js'
 // Absolute-time scene choreography shared by playback and export.
 export const worlds=['Melancholic','Cyberpunk','Romantic','Fantasy','Action','Atmospheric','Lo-fi']
@@ -56,16 +57,47 @@ export function plan(p){
   const index=ai?environments.indexOf(ai.environment):sequence?.[i]??(Math.round(mean*10)+i+offset+Math.floor(a.bpm/10))%6
   return {at,next,world,mean,cue,ai,variation,environment:environments[(index+variation)%6]}
  })
- if(!p.timeline?.length)return baseScenes
+ // Split the four story beats into independently editable shots, retaining the provider's arc.
+ const density=p.pace==='Slow'?[1,1,2,1]:p.pace==='Fast'||p.length>=24?[2,3,4,2]:[2,2,2,1]
+ const auto=[]
+ for(const [source,scene] of baseScenes.entries()){
+  const span=scene.next-scene.at
+  const count=Math.min(density[source],Math.max(1,Math.floor(span/.86)))
+  let last=scene.at
+  for(let j=1;j<=count;j++){
+   const target=scene.at+span*j/count
+   const nearby=a.beats.filter(x=>Math.abs(x-target)<Math.min(.24,span/count*.24))
+   const boundary=j===count?scene.next:nearby.sort((x,y)=>Math.abs(x-target)-Math.abs(y-target))[0]??target
+   auto.push({source,weight:(boundary-last)/p.length,image:auto.length,part:j-1})
+   last=boundary
+  }
+ }
+ const sequence=p.timeline?.length?p.timeline:auto
+ const style=p.mode||'Hybrid montage'
+ const anime=style==='Atmospheric anime'||p.style==='Anime Cinematic'
+ const night=/rain|city|street|neon/i.test([p.instructions,p.setting,p.mood,p.atmosphere].join(' '))
+ const warm=/love|romantic|sunset|gold|warm/i.test([p.mood,p.instructions,p.grade].join(' '))
+ const plates=night?['rain','Night express','neon','city','Paper lanterns','Signal towers','moon']:warm?['dawn','Paper lanterns','ridge','Solar tide','mist','Firefly garden','fire']:['moon','Blue hour','concert','Deep space','city','Solar tide','ridge']
  let cursor=start
- return p.timeline.map((clip,index)=>{
+ return sequence.map((clip,index)=>{
   const at=cursor
-  cursor=index===p.timeline.length-1?end:cursor+clip.weight*p.length
+  cursor=index===sequence.length-1?end:cursor+clip.weight*p.length
   const original=baseScenes[clip.source]
   const variation=clip.variation??original.variation
   const delta=variation-original.variation
   const world=(original.world+3*delta+worlds.length*100)%worlds.length
-  return {...original,source:clip.source,at,next:cursor,clip,variation,world}
+  const role=index===0?'Hook':index===sequence.length-1?'Signature':index===sequence.length-2?'Callout':clip.source===0?'Atmosphere':clip.source===1?(clip.part?'Pulse':'Verse'):clip.part?'Montage':'Chorus'
+  const seed=Math.floor(a.bpm+baseScenes[0].mean*19+Math.max(0,worlds.indexOf(p.anime)))
+  const aiPlate={ocean:'Polar sea',city:'city',sky:'dawn',mountains:'ridge',tunnel:'Prism corridor',orbit:'Deep space'}[original.ai?.environment]
+  const abstract=reels[(seed+index*5+variation)%reels.length][0]
+  let visual=style==='Cinematic abstract'?reels[6+(index*5+variation)%9][0]
+   :style==='Music visualizer'?reels[9+(seed+index+variation)%6][0]
+   :aiPlate&&!clip.part&&!variation?aiPlate
+   :anime&&!night&&!clip.part&&!variation?'illustration'
+   :clip.part&&!night&&!warm?abstract:plates[(index+variation+(night||warm?0:seed))%plates.length]
+  if(p.setting&&p.setting!=='automatic'&&(!index||p.fixBackdrop)&&!variation)visual=p.setting
+  visual=clip.visual||visual
+  return {...original,source:clip.source,at,next:cursor,clip,variation,world,visual,role}
  })
 }
 let cached,key
@@ -73,7 +105,7 @@ export function draw(canvas,p,time,images={}){
  const c=canvas.getContext('2d'),unit=Math.min(canvas.width,canvas.height)
  const W=canvas.width/unit,H=canvas.height/unit,X=W/2,Y=H/2
  const a=p.analysis,t=Math.max(0,time-p.start),anime=p.style==='Anime Cinematic',style=modes.indexOf(p.style)
- const cache=[a,p.timeline,p.start,p.length,p.lines,p.anime,p.pack,p.lines.length,p.lyrics,p.format,p.style,p.genre,p.mood,p.variations?.join()]
+ const cache=[p.instructions,p.grade,p.setting,p.mode,p.pace,p.fixBackdrop,p.atmosphere,a,p.timeline,p.start,p.length,p.lines,p.anime,p.pack,p.lines.length,p.lyrics,p.format,p.style,p.genre,p.mood,p.variations?.join()]
  if(!key||cache.some((v,i)=>key[i]!==v)){key=cache;cached=plan(p)}
  const index=Math.max(0,cached.findLastIndex(s=>s.at<=time)),s=cached[index],ai=s.ai
  const i=s.source??index
@@ -87,11 +119,11 @@ export function draw(canvas,p,time,images={}){
  const bold=style===3||style===6||world===4&&anime,mono=style===5||anime&&world===1
  const font=p.font!=='Auto'?p.font:ai?({mono:'Consolas',sans:'Arial',serif:'Georgia'}[ai.type]):bold?'Impact':mono?'Consolas':style===1?'Arial':'Georgia'
  const source=images.cover||images.artistImage||images.background
- const variant=s.variation,custom=images['scene'+(s.clip?.image??i)]
+ const variant=s.variation,custom=!s.clip?.ignoreImage&&images['scene'+(s.clip?.image??i)]
  const camera=s.clip?.camera||p.camera||(!variant&&ai?.camera)||['rise','left','push','pull','right'][(i+variant)%5]
- const xpan=camera==='left'?.82-.64*u:camera==='right'?.18+.64*u:.5+.25*Math.sin(2*u+i+variant)
- const ypan=camera==='rise'?.68-.5*u:.31+.12*Math.sin(variant+i)
- const zoom=1.03+(.13+.09*power)*(camera==='pull'?1-u:u)+.009*pulse+.09*(variant%3)+.19*(1-ease(local/.64))*(bold?1:.23)
+ const xpan=camera==='locked'?.5:camera==='left'?.82-.64*u:camera==='right'?.18+.64*u:.5+.25*Math.sin(2*u+i+variant)
+ const ypan=camera==='locked'?.5:camera==='rise'?.68-.5*u:.31+.12*Math.sin(variant+i)
+ const zoom=camera==='locked'?1.03:1.03+(.13+.09*power)*(camera==='pull'?1-u:u)+.009*pulse+.09*(variant%3)+.19*(1-ease(local/.64))*(bold?1:.23)
  const lofi=anime&&(world===6||p.anime==='Lo-fi'&&world!==4)
  const aurora=anime&&(world===5||p.anime==='Atmospheric')
  const plate=art[world===5?(i===3?3:0):world===6?(i===3?2:1):world]
@@ -182,15 +214,22 @@ export function draw(canvas,p,time,images={}){
  const footage=images.footage
  const useFootage=footage&&(film||anime)&&(i===1||i===2)
  const provided=[images.background,images.artistImage,images.background,images.cover][i]
- const backdrop=custom||art[backgrounds.indexOf(p.setting)]||(useFootage?footage:anime?(provided||plate):
-  (images.background&&i===0?images.background:images.artistImage&&i===1?images.artistImage:
-  release?i===1?source:null:lyric?i===2?source:null:(i===0||i===3)?source:null))
- if(!backdrop||style===1&&!custom)scenery()
+ const generated=s.visual==='illustration'?plate:art[backgrounds.indexOf(s.visual)]
+ const backdrop=custom||(!p.fixBackdrop&&!s.clip?.visual&&!s.clip?.ignoreImage&&(useFootage?footage:images.background||(!s.clip?.part&&i===1&&images.artistImage)))||generated
+ if((!backdrop&&!reels.some(r=>r[0]===s.visual))||(style===1&&!custom))scenery()
  else box(0,0,W,H,black)
  if(backdrop){
   c.save();c.globalAlpha=anime||useFootage||custom?.99:style===1?.31:.94
   fill(backdrop,0,0,W,H,zoom,xpan,ypan);c.restore()
  }
+ if(!backdrop&&reels.some(r=>r[0]===s.visual)){
+  c.save()
+  c.translate((1-zoom)*W*xpan,(1-zoom)*H*ypan)
+  c.scale(zoom,zoom)
+  reel(c,s.visual,t*(.42+power),W,H,e)
+  c.restore()
+ }
+ if(p.mode==='Promo trailer'){box(0,0,W,.065*H,black);box(0,.935*H,W,.065*H,black)}
  // Moving light passes and offset streaks track the camera instead of the text.
  c.save();c.globalCompositeOperation='screen'
  const hx=W*(.07+.86*xpan),hy=H*(.08+.45*ypan)
@@ -231,7 +270,7 @@ export function draw(canvas,p,time,images={}){
     glow(0,0,.73,'#a2e8ec',.12);c.restore()
    }
   }
-  if(!provided&&!useFootage&&!custom&&!lofi&&(i===3||i===0&&!aurora||i===2&&aurora)){
+  if(!p.fixBackdrop&&!provided&&!useFootage&&!custom&&!lofi&&(i===3||i===0&&!aurora||i===2&&aurora)){
    const actor=art[5],h=H*(i===3?.62:i===2?.49:[.72,.83,.66,.57,.85][world]||.72)+.05*u
    if(actor){
     const width=h*actor.width/actor.height
@@ -270,7 +309,7 @@ export function draw(canvas,p,time,images={}){
  }
  const shade=c.createLinearGradient(0,0,0,H)
  shade.addColorStop(0,'#04051655');shade.addColorStop(.44,lyric?'#05041575':'#04091612');shade.addColorStop(1,'#040412ef');box(0,0,W,H,shade)
- if(style!==1){
+ if(style!==1&&(!p.particles||p.particles==='Auto')){
   for(let j=0;j<(anime?75:44);j++){
    const depth=.35+(j%8)/8,wind=power*(.06+.04*s.mean)*depth
    const x=W*((j*.618+wind*t+.04*Math.cos(j+t))%1.24-.12),y=H*((j*.717+100+(world===0?1:-1)*wind*t)%1)
@@ -289,7 +328,7 @@ export function draw(canvas,p,time,images={}){
 
  const intro=ease(local/.66),exit=clamp(remain/.38),lift=.11*(1-intro)
  function reveal(value,x,y,size,width,kind='normal',delay=0,color=white){
-  const m=ease((local-delay+.15)/.8)
+  const m=ease((local-delay+(index===0?.44:.15))/.8)
   c.save();c.beginPath();c.rect(x-width/2-.04,y-size*.8,width+.08,size*1.64);c.clip()
   text(value,x,y+(1-m)*size*1.62,size,width,kind,color);c.restore()
  }
@@ -309,7 +348,25 @@ export function draw(canvas,p,time,images={}){
    box(X+span*(n/88-.5),y-h/2,span/155,h,n<44?white:accent)
   }
  }
- if(audio){
+ const phrase=p.lines.find(l=>l.start<=time&&l.end>time)?.text
+ const introKind=p.intro||'Automatic'
+ if(index===0&&introKind!=='Automatic'){
+  if(introKind==='Sleeve')sleeve(X,Y-.08,.57)
+  reveal(introKind==='Lyric'?phrase||p.title:p.title,X,introKind==='Sleeve'?H*.81:Y,.105,.9,titleKind)
+ }else if(!lyric&&s.clip?.part&&s.role!=='Signature'){
+  if(s.role==='Callout'){
+   reveal(p.cta||p.title,X,Y,.09,.84,'label')
+   reveal(p.artist,X,Y+.11,.03,.84,'italic',.12)
+  }else if(p.mode==='Animated cover'){
+   sleeve(X,Y,.52+.07*pulse);bars(H*.82,W*.62)
+  }else if(s.role==='Pulse'||p.mode==='Music visualizer'){
+   bars(Y,W*.84);reveal(p.artist||p.title,X,Y+.15,.035,.85,'label')
+  }else if(p.mode==='Promo trailer'){
+   reveal(p.pack?.hook||phrase||p.title,X,Y,.082,.88,'heavy')
+  }else{
+   reveal(phrase||p.artist||p.title,X,H*.65,.059,.88,'italic')
+  }
+ }else if(audio){
   if(i===0){
    reveal(p.artist,X,H*.14,.026,.83,'label')
    reveal(p.title,X,H*.72,.126,.89,titleKind,.08)
@@ -326,7 +383,7 @@ export function draw(canvas,p,time,images={}){
    arc(0,0,.224+e*.02,accent);c.restore()
    c.save();c.beginPath();c.arc(X,cy,.205,0,tau);c.clip()
    fill(source||plate,X-.21,cy-.21,.42,.42,1.42+.1*u);c.restore()
-   text(p.title,X,H*.9,.042,.82,'label')
+   text(p.title,X,H*(p.credit?.83:.9),.042,.82,'label')
   }else if(i===2){
    for(let n=0;n<9;n++){
     c.beginPath()
@@ -347,7 +404,7 @@ export function draw(canvas,p,time,images={}){
  }else if(lyric){
   const cue=p.lines.findLast(l=>l.start<=time&&l.end>time)
   text(p.artist,X,.09*H,.023,.8,'label')
-  text(p.title,X,.91*H,.042,.8,'italic')
+  text(p.title,X,(p.credit?.84:.91)*H,.042,.8,'italic')
   if(cue){
    const age=time-cue.start,d=cue.end-cue.start,kinetic=p.lyricStyle==='Kinetic',soft=p.lyricStyle==='Atmospheric'
    const words=cue.text.trim().split(/\s+/u)
@@ -375,7 +432,7 @@ export function draw(canvas,p,time,images={}){
     c.save();c.scale(scale,1)
     c.beginPath();c.rect(x-.08,y-size*.58,total+.16,size*1.16);c.clip()
     row.forEach((word,k)=>{
-     const reveal=ease((age+.055-n*Math.min(.09,.28*d/words.length))/Math.min(soft?.72:.39,d*.4))
+     const reveal=index===0&&t<=.5&&cue.start<=p.start?1:ease((age+.055-n*Math.min(.09,.28*d/words.length))/Math.min(soft?.72:.39,d*.4))
      const hot=n===active
      c.save();c.translate(x+widths[k]/2+(kinetic?.12*(1-reveal):0),y+size*1.15*(1-reveal))
      if(hot&&kinetic)c.scale(1+.055*pulse,1+.055*pulse)
@@ -421,6 +478,22 @@ export function draw(canvas,p,time,images={}){
    reveal([p.cta,p.date].filter(Boolean).join('   /   '),X,H*.8,.025,.86,'label',.2)
   }
  }
+ if(p.spectrum==='Ribbon')bars(H*.77,W*.76)
+ if(p.spectrum==='Halo'){
+  c.save();c.translate(X,Y);c.rotate(.07*t)
+  for(let j=0;j<84;j++){
+   c.rotate(tau/84)
+   const amplitude=a.frequencies[Math.max(0,frame+Math.round(Math.sin(j*tau/84)*23))]?.[j%3]||0
+   box(.33+.038*pulse,0,.006+amplitude*.084,.0028,j%3?accent+'b0':white+'b0')
+  }
+  c.restore()
+ }
+ if(p.spectrum==='Edges'){
+  for(let j=0;j<45;j++){
+   const width=.005+.095*(a.energy[frame+j-22]||0)*(.5+.4*Math.cos(j+t))
+   for(const x of [0,W-width])box(x,H*(.23+j*.012),width,.003,accent+'cb')
+  }
+ }
  if(images.logo)fill(images.logo,.04,.04,.09,.09)
  if(p.grade==='Sunset')box(0,0,W,H,'#ff640024')
  if(p.grade==='Midnight')box(0,0,W,H,'#3832a330')
@@ -435,18 +508,19 @@ export function draw(canvas,p,time,images={}){
   c.restore()
  }
  const span=Number(p.transitionMs??420)/1000
- const transition=p.transition||ai?.transition||(bold?'cut':i===2?'wipe':'dissolve')
- if(index<cached.length-1&&remain<span*.75&&(p.transition||cached[index+1].ai?.transition)!=='cut'&&(!bold||p.transition)){
+ const transition=s.clip?.transition||p.transition||ai?.transition||(bold?'cut':i===2?'wipe':'dissolve')
+ const incoming=cached[index+1]?.clip?.transition||p.transition||cached[index+1]?.ai?.transition
+ if(index<cached.length-1&&remain<span*.75&&incoming!=='cut'&&(!bold||incoming)){
   c.save()
   const q=(1-clamp(remain/(span*.75)))**2
-  if((p.transition||cached[index+1].ai?.transition||((i===1)?'wipe':'dissolve'))==='wipe'){
+  if((incoming||((i===1)?'wipe':'dissolve'))==='wipe'){
    box(W*(1-q),0,W*q,H,black);box(W*(1-q),0,.006,H,accent)
   }else{
    c.globalAlpha=.7*q;box(0,0,W,H,black)
   }
   c.restore()
  }
- if(index>0&&local<span){
+ if(index>0&&local<span&&transition!=='cut'){
   c.save()
   if(transition==='wipe'){
    const w=(1-ease(local/span))*W
@@ -460,5 +534,5 @@ export function draw(canvas,p,time,images={}){
  if(hit>.1)glow(X,0,W,accent,Math.min(.12,hit*.13))
  if(index===cached.length-1){c.globalAlpha=1-clamp(remain/.48);box(0,0,W,H,'#000000')}
  c.restore()
- paintLayers(c,p,t,images)
+ paintLayers(c,p,t,images,pulse)
 }

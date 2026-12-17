@@ -1,0 +1,55 @@
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const fs=require('fs')
+process.env.PROMOCUT_PORT='4294'
+process.env.FREE_ACCOUNT_CONFIRMED='false'
+;(async()=>{
+ await import('../server.mjs')
+ fs.mkdirSync('screenshots',{recursive:true})
+ const b=await chromium.launch({channel:'chrome'})
+ for(const width of [1440,820,390]){
+  const p=await b.newPage({viewport:{width,height:900}})
+  p.setDefaultTimeout(12000)
+  const faults=[]
+  p.on('pageerror',e=>faults.push(e.message))
+  await p.goto('http://127.0.0.1:4294')
+  const snap=async name=>{
+   await p.waitForTimeout(320)
+   assert.equal(await p.evaluate(()=>document.body.scrollWidth-innerWidth),0,name+' overflow at '+width)
+   await p.screenshot({path:'screenshots/final-'+width+'-'+name+'.jpg',quality:88})
+  }
+  await snap('home')
+  for(const page of ['ideas','projects','settings','market']){
+   await p.click('header [data-go='+page+']')
+   await snap(page)
+  }
+  await p.click('[data-tab=visuals]')
+  await p.click('[data-group=Animated]')
+  await p.click('[data-preview=loop-10]')
+  await p.waitForSelector('dialog canvas')
+  await snap('light')
+  await p.click('.lib-close')
+  await p.click('[data-tab=templates]')
+  await snap('templates')
+  await p.click('header [data-go=create]')
+  await snap('create')
+  await p.click('.create [data-go=demo]')
+  await p.waitForSelector('#mixer')
+  await p.click('[data-tool=visuals]')
+  await p.click('#browserTools .lookTile:has-text("Night train")')
+  await p.click('[data-mix=style][data-value="Anime Cinematic"]')
+  await p.click('[data-mix=particles][data-value=Rain]')
+  await p.click('[data-tool=styles]')
+  await p.evaluate(()=>{scrollTo(0,0);document.querySelectorAll('.panel').forEach(el=>el.scrollTop=0)})
+  await snap('studio')
+  await p.click('.modesBar button:has-text("Storyboard")')
+  await snap('board')
+  await p.click('.modesBar button:has-text("AI Director")')
+  await snap('director')
+  assert.deepEqual(faults,[])
+  console.log('PASS layout',width)
+  await p.close()
+ }
+ await b.close()
+ process.exit()
+})().catch(e=>{console.error(e);process.exit(1)})

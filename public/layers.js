@@ -42,9 +42,25 @@ export function atmosphere(ctx,type,time,w,h){
  ctx.restore()
 }
 
-export function paintLayers(c,project,elapsed,media){
+export function paintLayers(c,project,elapsed,media,pulse=0){
  const {width,height}=c.canvas
- atmosphere(c,project.atmosphere,elapsed,width,height)
+ const fxTime=elapsed*(.4+(project.intensity??65)/100)
+ atmosphere(c,project.atmosphere,fxTime,width,height)
+ if(project.particles&&project.particles!=='Auto'&&project.particles!==project.atmosphere)
+  atmosphere(c,project.particles,fxTime,width,height)
+ if(project.texture==='Film grain'){
+  c.save();c.fillStyle='#fff2'
+  const t=Math.floor(elapsed*24)
+  for(let k=0;k<1100;k++){
+   const x=(k*.75487766+t*.5698403)%1,y=(k*.41421356+t*.2199)%1
+   c.fillRect(x*width,y*height,width*.0018,width*.0018)
+  }
+  c.restore()
+ }else if(project.texture==='Letterbox'){
+  c.save();c.fillStyle='#050506';c.fillRect(0,0,width,height*.065);c.fillRect(0,height*.935,width,height*.065);c.restore()
+ }else if(project.texture==='Beat glow'){
+  c.save();c.globalAlpha=Math.min(.27,pulse*.23);c.fillStyle=project.color||'#fff';c.fillRect(0,0,width,height);c.restore()
+ }
  for(const layer of project.layers||[]){
   if(layer.kind==='audio'||elapsed<layer.start||elapsed>=layer.end||layer.hidden)continue
   const progress=(elapsed-layer.start)/(layer.end-layer.start)
@@ -162,6 +178,7 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
  p.volume??=100
  let index=p.layers.length-1
  const history=[],future=[]
+ host.importLayer=(kind,file)=>add(kind,file)
  const snapshot=()=>p.layers.map(layer=>({...layer}))
  function remember(){
   history.push(snapshot())
@@ -223,6 +240,22 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
     file.click()
    })
   }
+  const batch=document.createElement('input')
+  batch.id='batch';batch.type='file';batch.accept='audio/*,video/*,image/*';batch.multiple=true
+  const drop=document.createElement('label')
+  drop.textContent='Drop or choose multiple layers'
+  drop.className='batchDrop'
+  drop.append(batch);host.append(drop)
+  async function importFiles(files){
+   for(const file of Array.from(files)){
+    const kind=file.type.split('/')[0]
+    if(!['audio','image','video'].includes(kind)||file.type.includes('svg')){toast('Select audio, video or raster images');continue}
+    await add(kind,file)
+   }
+  }
+  batch.onchange=()=>importFiles(batch.files)
+  drop.ondragover=e=>e.preventDefault()
+  drop.ondrop=e=>{e.preventDefault();importFiles(e.dataTransfer.files)}
   const lanes=document.querySelector('#lanes')
   lanes.replaceChildren()
   const list=document.createElement('div')

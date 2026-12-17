@@ -1,0 +1,305 @@
+/* Delivery */
+.campaign{max-width:1440px;padding-top:30px}
+.campaign h2{font-size:clamp(32px,4vw,54px);overflow-wrap:anywhere;margin:8px 0 24px}
+.delivery{display:grid;grid-template-columns:minmax(0,1.07fr) minmax(0,1fr);gap:clamp(20px,4vw,68px);align-items:start}
+.delivery>*{min-width:0}
+.cutPlayer video{display:block;width:100%;height:clamp(360px,59vh,820px);object-fit:contain;background:#050506;border:1px solid #ffffff16;border-radius:12px}
+.delivery .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0;flex-wrap:nowrap}
+.delivery .row,.cutTabs,.cutChapters:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.delivery button,.delivery a.primary{font:600 13px/1.3 Arial,sans-serif;padding:10px 14px;border-radius:7px;background:#222226;border:1px solid #ffffff12;color:#faf4ec;transition:background .18s}
+.delivery a.primary,.delivery [aria-pressed=true]{background:#ff674b;color:#1e0c04;text-decoration:none}
+.delivery button:hover{background:#3a3330;color:white}
+.cutTabs:not(:empty){margin-bottom:12px}
+.cutChapters{margin-top:15px}
+.cutChapters button{font-size:12px;padding:7px 9px;color:#cdc5bb}
+.copyDesk>.bar{margin:0;padding-bottom:12px;border-bottom:1px solid #fff2}
+.copyDesk h3{font:600 16px/1.3 Arial,sans-serif;margin:0;letter-spacing:-.02em}
+.copyDesk textarea{display:block;width:100%;min-height:0;height:auto;resize:vertical;font:15px/1.5 Arial,sans-serif;field-sizing:content;padding:12px 15px;border:1px solid #ffffff13;color:#e6e1da;border-radius:8px}
+.copyDesk .copy{color:#ffb198;background:none;border:0;padding:5px 6px}
+.attribution{overflow-wrap:anywhere;font-size:13px;line-height:1.45;color:#c5bdb5}
+.attribution a{color:inherit}
+#encoding{display:block;max-width:100%;margin:auto;background:#090909}
+#drop.ready{min-height:0;padding:14px;display:flex;align-items:center;justify-content:space-between}
+#drop.ready .uploadIcon,#drop.ready strong{display:none}
+.create .lede{margin:-12px 0 28px;color:#c5c1bd}
+.create summary,.edit summary{padding:10px 0;cursor:pointer}
+.create .panel{align-self:start}
+.create .panel>audio:not([src]){display:none}
+.create #info:not(:empty){padding:16px 0}
+@media(max-width:780px){.delivery{grid-template-columns:minmax(0,1fr)}.cutPlayer video{height:54svh}.delivery .row>*{padding:9px;font-size:12px}.copyDesk{margin-top:14px}}
+
+/* Library */
+#market .collections,.cutTabs{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:20px}
+#market .collections button,.edit #toolbox button,.edit #context button,.edit button[data-pick],#assistant>button{font:500 13px/1.2 Arial,sans-serif;padding:9px 11px;border:1px solid #ffffff19;border-radius:7px;background:#1b1b20;color:#e7e4e0}
+#market .collections [aria-pressed=true],.edit :is(#toolbox,#context) button[aria-pressed=true],.edit button[data-pick][aria-pressed=true],.edit .lookTile[aria-pressed=true]{color:#ffac91;border-color:#ff816762;background:#452721}
+#market #lib-list.music{grid-template-columns:minmax(0,1fr);gap:0}
+#market .music .lib-item{display:grid;grid-template-columns:84px minmax(180px,1fr) minmax(165px,1fr) minmax(135px,.5fr) 44px;gap:18px;align-items:center;padding:15px 0;border:none;border-bottom:1px solid #ffffff18;background:transparent;border-radius:0}
+#market .music .lib-item:hover{background:#ffffff04}
+#market .music .lib-art{aspect-ratio:1}
+#market .music .lib-art span{left:50%;bottom:50%;transform:translate(-50%,50%);opacity:0}
+#market .music .lib-art:hover span{opacity:1}
+#market .music .lib-art code{display:none}
+#market .music .lib-fav{position:static;grid-row:1;grid-column:5;background:none;border:none}
+#market .music .lib-item h3{font:600 17px/1.3 Arial,sans-serif;margin:0 0 4px;letter-spacing:-.03em;overflow-wrap:anywhere}
+#market .music .lib-meta{font-size:13px}
+#market .music .lib-action{margin:0;justify-content:center;flex-direction:column-reverse}
+#market .lib-action span{display:block}
+.trackLine{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;gap:5px 12px;color:#cdc6c1;font-size:12px}
+.trackLine button{border:1px solid #fff3;width:36px;height:36px;border-radius:50%}
+.trackLine canvas{width:100%;height:40px;cursor:pointer}
+.trackLine span{grid-column:2}
+#market .hoverFilm{position:absolute;inset:0;pointer-events:none}
+#mini:not([hidden]){display:flex;position:fixed;z-index:12;bottom:15px;left:50%;transform:translateX(-50%);padding:10px 18px;gap:15px;align-items:center;border:1px solid #fff2;box-shadow:0 12px 42px #0009;background:#1d1c20;border-radius:14px;width:min(96vw,780px);font-size:13px}
+#mini img{width:52px;height:52px;object-fit:cover;border-radius:6px}
+#mini audio{min-width:0;width:55%;margin:0 0 0 auto}
+#mini>div{max-width:36%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#mini button{font-size:23px}
+@media(max-width:950px){
+ #market .music .lib-item{grid-template-columns:74px minmax(0,1fr) 40px;gap:10px}
+ #market .music .lib-fav{grid-column:3}
+ #market .music .trackLine{grid-column:1/4}
+ #market .music .lib-action{grid-column:1/4;flex-direction:row;justify-content:space-between}
+ #market .collections{flex-wrap:nowrap;overflow:auto;padding-bottom:6px}
+ #market .collections button{white-space:nowrap}
+ #mini img{display:none}
+ #mini audio{width:65%}
+}
+/* Studio */
+body:has(.edit) header{min-height:0;height:auto;padding:12px 3vw}
+.page.edit{padding:20px 2.5vw 56px;max-width:2000px}
+.edit>.bar:first-child{justify-content:flex-start;gap:12px;margin-bottom:18px}
+.edit>.bar:first-child .row{margin-left:auto;gap:8px}
+.edit>.bar:first-child small{max-width:32vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.edit>h3:first-of-type{display:none}
+.edit #collapse{font-size:19px;padding:3px 7px}
+.edit .editor{display:grid;grid-template-columns:var(--left,24%) 10px minmax(0,1fr) 10px var(--right,23%);gap:0;margin-bottom:20px;align-items:stretch}
+.edit .editor .panel{border:1px solid #fff1;border-radius:12px;padding:17px;background:#151518;min-width:0}
+.edit .editor .panel:not(.stage){max-height:76vh;position:relative}
+.edit .editor .stage{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#09090b;position:static;padding:14px;min-width:0}
+.edit .editor .stage #preview{max-height:clamp(260px,48vh,780px);max-width:100%;object-fit:contain;box-shadow:0 0 0 1px #ffffff12}
+.edit .editor .stage:fullscreen #preview{max-height:72vh}
+.edit .stage .bar{width:100%;gap:6px;font-size:13px}
+.edit .viewerHead{margin-bottom:12px}
+.edit .stage #wave{height:36px;cursor:crosshair}
+.edit .stage audio{height:34px}
+.edit .stage .row{margin:0;gap:6px}
+.edit .editor h3{font:600 16px/1.3 Arial,sans-serif;letter-spacing:-.02em}
+.edit .editor label{font-size:13px;color:#c8c1bc}
+.edit .editor .row{gap:6px}
+.edit .editor .row button{font-size:13px}
+.edit .editor input:not([type=range]),.edit .editor select{padding:9px;font-size:14px}
+.edit .editor details{border-bottom:1px solid #ffffff12;padding:4px 0;margin:0 0 8px}
+.edit .editor summary{font-size:14px}
+.edit .editor #assistant summary{color:#ffad91;font-size:16px}
+#assistant p,#context p,.edit details p{font-size:13px;color:#cfc6be;margin:8px 0;overflow-wrap:anywhere}
+#context{padding-bottom:16px;border-bottom:1px solid #ffffff26;margin-bottom:16px}
+#toolbox{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:18px}
+.edit #toolbox button{padding:12px 4px;font-size:12px}
+#browserTools{max-height:42vh;overflow:auto;margin-bottom:16px}
+#browserTools>button{display:block;padding:10px;color:#ffaf99}
+.edit .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.edit .lookTile{display:block;padding:4px 4px 8px;border:1px solid #fff1;border-radius:7px;font-size:12px;overflow:hidden;background:#202024}
+.edit .lookTile canvas{display:block;width:100%;margin-bottom:6px;border-radius:4px}
+.edit .grip{cursor:col-resize;touch-action:none}
+.edit .grip:hover{background:#ff775535}
+.edit .editor.compact{grid-template-columns:minmax(0,1fr) 10px var(--right,25%)}
+.edit .compact>:first-child,.edit .compact .left{display:none}
+.edit #layers .batchDrop{display:block;padding:13px 8px;border:1px dashed #ff95694d;text-align:center;border-radius:8px}
+.edit #scenes{display:flex;overflow:auto;gap:12px;scroll-snap-type:x proximity;padding:0 0 15px}
+#scenes>div{flex:1 0 164px;scroll-snap-align:start;min-width:0;max-width:260px}
+#scenes .shot{font-size:13px}
+#scenes .variant{font-size:13px}
+.edit #track>div:nth-child(even){background:#323046}
+.edit #track>div:has(:focus){outline:1px solid #ff9b7c}
+.edit #track>div{min-width:104px}
+.edit .editor button:hover,.edit .editor summary:hover{color:#ffaf90}
+.edit button[data-pick],.edit #context .choices button{margin:2px}
+@media(max-width:950px){
+ .edit .grip{display:none}
+ .edit .editor,.edit .editor.compact{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .edit .editor .stage{grid-column:1/-1;grid-row:1}
+ .edit .editor .stage #preview{max-height:40svh}
+ .edit .editor .panel:not(.stage){max-height:none;overflow:visible}
+ .edit .editor.compact>:last-child{grid-column:1/-1}
+}
+@media(max-width:620px){
+ body:has(.edit) header{gap:12px}
+ .edit .editor,.edit .editor.compact{grid-template-columns:minmax(0,1fr)}
+ .edit .editor .panel{padding:13px}
+ .edit>.bar:first-child small{max-width:78vw}
+ .edit>.bar:first-child .row{margin:0;gap:6px}
+ .edit>.bar:first-child button{font-size:12px}
+ .edit #toolbox button{padding:12px 3px}
+ .edit #track>div{min-width:112px}
+}
+
+.edit .editor .row:has([data-f]){display:grid;grid-template-columns:1fr 1fr;align-items:stretch}
+.edit .editor .row button[data-f]{padding:4px 4px 8px;line-height:1.2;font-size:12px}
+.edit button[data-f] canvas{display:block;width:100%;margin-bottom:7px;border-radius:4px}
+.cutTabs:empty{display:none}
+.edit .editor .stage .row{flex-wrap:wrap}
+.edit .editor button[data-tool],.edit .editor button[data-pick]{cursor:pointer}
+#assistant [hidden],.cutPlayer[hidden]{display:none}
+
+#encoding[hidden],#writing[hidden]{display:none}
+#writeCopy{margin:12px 6px;padding:10px;color:#ffac96}
+.rerender{margin-top:10px}
+.rerender:disabled{opacity:.55}
+#writing label{display:block;margin-top:12px}
+
+.filmRack{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:clamp(10px,3vw,40px);align-items:center;padding:45px 0;border-top:1px solid #fff2}
+.filmRack figure{margin:0}
+.filmRack video{display:block;width:100%;aspect-ratio:9/16;background:#060609;border-radius:10px}
+.filmRack figcaption{font-size:14px;padding-top:12px;color:#ddd4cd}
+.filmRack p{max-width:30ch;line-height:1.55;color:#bdb6b2}
+@media(max-width:700px){.filmRack{grid-template-columns:1fr 1fr}.filmRack>div{grid-column:1/-1}}
+
+/* Editing desk */
+body:has(.cutDesk) header{display:none}
+.page.edit:has(.cutDesk){max-width:none;padding:0 14px 40px;background:#0e0f11;display:grid;grid-template-columns:76px minmax(0,1fr);gap:0}
+.edit:has(.cutDesk)>:not(#toolbox,.editor){grid-column:1/-1;min-width:0}
+.edit:has(.cutDesk)>.bar:first-child{padding:10px 4px;min-height:60px;gap:12px;margin:0;border-bottom:1px solid #ffffff12;flex-wrap:wrap}
+.edit:has(.cutDesk)>.bar:first-child small{color:#f6f3ed;letter-spacing:0;font:600 15px/1.3 Arial;text-transform:none;max-width:13vw}
+.edit:has(.cutDesk)>.bar:first-child button{font-size:12px}
+.edit .studioHome img{display:block}
+.edit .modesBar{display:flex;gap:3px;margin:auto}
+.edit .modesBar button{font-weight:500;padding:8px 11px;color:#abaeb7;border-radius:6px}
+.edit .modesBar [aria-pressed=true]{background:#2d2e32;color:#fff}
+.edit:has(.cutDesk)>.bar:first-child .row{margin-left:0;gap:12px}
+.edit:has(.cutDesk) #export{padding:10px 16px;border-radius:7px}
+.edit:has(.cutDesk) #undo,.edit:has(.cutDesk) #redo{background:none;padding:4px;margin:0}
+.edit:has(.cutDesk) #collapse,.edit:has(.cutDesk) #inspectToggle{font-size:18px}
+.edit #toolbox{display:flex;flex-direction:column;gap:3px;padding:10px 6px 0 0;grid-column:1;margin:0}
+.edit #toolbox button[data-tool]{display:flex;flex-direction:column;gap:7px;align-items:center;background:transparent;color:#a5a6ae;font:500 11px/1 Arial;padding:12px 1px;border:none;border-radius:6px}
+.edit #toolbox button svg{width:20px;height:20px}
+.edit #toolbox button[aria-pressed=true]{background:#39221f;color:#ff9079}
+.edit #toolbox button:hover{color:white;background:#28282b}
+.edit .editor.cutDesk{grid-column:2;margin:0;--desk:clamp(490px,calc(100svh - 306px),850px);grid-template-columns:var(--left,25%) 7px minmax(0,1fr) 7px var(--right,23%);height:var(--desk)}
+.edit .editor.cutDesk.compact{grid-template-columns:minmax(0,1fr) 7px var(--right,24%)}
+.edit .editor.cutDesk.hideRight{grid-template-columns:var(--left,25%) 7px minmax(0,1fr)}
+.edit .editor.cutDesk.compact.hideRight{grid-template-columns:minmax(0,1fr)}
+.edit .editor.hideRight>:last-child,.edit .editor.hideRight .right{display:none}
+.edit .editor.cutDesk .panel{border-radius:0;border:none;background:#16171b;padding:14px;max-height:var(--desk);height:100%;overflow:auto}
+.edit .editor.cutDesk .stage{background:#090a0c;overflow:hidden;display:grid;grid-template-rows:24px minmax(0,1fr) 34px 32px;grid-template-columns:minmax(0,1fr);justify-items:center;gap:7px;padding:8px 16px}
+.cutDesk .stage .bar:empty{display:none}
+.edit .editor.cutDesk .stage #preview{max-height:100%;height:100%;width:100%;box-shadow:none;object-fit:contain}
+.edit .editor.cutDesk .stage:fullscreen{height:100vh;max-height:100vh}
+.edit .editor.cutDesk .stage .row{margin:0}
+.edit .editor.cutDesk #play{font-size:12px;background:transparent;color:#ffaf99}
+.edit .cutDesk .viewerHead{margin:0}
+.cutDesk .viewerHead small{font:11px Arial;color:#a9aaba;letter-spacing:.12em}
+.stage:not(:fullscreen) .exitWide{display:none}
+.edit .cutDesk #browserTools{max-height:none;overflow:visible}
+.edit .cutDesk #browserTools h3{font-size:19px;letter-spacing:-.04em;margin:3px 0 12px}
+.cutDesk #browserTools input[type=search]{background:#24252a;border:0;border-radius:6px;padding:11px;font-size:13px}
+.shelfHint{font:12px/1.4 Arial;color:#999ca8;margin:10px 0;overflow-wrap:anywhere}
+.shelfActions,.facets{display:flex;gap:5px;flex-wrap:wrap}
+.shelfActions:not(:empty){margin:8px 0}
+.shelfActions button{font-size:12px;padding:6px;color:#ffb19c}
+.edit .cutDesk .lookTile{font:500 12px/1.25 Arial;background:none;border:none;text-align:left;padding:0 0 8px;color:#dcdce2}
+.edit .cutDesk .lookTile[aria-pressed=true]{color:#ff9079}
+.edit .cutDesk .lookTile[aria-pressed=true] :is(canvas,video){box-shadow:inset 0 0 0 2px #ff7956;outline:1px solid #ff7956;outline-offset:-1px}
+.cutDesk .lookTile video{display:block;width:100%;aspect-ratio:1.44;object-fit:cover;border-radius:5px;margin-bottom:7px}
+.edit .cutDesk .tiles{gap:9px}
+.edit .cutDesk .songs{grid-template-columns:1fr}
+.songRow{display:flex;align-items:center;gap:8px;justify-content:space-between;border-bottom:1px solid #fff1;padding:5px 0}
+.songRow button:first-child{display:flex;align-items:center;gap:10px;text-align:left;font:13px/1.35 Arial}
+.songRow img{width:48px;height:48px;object-fit:cover;border-radius:5px}
+.songRow button:last-child{padding:6px 10px;font-size:20px}
+#assetPlayer{height:34px;position:sticky;top:0;z-index:1}
+.importZone{width:100%;text-align:center;border:1px dashed #ffffff50;background:#ffffff05;padding:35px 15px;color:#bbb}
+.edit .cutDesk #assistant{border:0;margin:0 0 8px;padding:0}
+.edit .cutDesk #assistant summary{font-size:13px;color:#ffac94}
+.edit .cutDesk .mixHeading,.mixHistory{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.mixHeading strong{font-size:18px;letter-spacing:-.035em}
+.mixHeading button,.mixHistory button{font-size:12px;color:#e6a18d}
+.mixHistory{margin:10px 0}
+#pickBackground{width:100%;text-align:left;font-size:13px;padding:12px;background:#242529;border-radius:5px;color:#f5f2ef}
+#mixer>label{display:grid;grid-template-columns:1fr auto;gap:7px;margin:16px 0}
+#mixer output{grid-row:1;grid-column:2;color:#ff9276}
+#mixer input{grid-column:1/-1}
+.edit .cutDesk .formatStrip{gap:5px}
+.edit .cutDesk .formatStrip button[data-f]{font:11px/1.3 Arial;background:none;padding:3px;border-radius:4px;color:#cacbd3}
+.edit .cutDesk .formatStrip button.active{color:#ff9d83}
+.edit .cutDesk .formatStrip canvas{aspect-ratio:2.7;object-fit:cover;margin-bottom:3px}
+.mixGroup{display:flex;gap:5px;flex-wrap:wrap;padding:11px 0;border-top:1px solid #ffffff0c}
+.mixGroup span{display:block;width:100%;font-weight:600;font-size:13px;margin:0 0 5px}
+.mixGroup button,.facets button{padding:7px 9px;background:#23252a;font:12px/1.2 Arial;color:#c9cbd0;border-radius:5px}
+.mixGroup [aria-pressed=true],.facets [aria-pressed=true]{background:#462821;color:#ffab91}
+#timeline{border-top:1px solid #ffffff1c;background:#141519;padding:6px 14px 12px}
+#timeline .bar{margin:0;justify-content:start}
+#timeline .bar .row{margin-left:auto}
+#timeline h3{font:600 14px Arial;margin:6px 0;order:-1}
+#timeline code{color:#a5a5ac;font:12px monospace}
+.edit #timeline #track{margin:4px 0;gap:3px;padding:0;background:#101013;border-radius:3px}
+.edit #timeline #track>div{padding:0;min-width:105px;position:relative;overflow:hidden;border-radius:4px}
+#timeline #track .jump{display:flex;width:100%;text-align:left;align-items:center;gap:5px;padding:0;margin:0;white-space:nowrap;font:11px Arial;overflow:hidden}
+#timeline .jump canvas{width:45%;height:40px;object-fit:cover}
+#timeline #track [data-move]{position:absolute;left:0;top:0;background:#0007;font-size:10px;padding:4px}
+#timeline #track input{height:9px;margin:0;accent-color:#ff947b;cursor:ew-resize}
+#timeline #lanes{margin:6px 0}
+#timeline .audioLane{background:#173836;border-radius:4px;overflow:hidden}
+#timeline #wave{display:block;width:100%;height:44px;cursor:crosshair}
+#lyricLane:not(:empty){position:relative;height:25px;margin:5px 0}
+#lyricLane button{position:absolute;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;padding:5px 8px;text-align:left;font:12px Arial;background:#453661;border-right:2px solid #171720;color:#e5d8fe;border-radius:4px}
+#boards summary{font-size:15px;padding:15px 0}
+@media(max-width:1150px){
+ .edit .editor.cutDesk{grid-template-columns:var(--left,26%) 6px minmax(0,1fr) 6px var(--right,26%)}
+ .edit:has(.cutDesk)>.bar:first-child{gap:8px}
+ .edit:has(.cutDesk)>.bar:first-child .row{gap:8px}
+}
+@media(max-width:950px){
+ .page.edit:has(.cutDesk){display:flex;flex-direction:column;padding:0 10px}
+ .edit #toolbox{flex-direction:row;overflow:auto;gap:4px;justify-content:space-between}
+ .edit #toolbox button[data-tool]{min-width:62px;gap:5px;padding:8px 4px}
+ .edit .editor.cutDesk,.edit .editor.cutDesk.compact,.edit .editor.cutDesk.hideRight{grid-template-columns:repeat(2,minmax(0,1fr));height:auto;gap:8px}
+ .edit .editor.cutDesk .stage{height:clamp(350px,53svh,580px)}
+ .edit .editor.cutDesk .panel:not(.stage){height:430px;max-height:430px}
+ .edit .editor.cutDesk.compact .panel:last-child,.edit .editor.cutDesk.hideRight .panel:first-child{grid-column:1/-1}
+ .edit:has(.cutDesk)>.bar:first-child small{max-width:35vw}
+ .edit .modesBar{margin-left:auto}
+}
+@media(max-width:620px){
+ .edit .editor.cutDesk,.edit .editor.cutDesk.compact,.edit .editor.cutDesk.hideRight{grid-template-columns:minmax(0,1fr)}
+ .edit:has(.cutDesk)>.bar:first-child .row{flex-wrap:wrap;gap:9px}
+ .edit .modesBar{order:2;width:100%;justify-content:center}
+ .edit .editor.cutDesk .panel:not(.stage){height:380px;max-height:380px}
+ .edit:has(.cutDesk)>.bar:first-child small{max-width:57vw}
+ .edit .cutDesk #browserTools .tiles:not(.songs){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #timeline{padding:6px}
+}
+
+.page.edit .editor.cutDesk .panel{border-radius:0;background:#16171a;border:0;padding:15px;box-shadow:none}
+.page.edit .editor.cutDesk .stage{padding:8px 14px;background:#090a0b}
+.edit .editor.cutDesk .stage #preview{max-height:100%;width:auto;height:auto;min-height:0;min-width:0;max-width:100%;justify-self:center}
+.edit .editor.cutDesk .stage:fullscreen #preview{height:100%;width:auto}
+.cutDesk .facets{margin-top:8px}
+.edit .cutDesk .formatStrip button{min-width:0}
+#timeline .bar #timing{color:#c7b2ef;font-size:12px}
+.cutDesk .panel>details#stack:not([open]){padding:0;margin-bottom:8px}
+.edit .editor.cutDesk .panel>details#stack:not([open]) summary{font-size:12px;padding:5px 0 9px}
+.cutDesk .mixGroup button{transition:background-color .15s}
+@media(max-width:620px){
+ .edit:has(.cutDesk)>.bar:first-child .row{gap:6px;justify-content:flex-start}
+ .edit:has(.cutDesk)>.bar:first-child .row button{font-size:11px}
+ .edit:has(.cutDesk) #export{padding:9px 12px}
+ .edit:has(.cutDesk) #toolbox{padding:7px 0}
+ .edit:has(.cutDesk) #toolbox button[data-tool]{font-size:10px;min-width:58px}
+ .edit .editor.cutDesk .stage{height:clamp(320px,46svh,460px)}
+}
+
+.panelSwitch{display:none}
+.laneScroll{overflow-x:auto;scrollbar-width:thin}
+#timeline .laneStack #track{width:100%;overflow:hidden}
+.edit .editor.cutDesk #preview{cursor:crosshair}
+@media(max-width:620px){
+ .edit .editor.cutDesk .panelSwitch{display:flex;justify-content:space-around;padding:4px 0;grid-row:2;grid-column:1}
+ .panelSwitch button{color:#f3b8a7;padding:6px 12px;font-size:13px}
+ .edit .editor.cutDesk.mixFirst>:last-child{grid-row:3}
+ .edit:has(.cutDesk)>.bar:first-child{display:grid;grid-template-columns:auto auto 1fr auto;gap:6px}
+ .edit:has(.cutDesk)>.bar:first-child .row{grid-column:1/-1;display:flex;gap:7px;justify-content:space-between}
+ .edit:has(.cutDesk)>.bar:first-child #export{position:absolute;right:12px;top:8px}
+ .edit:has(.cutDesk)>.bar:first-child .modesBar{grid-column:1/-1}
+ .edit:has(.cutDesk)>.bar:first-child #undo,.edit:has(.cutDesk)>.bar:first-child #redo{font-size:19px}
+ .edit:has(.cutDesk)>.bar:first-child small{max-width:48vw}
+}

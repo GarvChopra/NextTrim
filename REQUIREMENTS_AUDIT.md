@@ -1,5 +1,9 @@
 # NextTrim local requirements audit
 
+[17 December Studio update and current test evidence](docs/STUDIO.md)
+
+The following baseline predates the Live Style Mixer.
+
 16 December 2026 · Windows, desktop Chrome and simulated mobile viewports. All paths below are relative to this repository. Public hosting and deployment configuration were excluded by request.
 
 [Before](docs/assets/studio-before.jpg) · [After](docs/assets/studio-after.jpg) · [Mobile](docs/assets/studio-mobile.jpg) · [Marketplace](docs/assets/discovery.jpg) · [Quick Create](docs/assets/quick.jpg) · [Results](docs/assets/delivery.jpg) · [15-second layered MP4](docs/assets/disappear.mp4)

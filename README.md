@@ -22,9 +22,17 @@ Enter a song or film topic to generate five YouTube titles, a description and ha
 
 ## Marketplace
 
-Browse **38 tracks, 22 visuals and 20 starting compositions**. Preview vocal recordings by Josh Woodward and explore rap, folk and electronic releases. The [29 CC BY excerpts](docs/MUSIC.md) include artist and source credits in the exported video. The sung recording of [Auld Lang Syne](https://commons.wikimedia.org/wiki/File:AuldLangSyne.ogg) by Bautsch is CC0. Search by mood or genre, save favorites and use a track to start a new project. Original NextTrim assets are included for evaluation under the [project license](LICENSE).
+Browse **55 tracks, 40 visuals and 27 starting compositions**. Preview vocal recordings by Josh Woodward and explore rap, folk and electronic releases. The [46 CC BY excerpts](docs/MUSIC.md) include artist and source credits in the exported video. The sung recording of [Auld Lang Syne](https://commons.wikimedia.org/wiki/File:AuldLangSyne.ogg) by Bautsch is CC0. Search by mood or genre, save favorites and use a track to start a new project. Original NextTrim assets are included for evaluation under the [project license](LICENSE).
 
 ![NextTrim marketplace with music previews and mood filters](docs/assets/discovery.jpg)
+
+### Two edits from one song
+
+These samples use the same demo recording. No artwork or video was uploaded. Click a frame to hear the result.
+
+| Rain · Anime lyrics | Pulse · Music visualizer |
+|:--:|:--:|
+| [<img src="public/Rain-preview.jpg" alt="Rainy street with timed lyrics" width="240">](https://raw.githubusercontent.com/GarvChopra/NextTrim/main/public/Rain.mp4) | [<img src="public/Pulse.jpg" alt="Beat-driven artwork" width="240">](https://raw.githubusercontent.com/GarvChopra/NextTrim/main/public/Pulse.mp4) |
 
 ### Hear the layered mix
 
@@ -64,21 +72,31 @@ Start with the built-in demo or upload MP3, WAV or M4A. NextTrim measures tempo,
 
 ### Direct the scenes
 
-The creative director maps four scenes to the track. NextTrim AI interprets lyrics and proposes camera moves, transitions, colors and type. Vocal and chorus labels are estimates.
+The local director maps four story beats into shorter shots. The default 15-second cut normally has seven shots. NextTrim AI interprets lyrics and proposes camera moves, transitions, colors and type. Vocal and chorus labels are estimates.
 
 ![Creative direction with the four-scene storyboard expanded](docs/assets/director.jpg)
+
+### Live Style Mixer
+
+**Pro Editor** opens the asset browser, preview and mixer together. Drag a background onto a timeline shot, or click it to set a project backdrop. Change the camera, type, lighting, particles or visualizer while listening. Save a look to reuse it in this browser.
+
+**Storyboard** opens individual shots. **AI Director** opens a prompt panel with optional remote suggestions and a limited, offline keyword editor. Preview, mix and export work with remote AI disabled.
+
+![Live Style Mixer and effect previews](docs/assets/mixer.jpg)
 
 ### Edit to the beat
 
 Audition a 15- or 30-second excerpt, change the framing and tune the motion while the track plays. Open **Layers** to add text, footage, images or audio. Drag a selected element on the canvas and set its end position to animate it. Adjust mix levels, opacity and blend modes independently. Save your look and text as a reusable template.
 
-<p align="center"><img src="docs/assets/studio-desktop.jpg" width="77%" alt="NextTrim desktop Studio with Anime Cinematic preview"><img src="docs/assets/studio-mobile.jpg" width="22%" alt="NextTrim mobile Studio"></p>
+<p align="center"><img src="docs/assets/studio-after.jpg" width="77%" alt="NextTrim desktop Studio with Anime Cinematic preview"><img src="docs/assets/studio-mobile.jpg" width="20.85%" alt="NextTrim mobile Studio"></p>
 
 ### Deliver the campaign
 
 Export one video or queue the audio, lyric and release cuts together. Each MP4 pairs H.264 video at 30 fps with AAC audio. The campaign view also collects five YouTube titles, a description, hashtags and an Instagram caption. The recorded demo uses labeled templates and speeds up encoding.
 
 ![Completed campaign with playable exports and download controls](docs/assets/delivery.jpg)
+
+[Mobile campaign](docs/assets/delivery-mobile.jpg) · [Studio verification and limitations](docs/STUDIO.md)
 
 ## Quick start
 

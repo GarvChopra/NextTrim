@@ -31,3 +31,20 @@ Each source album and the downloaded MP3 metadata specify [CC BY 3.0](https://cr
 - [vampire accapella](https://archive.org/details/jamendo-357397) by PELIKAN · music/song1310434.mp3
 - [NINU - SOUL](https://archive.org/details/jamendo-363820) by Ninu · music/song1574714.mp3
 - [Tough And Strong Enough Love](https://archive.org/details/jamendo-378285) by Johnny Poetic Ever · music/song1469072.mp3
+- [This Is Everything (Instrumental Version)](https://archive.org/details/jamendo-117652) by Josh Woodward (Instrumental Versions) · music/song1000101.mp3
+- [Hollow Grove (Instrumental Version)](https://archive.org/details/jamendo-117652) by Josh Woodward (Instrumental Versions) · music/song1000089.mp3
+- [Crazy Glue (Instrumental Version)](https://archive.org/details/jamendo-117652) by Josh Woodward (Instrumental Versions) · music/song1000090.mp3
+- [Lafayette (Instrumental Version)](https://archive.org/details/jamendo-117652) by Josh Woodward (Instrumental Versions) · music/song1000091.mp3
+- [Como un pájaro (versión litoraleña)](https://archive.org/details/jamendo-183292) by Tortuga de Mar · music/song1627105.mp3
+- [Wake Up](https://archive.org/details/jamendo-198973) by Howard M. Branson · music/song1826532.mp3
+- [Our Favorite Song](https://archive.org/details/jamendo-198973) by Howard M. Branson · music/song1826526.mp3
+- [Patchwork Cover](https://archive.org/details/jamendo-198973) by Howard M. Branson · music/song1826527.mp3
+- [Maybe Tomorrow](https://archive.org/details/jamendo-198973) by Howard M. Branson · music/song1826534.mp3
+- [Love Lies Unspoken](https://archive.org/details/jamendo-198973) by Howard M. Branson · music/song1826529.mp3
+- [Fare-Thee-Well](https://archive.org/details/jamendo-198973) by Howard M. Branson · music/song1826537.mp3
+- [Side by Side](https://archive.org/details/jamendo-198973) by Howard M. Branson · music/song1826539.mp3
+- [Who's the One](https://archive.org/details/jamendo-198973) by Howard M. Branson · music/song1826538.mp3
+- [The Outsider](https://archive.org/details/jamendo-198973) by Howard M. Branson · music/song1826536.mp3
+- [Bring Back the Summer (again)](https://archive.org/details/jamendo-198973) by Howard M. Branson · music/song1826535.mp3
+- [Behind the Smile](https://archive.org/details/jamendo-198973) by Howard M. Branson · music/song1826528.mp3
+- [God be with You](https://archive.org/details/jamendo-198973) by Howard M. Branson · music/song1826530.mp3

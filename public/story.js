@@ -136,8 +136,8 @@ export function mountStory(wave){
       resize()
       const timeline=gsap.timeline({scrollTrigger:{
         trigger:hero,start:'top top',
-        end:()=>'+='+Math.round(innerHeight*(innerWidth<760?1.12:1.7)),
-        pin:true,anticipatePin:1,scrub:.23,onRefresh:resize
+        end:()=>'+='+Math.round(innerHeight*(innerWidth<760?.88:1.32)),
+        pin:true,anticipatePin:1,scrub:.14,onRefresh:resize
       }})
       timeline.to(head,{time:100,duration:1,ease:'none',onUpdate:paint})
       return ()=>{

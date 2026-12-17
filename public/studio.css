@@ -188,11 +188,11 @@ progress{height:8px;accent-color:#ff5c43}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(min-width:1001px){
- .campaign:has(.grid>div:only-child){display:grid;grid-template-columns:minmax(350px,38%) 1fr;gap:0 32px}
- .campaign:has(.grid>div:only-child)>:is(.bar,h2){grid-column:1/-1}
- .campaign:has(.grid>div:only-child)>.grid{grid-row:3/5;align-self:start}
- .campaign:has(.grid>div:only-child)>.pair{align-self:start}
- .campaign:has(.grid>div:only-child)>small{align-self:end;margin-bottom:18px}
+
+
+
+
+
  .campaign .grid video{max-height:46vh}
 }
 @media(max-width:680px){

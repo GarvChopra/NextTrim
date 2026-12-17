@@ -13,6 +13,7 @@ for(const [seconds,px] of [[15,720],[15,1080],[30,720],[30,1080]]){
  await p.click('footer [data-go=demo]')
  await p.selectOption('#resolution',String(px))
  await p.selectOption('#length',String(seconds))
+ await p.click('#moreOptions summary')
  await p.selectOption('#style','Anime Cinematic')
  await p.click('[data-f=Lyric]')
  await p.click('#typography summary')

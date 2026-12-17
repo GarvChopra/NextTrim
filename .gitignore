@@ -38,3 +38,4 @@ coverage/
 *.local
 .vscode/
 .idea/
+/docs/assets/studio-desktop.jpg

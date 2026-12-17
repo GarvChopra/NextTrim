@@ -85,9 +85,10 @@ async function run(){
    await p.click('#all')
    const links=p.locator('a[download]')
    const interval=setInterval(async()=>console.log('Render',await p.evaluate(()=>[document.querySelector('progress')?.position,document.querySelector('aside')?.textContent,document.body.innerText.slice(-160)]).catch(()=>'')),10000)
-   try{await links.nth(2).waitFor({timeout:300000})}finally{clearInterval(interval)}
-   await p.waitForFunction(()=>[...document.querySelectorAll('video')].every(v=>v.readyState>=2));await shot('results')
-   for(const link of await links.all()){
+   try{await links.nth(2).waitFor({state:"attached",timeout:300000})}finally{clearInterval(interval)}
+   await p.waitForFunction(()=>document.querySelector('.cutPlayer:not([hidden]) video').readyState>=1);await shot('results')
+   for(const [i,link] of (await links.all()).entries()){
+    await p.locator("[data-tabcut]").nth(i).click()
     const [file]=await Promise.all([p.waitForEvent('download'),link.click()])
     const target=path.join(samples,path.basename(file.suggestedFilename()))
     await file.saveAs(target)
