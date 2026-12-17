@@ -94,7 +94,7 @@ export async function marketplace({main,choose,hasSong,section}){
  <div class="lib-filters"><button data-view="All">All</button><button data-view="Featured">Featured</button><button data-view="New">Recently added</button><button data-view="Saved">♥ Favorites</button><button data-view="Recent">Recently used</button>
  <select id="lib-sort" aria-label="Sort library"><option value="">Recommended</option><option value="title">Title A–Z</option><option value="duration">Longest first</option></select></div>
  <div class="lib-note"></div><div id="lib-list"></div>
- <div id=mini hidden><img alt=""><div><strong></strong><div></div></div><audio controls></audio><button aria-label="Stop playback">×</button></div><dialog class="lib-modal"><button class="lib-close" aria-label="Close preview">×</button><div class="lib-body"></div></dialog></section>`
+ <div id=mini hidden><img alt=""><div><strong></strong><div class="mini-artist"></div></div><audio controls></audio><button aria-label="Stop playback">×</button></div><dialog class="lib-modal"><button class="lib-close" aria-label="Close preview">×</button><div class="lib-body"></div></dialog></section>`
  const root=main.firstElementChild,$=q=>root.querySelector(q),list=$('#lib-list'),modal=$('dialog'),body=$('.lib-body'),query=$('#lib-search'),cat=$('#lib-category'),mood=$('#lib-mood')
  let tab='music',view='All',recent=read('used'),saved=new Set(read('favorites')),raf,playing,serial=0
  const mini=$('#mini'),deck=mini.querySelector('audio')
@@ -104,7 +104,7 @@ export async function marketplace({main,choose,hasSong,section}){
   mini.hidden=false
   mini.querySelector('img').src='/'+a.art+'.jpg'
   mini.querySelector('strong').textContent=a.title
-  mini.querySelector('div div').textContent=a.artist
+  mini.querySelector('.mini-artist').textContent=a.artist
   if(deck.getAttribute('src')!=='/'+a.src)deck.src='/'+a.src
   deck.play().catch(()=>{})
  }
