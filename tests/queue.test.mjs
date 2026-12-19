@@ -1,3 +1,4 @@
+import {visitor as verified} from './verified.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
@@ -15,11 +16,9 @@ test('Export reservations, isolation, cancellation and overload',async t=>{
  const lines=createInterface({input:child.stdout})
  for await(const line of lines)if(line.includes('listening'))break
  const visitor=async()=>{
-  const response=await fetch(root)
-  const cookie=response.headers.get('set-cookie').split(';')[0]
-  await response.text()
+  const send=await verified(root)
   return async(path,body)=>{
-   const reply=await fetch(root+path,{method:'POST',headers:{cookie},body})
+   const reply=await send(path,body)
    return {status:reply.status,...await reply.json()}
   }
  }
@@ -36,7 +35,7 @@ test('Export reservations, isolation, cancellation and overload',async t=>{
  assert.equal((await a('/cancel?id='+job.id)).status,200)
  assert.equal((await b('/queue?id='+second.id)).ahead,0)
  assert.equal((await b('/queue?leave&id='+second.id)).status,200)
- const clients=await Promise.all(Array.from({length:10},visitor))
+ const clients=[a,b];while(clients.length<10)clients.push(await visitor())
  const replies=await Promise.all(clients.map(client=>client('/queue')))
  assert.equal(replies.filter(r=>r.status===200).length,8)
  assert.equal(replies.filter(r=>r.status===429).length,2)

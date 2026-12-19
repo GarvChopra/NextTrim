@@ -1,3 +1,4 @@
+const {login}=require('./login.cjs')
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 process.env.FREE_ACCOUNT_CONFIRMED='false'
@@ -10,6 +11,7 @@ process.env.PROMOCUT_PORT='4281'
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message))
  await p.goto('http://127.0.0.1:4281')
+ await login(p)
  await p.locator('.filmRack video').first().evaluate(v=>{v.muted=true;return v.play()})
  await p.waitForFunction(()=>document.querySelector('.filmRack video').currentTime>.1)
  await p.click('header [data-go=market]')

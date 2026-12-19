@@ -103,11 +103,63 @@ export function metadata(file){
  })
 }
 
-async function transcribe(p,signal){
+export function timedTranscript(chunks,duration){
+ const stamp=t=>{const ms=Math.round(t*1000);return '['+Math.floor(ms/60000)+':'+((ms%60000)/1000).toFixed(3)+']'}
+ const lines=[]
+ let last=-1
+ for(let i=0;i<chunks.length;i++){
+  const {timestamp:[start,end],text}=chunks[i]
+  const value=text.replace(/[♪♫]/gu,'').trim()
+  if(!Number.isFinite(start)||start<0||start<=last||start>=duration||!(end===null||end>start))continue
+  if(/^(music|instrumental|applause|singing)$/i.test(value)||!/\p{L}/u.test(value)||value.length>200||/^[[(♪]|thank(?:s| you) for watching|subscribe|subtitles by|amara\.org|(.{2,30})\1{3,}/iu.test(value))continue
+  let j=i
+  while(chunks[j+1]?.text.replace(/[♪♫]/gu,'').trim()===value)j++
+  if(j-i>=3){i=j;continue}
+  lines.push(stamp(start)+value)
+  if(end!=null)lines.push(stamp(Math.min(end,duration)))
+  last=start
+ }
+ return lines.join('\n')
+}
+
+function browserTranscript(samples,language,signal,notice){
+ signal.throwIfAborted()
+ return new Promise((resolve,reject)=>{
+  const worker=new Worker('/voice-worker.js',{type:'module'})
+  const finish=(fn,value)=>{worker.terminate();signal.removeEventListener('abort',stop);fn(value)}
+  const stop=()=>finish(reject,signal.reason)
+  signal.addEventListener('abort',stop,{once:true})
+  worker.onerror=()=>finish(reject,Error('Speech recognition could not start. Retry in a recent browser or paste lyrics.'))
+  worker.onmessage=({data})=>{
+   if(data.status)return notice(data.status)
+   if(data.error)return finish(reject,Error(data.error))
+   finish(resolve,timedTranscript(data.chunks,duration))
+  }
+  const duration=samples.length/16000
+  notice('Loading speech model on this device…')
+  worker.postMessage({samples,language},[samples.buffer])
+ })
+}
+
+async function transcribe(p,signal,language,notice){
+ const song=p.song
+ const local=['localhost','127.0.0.1'].includes(location.hostname)&&await fetch('/local-transcript',{signal}).then(r=>r.ok?r.json():null).then(data=>data?.ready).catch(()=>false)
+ signal.throwIfAborted()
  const run=async()=>{
   if(p.analysis.duration>300)throw Error('Local transcription supports up to five minutes. Import LRC for longer songs.')
   const ctx=new OfflineAudioContext(1,1,16000)
-  const buffer=await ctx.decodeAudioData(await p.song.arrayBuffer())
+  const buffer=await ctx.decodeAudioData(await song.arrayBuffer())
+  signal.throwIfAborted()
+  if(!local){
+   const samples=new Float32Array(buffer.length)
+   for(let channel=0;channel<buffer.numberOfChannels;channel++){
+    const data=buffer.getChannelData(channel)
+    for(let i=0;i<samples.length;i++)samples[i]+=data[i]/buffer.numberOfChannels
+   }
+   if(!samples.some(x=>Math.abs(x)>.003))return null
+   const text=await browserTranscript(samples,language,signal,notice)
+   return text?{text,source:'Local transcript',hint:language}:null
+  }
   const pcm=new Int16Array(buffer.length)
   for(let channel=0;channel<buffer.numberOfChannels;channel++){
    const data=buffer.getChannelData(channel)
@@ -115,10 +167,10 @@ async function transcribe(p,signal){
   }
   const res=await fetch('/local-transcript',{method:'POST',body:pcm,signal})
   if(!res.ok)throw Error('Local speech recognition is unavailable or busy. Import LRC or enter lyrics manually.')
-  const {text,language}=await res.json()
-  return text?{text,source:'Local transcript',hint:language}:null
+  const {text,language:hint}=await res.json()
+  return text?{text,source:'Local transcript',hint}:null
  }
- return p.audioId?cached('voice2.'+p.audioId,run):run()
+ return p.audioId?cached((local?'voice2.':'browser1.'+language+'.')+p.audioId,run):run()
 }
 
 export function lyricsUI(p,root){
@@ -128,7 +180,7 @@ export function lyricsUI(p,root){
  function cancel(){
   revision++;request?.abort()
   $('cancelLyrics').hidden=true
-  $('findLyrics').disabled=$('voiceLyrics').disabled=false
+  $('voiceLanguage').disabled=$('findLyrics').disabled=$('voiceLyrics').disabled=false
  }
  function display(){
   $('rightsRow').hidden=!box.value.trim()||(!p.lyricSource&&p.demo)
@@ -149,7 +201,7 @@ export function lyricsUI(p,root){
  async function find(voice=false,automatic=false){
   if(!p.song){status.textContent='Upload a song first.';return}
   if(!voice&&(!p.artist.trim()||!p.title.trim())){
-   status.textContent='Add title and artist under Track details to search.'
+   status.textContent='Add title and artist to search, or choose Extract lyrics from audio.'
    return
   }
   if(box.value.trim()&&!automatic&&!confirm('Replace your lyrics and timing if a match is found?'))return
@@ -157,15 +209,15 @@ export function lyricsUI(p,root){
   const token=revision
   request=new AbortController()
   $('cancelLyrics').hidden=false
-  $('findLyrics').disabled=$('voiceLyrics').disabled=true
+  $('voiceLanguage').disabled=$('findLyrics').disabled=$('voiceLyrics').disabled=true
   status.textContent=voice?'Transcribing on this computer…':'Looking for matching lyrics…'
   try{
-   const item=voice?await transcribe(p,request.signal):await lookup({...p,duration:p.analysis.duration},request.signal)
+   const item=voice?await transcribe(p,request.signal,$('voiceLanguage').value,message=>{if(token===revision)status.textContent=message}):await lookup({...p,duration:p.analysis.duration},request.signal)
    if(token!==revision||!root.isConnected)return
    if(item)install(item)
-   else status.textContent=voice?'No reliable words detected. Enter lyrics manually.':'No close match. Paste lyrics or import LRC.'
+   else status.textContent=voice?'No reliable words detected. Enter lyrics manually.':'No match found. Choose Extract lyrics from audio to use your uploaded song.'
   }catch(error){
-   if(token===revision)status.textContent=voice?error.message:'Lookup unavailable. Try again or paste lyrics.'
+   if(token===revision)status.textContent=voice?error.message:'Search unavailable. Choose Extract lyrics from audio or try again.'
   }finally{if(token===revision)cancel()}
  }
  $('findLyrics').onclick=()=>find()
@@ -188,7 +240,7 @@ export function lyricsUI(p,root){
  }
  rights.onchange=()=>p.lyricPermission=rights.checked
  review.onchange=()=>p.transcriptReviewed=review.checked
- if(['localhost','127.0.0.1'].includes(location.hostname))fetch('/local-transcript').then(r=>r.ok?r.json():null).then(data=>{if(data?.ready)$('voiceLyrics').hidden=false}).catch(()=>{})
+ if(['localhost','127.0.0.1'].includes(location.hostname))fetch('/local-transcript').then(r=>r.ok?r.json():null).then(data=>{if(data?.ready)$('voiceLanguage').hidden=true}).catch(()=>{})
  display()
  return {
   cancel,
@@ -208,7 +260,7 @@ export function lyricsUI(p,root){
    if(box.value.trim()){status.textContent='Kept your lyrics.';return}
    if(item){install(item);return}
    if(meta.artist&&meta.title&&$('allowLookup').checked)await find(false,true)
-   else status.textContent='No embedded lyrics. Check title and artist to search.'
+   else status.textContent='No embedded lyrics. Find lyrics by song name or extract them from audio.'
   }
  }
 }

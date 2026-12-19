@@ -112,14 +112,6 @@ export function paintLayers(c,project,elapsed,media,pulse=0){
   c.fillText(project.credit,width/2,height-3.58*size,width*.96)
   c.fillText('Excerpt adapted · CC BY 3.0 · creativecommons.org/licenses/by/3.0/',width/2,height-2.2*size,width*.96)
  }
- c.font='500 '+size+'px Arial, sans-serif'
- c.textAlign='right'
- c.textBaseline='alphabetic'
- c.fillStyle='rgba(255,255,255,.82)'
- c.shadowColor='rgba(0,0,0,.95)'
- c.shadowBlur=size*.24
- c.shadowOffsetY=size*.08
- c.fillText('Made with NextTrim',width-size*1.25,height-size*(project.credit ? .63 : 1.1))
  c.restore()
 }
 

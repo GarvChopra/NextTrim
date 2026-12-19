@@ -39,3 +39,16 @@ coverage/
 .vscode/
 .idea/
 /docs/assets/studio-desktop.jpg
+
+# Private account and credit database
+*.sqlite*
+.nexttrim/
+
+/build/
+session.key
+
+# Merchant QR and private deployment material must never enter the repository.
+/merchant-upi.png
+/merchant-upi.base64
+*.private
+*.secret

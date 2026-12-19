@@ -1,3 +1,4 @@
+const {login}=require('./login.cjs')
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const fs=require('fs')
@@ -13,6 +14,7 @@ process.env.PROMOCUT_PORT='4279'
  p.on('request',r=>{if(/\/(ai|idea)$/.test(r.url()))errors.push('Unexpected remote direction')})
  p.setDefaultTimeout(12000)
  await p.goto('http://127.0.0.1:4279')
+ await login(p)
  const start=Date.now()
  await p.click('footer [data-go=demo]')
  await p.waitForSelector('#mixer')

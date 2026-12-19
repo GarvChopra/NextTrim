@@ -69,7 +69,7 @@ for(const [i,mode] of modes.entries()){
 for(const [format,label] of [...starts,['Cinematic','Cinematic teaser']]){
  templates.push({id:'t-sleeve-'+format,title:'Sleeve · '+label,genre:'Collections',mood:'Editorial',art:'dawn',options:score(format)})
 }
-for(const item of editions)templates.push({id:'t-art-'+item.id,title:item.title,art:item.art,genre:item.genre,mood:'Art direction',options:editionOptions(item)})
+for(const item of editions)templates.push({id:'t-art-'+item.id,title:item.title+' · Creator',art:item.art,genre:item.genre,mood:'Art direction',options:editionOptions(item)})
 export const data={music:tracks,visuals,templates}
 const read=k=>{try{return JSON.parse(localStorage.getItem('promocut.'+k))||[]}catch{return []}}
 const write=(k,v)=>{try{localStorage.setItem('promocut.'+k,JSON.stringify(v))}catch{}}

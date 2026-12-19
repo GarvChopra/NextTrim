@@ -1,3 +1,4 @@
+const {login}=require('./login.cjs')
 const {chromium}=require('playwright')
 const fs=require('node:fs'), path=require('node:path'), {execFileSync}=require('node:child_process')
 const assert=require('node:assert/strict')
@@ -80,8 +81,11 @@ async function run(){
   }
   if(!process.argv.includes('--skip-render'))await phase('render',async(p,shot)=>{
    await p.click('footer [data-go=demo]')
-   await p.waitForSelector('#all')
+   await login(p)
+   await p.click('#exportSettingsLink')
+   await p.selectOption('#resolution','360')
    await shot('editor')
+   await p.once('dialog',d=>d.accept())
    await p.click('#all')
    const links=p.locator('a[download]')
    const interval=setInterval(async()=>console.log('Render',await p.evaluate(()=>[document.querySelector('progress')?.position,document.querySelector('aside')?.textContent,document.body.innerText.slice(-160)]).catch(()=>'')),10000)

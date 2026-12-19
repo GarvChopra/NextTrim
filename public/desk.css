@@ -324,7 +324,9 @@ body:has(.cutDesk) .legal-footer{display:none}
 .lyricTools label:not([hidden]){display:flex;gap:9px;align-items:flex-start;line-height:1.45;margin:10px 0}
 .lyricTools input[type=checkbox]{width:auto;flex:none;margin:3px 0;accent-color:#ff6040}
 .lyricTools p{color:#bcb9b6;font:13px/1.5 Arial;margin:4px 0 9px}
-.lyricTools .row{gap:10px}
+.lyricTools .row{gap:10px;flex-wrap:wrap}
+.lyricTools #voiceLyrics{background:#ff6040;color:#170c08;min-height:40px}
+.lyricTools #voiceLanguage{width:auto;min-height:40px;margin:0;padding:7px 10px;font-size:13px}
 .lyricTools button{padding:8px 12px;background:#272629;border-radius:6px;font-size:13px}
 .lyricTools [hidden]{display:none}
 #lyricNotice:not(:empty){color:#ffa88d}

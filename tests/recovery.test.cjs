@@ -1,3 +1,4 @@
+const {login}=require('./login.cjs')
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 process.env.PROMOCUT_PORT='4277'
@@ -8,6 +9,7 @@ process.env.FREE_ACCOUNT_CONFIRMED='false'
  const p=await browser.newPage({viewport:{width:1440,height:920}})
  p.setDefaultTimeout(12000)
  await p.goto('http://127.0.0.1:4277')
+ await login(p)
  await p.click('footer [data-go=demo]')
  await p.click('#exportSettingsLink')
  await p.selectOption('#resolution','360')
@@ -31,8 +33,9 @@ process.env.FREE_ACCOUNT_CONFIRMED='false'
  assert.ok(Math.abs(await pos()-20)<1)
  await p.click('button:has-text("Redo layer")')
  assert.ok(Math.abs(await pos()-10)<1)
- await p.route('**/queue',route=>route.abort(),{times:1})
+ await p.route('**/queue?*',route=>route.abort(),{times:1})
  await p.click('#export')
+ await p.waitForSelector('aside:not(:empty)')
  await p.waitForSelector('dialog[open]',{state:'hidden'})
  await p.reload()
  await p.click('header [data-go=projects]')
