@@ -23,6 +23,7 @@ process.env.PROMOCUT_PORT='4281'
  await p.click('#wide')
  await p.waitForFunction(()=>!!document.fullscreenElement)
  await p.click('.exitWide')
+ await p.click('#exportSettingsLink')
  await p.selectOption('#resolution','360')
  await p.click('#export')
  await p.click('#writeCopy')

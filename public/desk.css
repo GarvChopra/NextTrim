@@ -314,6 +314,7 @@ body:has(.cutDesk) .legal-footer{display:none}
 .edit .cutDesk #scenes canvas{width:38%;flex:none;margin:0;border-radius:4px}
 .edit .cutDesk #scenes :is(.variant,label){display:none}
 @media(min-width:951px){
+ .edit .editor.cutDesk .stage{grid-row:auto}
  .page.edit:has(.cutDesk){height:100dvh;grid-template-rows:auto minmax(0,1fr) auto}
  .page.edit .editor.cutDesk,.page.edit .editor.cutDesk .panel:not(:fullscreen),.edit #toolbox{min-height:0;max-height:100%;height:100%}
  .edit #toolbox{overflow-y:auto;scrollbar-width:thin}
@@ -350,3 +351,74 @@ dialog.stylePopup{width:min(440px,94vw);max-height:94dvh;padding:22px}
 
 #editVideoTitle input{width:100%;font-size:18px;padding:12px;margin-bottom:16px}
 #editVideoTitle button[type=submit]{background:#ff6645;color:#130e0a;padding:12px 18px;border-radius:7px}
+
+#browserTools .visualScope{display:flex;align-items:center;gap:6px;font-size:13px}
+#browserTools #allVisuals{width:auto;margin:0}
+
+@media(min-width:951px) and (max-height:640px){
+ .page.edit:has(.cutDesk)>.bar:first-child{min-height:0;gap:6px;padding-block:5px}
+ .page.edit .editor.cutDesk .stage:not(:fullscreen){padding:5px 12px;gap:3px;grid-template-rows:18px minmax(0,1fr) 34px 30px}
+ .page.edit .editor.cutDesk .stage #play{padding-block:5px}
+ .edit #timeline{max-height:32dvh;padding-block:4px}
+ #timeline .jump canvas{height:32px}
+ #timeline #wave{height:30px}
+ .edit .cutDesk .mixHeading strong{font-size:15px}
+ .edit .cutDesk #watchSample{font-size:12px;padding:7px 8px}
+}
+
+/* Studio selection and task controls */
+.edit .cutDesk .quickTools,.sceneTools{display:flex;gap:5px;align-items:center}
+.edit .cutDesk .quickTools{margin:12px 0 15px}
+.edit .quickTools :is(button,#timing),.edit .sceneTools button{background:#252529;color:#eee9e7;flex:1;width:auto;white-space:nowrap;font:600 12px/1.2 Arial;padding:9px 5px;border-radius:5px;margin:0}
+.edit .sceneTools button{padding:7px 10px}
+.edit .sceneTools #deleteScene{color:#ffaf99}
+.edit :is(.quickTools,.sceneTools) button:hover{background:#42312d}
+.edit #sceneLabel{color:#eee7df;font:600 12px Arial;letter-spacing:0;padding:4px 8px}
+.edit .viewerHead .sampleBadge{color:#ffad96;letter-spacing:.06em}
+.edit #timeline #track>div:has([aria-current=true]){outline:2px solid #ff795b;outline-offset:-2px;background:#46271f}
+.edit #timeline .jump[aria-current=true]{color:#fff3ed}
+.edit #track .jump canvas{pointer-events:none}
+
+.edit #timeline .bar{flex-wrap:wrap;gap:4px}
+.edit #timeline .bar .row{flex-wrap:wrap;gap:6px}
+.edit #cutTiming,.edit #typography,.edit #exportSettings,.edit #advancedLook{margin:0;padding:11px 0;border:0;border-top:1px solid #ffffff16}
+.edit .cutDesk #assistant{margin:0;padding:11px 0;border-top:1px solid #ffffff16}
+.edit #context:not([hidden]){padding:12px;background:#201d1d;border-left:2px solid #ff795b;margin-bottom:14px}
+.edit #context details{margin:8px 0 0}
+.edit .cutDesk #stack:not([open]){display:none}
+.edit #context h3{margin:7px 0 10px;font-size:16px}
+dialog .timing.currentLine,dialog .timing.currentLine+.wordCues{background:#ff764414;box-shadow:inset 3px 0 #ff795b}
+dialog .timing.currentLine input{border-color:#ff987491}
+dialog .timing,dialog .wordCues{padding-inline:7px}
+@media(max-width:1150px){.edit .quickTools :is(button,#timing){font-size:11px;padding:8px 3px}.edit #timeline .bar h3{display:none}}
+@media(max-width:620px){.edit .sceneTools button{font-size:11px}.edit #timeline .bar .row{width:100%;justify-content:space-between}.edit .viewerHead .sampleBadge{font-size:10px}.edit #timeline #clock{font-size:11px}}
+
+.edit #changeTrack{font:600 12px Arial;padding:5px 10px;border-radius:4px;background:#252529;color:#ffb19c}
+.edit .viewerHead{gap:6px}
+.edit #sceneLabel{margin-left:auto}
+.edit .viewerHead small{margin:0}
+.edit .cutDesk #advancedLook [hidden]{display:none}
+.edit #timeline .bar h3{margin-right:10px}
+.edit .cutDesk #play{white-space:nowrap}
+@media(max-width:1100px){.edit .viewerHead small:not(.sampleBadge){display:none}.edit #changeTrack,.edit #sceneLabel{font-size:11px;padding:4px}}
+
+.page.edit .editor.cutDesk .stage:not(:fullscreen),.page.edit .editor.cutDesk .stage:fullscreen{grid-template-rows:25px minmax(0,1fr) 42px}
+.edit .cutDesk .stage audio[hidden]{display:none}
+.edit .stage .transport{display:flex;align-items:center;flex-wrap:nowrap;width:100%;min-width:0;gap:12px;padding:0 4px}
+.edit .stage #position{display:block;min-width:38px;flex:1;margin:0;accent-color:#ff684b;padding:0}
+.edit .stage #counter{color:#dcdce1;font:12px/1.2 ui-monospace,monospace;white-space:nowrap}
+.edit .editor.cutDesk .transport #play,.edit .stage #mute{padding:9px 12px;border:0;background:#252529;color:white;font:600 12px Arial;border-radius:6px}
+.edit .editor.cutDesk .transport #play{background:#ffe6da;color:#301913;min-width:86px}
+.edit #timeline .bar{justify-content:space-between}
+.edit .cutDesk #timing{background:#382723;color:#ffc3ab}
+@media(max-width:1150px){.edit .stage .transport{gap:5px;padding:0}.edit .stage #counter{font-size:10px}.edit .editor.cutDesk .transport #play,.edit .stage #mute{min-width:0;font-size:11px;padding:8px 5px}}
+
+.songStarts{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:12px 0}
+.songStarts select{width:86px;margin:0}
+.songStarts button,.edit #cutTiming button{font-size:13px;background:#26262c;color:#f4f1ed;padding:9px;border-radius:6px}
+.songStarts button[aria-pressed=true]{color:#20100b;background:#ffac90}
+.edit .songMix:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.edit .songMix label{font-size:12px;margin:0}
+.edit .songMix input,.edit .songMix select{font-size:13px;padding:8px;width:100%;min-width:0;margin-top:5px}
+.edit .songMix label[hidden]+label{grid-column:1/-1}
+.edit.scored .formatStrip+.mixGroup{display:none}

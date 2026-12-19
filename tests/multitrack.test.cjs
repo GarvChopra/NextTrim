@@ -29,13 +29,14 @@ process.env.PROMOCUT_PORT='4283'
  await p.click('dialog [data-use=song1150739]')
  await p.waitForSelector('#excerpt:visible')
  await p.click('#quick')
- await p.click('#stack summary')
+ await p.click('[data-tool=layers]')
  await p.click('#layers button:has-text("Text")')
  for(const [k,f] of [['audio','arc.mp3'],['image','moon.jpg'],['video','dust.mp4']]){
  const [chooser]=await Promise.all([p.waitForEvent('filechooser'),p.click('#layers button:has-text("+ '+k+'")')])
  await chooser.setFiles('public/'+f)
  await p.waitForSelector('.layerRows button:has-text("'+f+'")')
  }
+ await p.click('#exportSettingsLink')
  await p.selectOption('#resolution','360')
  await p.click('#play')
  await p.waitForTimeout(450)

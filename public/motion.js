@@ -1,8 +1,9 @@
+import {beatGrid,musicFrame} from './storyframe.js'
 import {reels,reel} from './reels.js'
 import {paintLayers} from './layers.js'
 // Absolute-time scene choreography shared by playback and export.
 export const worlds=['Melancholic','Cyberpunk','Romantic','Fantasy','Action','Atmospheric','Lo-fi']
-const backgrounds=['moon','neon','dawn','mist','fire','traveler','rain','city','concert','eclipse','ridge'],art=[]
+const backgrounds=['moon','neon','dawn','mist','fire','traveler','rain','city','concert','eclipse','ridge','cover'],art=[]
 let pending
 export function preload(){
  return pending??=Promise.all(backgrounds.map(async(name,i)=>{
@@ -27,11 +28,11 @@ export function emotion(text){
  return -1
 }
 export function plan(p){
- const a=p.analysis,start=p.start,end=start+p.length
+ const grid=beatGrid(p),a=p.analysis,start=p.start,end=start+p.length
  const edges=[start]
  for(let i=1;i<4;i++){
   const target=start+p.length*i/4,radius=p.length*.078
-  const beats=a.beats.filter(b=>Math.abs(b-target)<radius)
+  const beats=grid.filter(b=>Math.abs(b-target)<radius)
   const score=b=>{const f=Math.round(b*50);return (a.onsets[f]||0)*.4+(a.energy[f]||0)*.2+(a.transitions?.some(x=>Math.abs(b-x)<.23)?.25:0)-.35*Math.abs(b-target)/radius}
   edges.push(beats.sort((x,y)=>score(y)-score(x))[0]??target)
  }
@@ -66,7 +67,7 @@ export function plan(p){
   let last=scene.at
   for(let j=1;j<=count;j++){
    const target=scene.at+span*j/count
-   const nearby=a.beats.filter(x=>Math.abs(x-target)<Math.min(.24,span/count*.24))
+   const nearby=grid.filter(x=>Math.abs(x-target)<Math.min(.24,span/count*.24))
    const boundary=j===count?scene.next:nearby.sort((x,y)=>Math.abs(x-target)-Math.abs(y-target))[0]??target
    auto.push({source,weight:(boundary-last)/p.length,image:auto.length,part:j-1})
    last=boundary
@@ -107,14 +108,14 @@ export function draw(canvas,p,time,images={}){
  const c=canvas.getContext('2d'),unit=Math.min(canvas.width,canvas.height)
  const W=canvas.width/unit,H=canvas.height/unit,X=W/2,Y=H/2
  const a=p.analysis,t=Math.max(0,time-p.start),anime=p.style==='Anime Cinematic',style=modes.indexOf(p.style)
- const cache=[p.instructions,p.grade,p.setting,p.mode,p.pace,p.fixBackdrop,p.atmosphere,a,p.timeline,p.start,p.length,p.lines,p.anime,p.pack,p.lines.length,p.lyrics,p.format,p.style,p.genre,p.mood,p.variations?.join()]
+ const cache=[p.beatOffset,p.arrangement,p.instructions,p.grade,p.setting,p.mode,p.pace,p.fixBackdrop,p.atmosphere,a,p.timeline,p.start,p.length,p.lines,p.anime,p.pack,p.lines.length,p.lyrics,p.format,p.style,p.genre,p.mood,p.variations?.join()]
  if(!key||cache.some((v,i)=>key[i]!==v)){key=cache;cached=plan(p)}
  const index=Math.max(0,cached.findLastIndex(s=>s.at<=time)),s=cached[index],ai=s.ai
  const i=s.source??index
  const local=Math.max(0,time-s.at),u=clamp(local/(s.next-s.at)),remain=s.next-time
  const frame=Math.floor(time*50),e=a.energy[frame]||0
  const power=p.intensity/100*(ai?(.5+ai.intensity/100):1)
- const beat=a.beats.findLast(b=>b<=time)??-99,age=time-beat
+ const beat=(a.beats.findLast(b=>b+(p.beatOffset||0)/1000<=time)??-99)+(p.beatOffset||0)/1000,age=time-beat
  const pulse=Math.exp(-age*7)*power,hit=(a.onsets[frame]||0)*power
  const world=s.world,accent=ai?.color||(anime?palettes[world]:p.color),white='#fff9ef',black='#080917'
  const lyric=p.format==='Lyric',release=p.format==='Release',audio=p.format==='Audio',film=p.format==='Cinematic'
@@ -123,9 +124,16 @@ export function draw(canvas,p,time,images={}){
  const source=images.cover||images.artistImage||images.background
  const variant=s.variation,custom=!s.clip?.ignoreImage&&images['scene'+(s.clip?.image??i)]
  const camera=s.clip?.camera||p.camera||(!variant&&ai?.camera)||['rise','left','push','pull','right'][(i+variant)%5]
- const xpan=camera==='locked'?.5:camera==='left'?.82-.64*u:camera==='right'?.18+.64*u:.5+.25*Math.sin(2*u+i+variant)
+ let xpan=camera==='locked'?.5:camera==='left'?.82-.64*u:camera==='right'?.18+.64*u:.5+.25*Math.sin(2*u+i+variant)
  const ypan=camera==='locked'?.5:camera==='rise'?.68-.5*u:.31+.12*Math.sin(variant+i)
- const zoom=camera==='locked'?1.03:1.03+(.13+.09*power)*(camera==='pull'?1-u:u)+.009*pulse+.09*(variant%3)+.19*(1-ease(local/.64))*(bold?1:.23)
+ let zoom=camera==='locked'?1.03:1.03+(.13+.09*power)*(camera==='pull'?1-u:u)+.009*pulse+.09*(variant%3)+.19*(1-ease(local/.64))*(bold?1:.23)
+ if(p.arrangement){
+  const k=s.clip.curve==='Linear'?u:s.clip.curve==='Ease out'?ease(u):u*u*(3-2*u)
+  const from=(s.clip.zoomFrom??100)/100,to=(s.clip.zoomTo??115)/100
+  const amount=camera==='pull'?1-k:k
+  zoom=camera==='locked'?from:from+(to-from)*amount+.028*(a.frequencies?.[frame]?.[0]||0)*power+.013*pulse
+  if(s.clip.focus!=null)xpan=s.clip.focus/100
+ }
  const lofi=anime&&(world===6||p.anime==='Lo-fi'&&world!==4)
  const aurora=anime&&(world===5||p.anime==='Atmospheric')
  const plate=art[world===5?(i===3?3:0):world===6?(i===3?2:1):world]
@@ -223,14 +231,15 @@ export function draw(canvas,p,time,images={}){
   }
  }
  const footage=images.footage
- const useFootage=footage&&(film||anime)&&(i===1||i===2)
+ const useFootage=footage&&(film||anime||p.arrangement)&&(i===1||i===2)
  const provided=[images.background,images.artistImage,images.background,images.cover][i]
+ const clipVideo=images['clip:'+s.visual]
  const generated=s.visual==='illustration'?plate:art[backgrounds.indexOf(s.visual)]
- const backdrop=custom||(!p.fixBackdrop&&!s.clip?.visual&&!s.clip?.ignoreImage&&(useFootage?footage:images.background||(!s.clip?.part&&i===1&&images.artistImage)))||generated
+ const backdrop=custom||clipVideo||(!p.fixBackdrop&&!s.clip?.visual&&!s.clip?.ignoreImage&&(useFootage?footage:images.background||(!s.clip?.part&&i===1&&images.artistImage)))||generated
  if((!backdrop&&!reels.some(r=>r[0]===s.visual))||(style===1&&!custom))scenery()
  else box(0,0,W,H,black)
  if(backdrop){
-  c.save();c.globalAlpha=anime||useFootage||custom?.99:style===1?.31:.94
+  c.save();c.globalAlpha=(anime||useFootage||custom||clipVideo) ? .99 : style===1 ? .31 : .94
   fill(backdrop,0,0,W,H,zoom,xpan,ypan);c.restore()
  }
  if(!backdrop&&reels.some(r=>r[0]===s.visual)){
@@ -239,6 +248,12 @@ export function draw(canvas,p,time,images={}){
   c.scale(zoom,zoom)
   reel(c,s.visual,t*(.42+power),W,H,e)
   c.restore()
+ }
+ if(p.arrangement==='Sleeve'){
+  musicFrame({c,p,s,index,count:cached.length,time,images,W,H,unit,fill,box,text,glow,line,arc,pulse,hit,e,power})
+  c.restore()
+  paintLayers(c,p,t,images,pulse)
+  return
  }
  if(p.mode==='Promo trailer'){box(0,0,W,.065*H,black);box(0,.935*H,W,.065*H,black)}
  // Moving light passes and offset streaks track the camera instead of the text.

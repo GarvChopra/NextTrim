@@ -60,6 +60,7 @@ process.env.PROMOCUT_PORT='4279'
  await p.click('#inspectToggle')
  assert.ok(!(await p.isVisible('#mixer')))
  await p.click('#inspectToggle')
+ await p.click('#exportSettingsLink')
  await p.selectOption('#resolution','360')
  await p.click('#export')
  await p.waitForSelector('.campaign video',{timeout:110000})

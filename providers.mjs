@@ -62,9 +62,9 @@ function validateIdea(value){
   if(!matches(value,ideaSchema)||new Set(value.titles.map(s=>s.trim().toLowerCase())).size!==5||!value.hashtags.includes('#'))throw Error('Invalid marketing copy')
   return value
 }
-function retryDelay(header){
+function retryDelay(header,now){
   if(!header)return 0
-  const ms=/^\d+$/.test(header)?Number(header)*1000:Date.parse(header)-Date.now()
+  const ms=/^\d+$/.test(header)?Number(header)*1000:Date.parse(header)-now
   return Number.isFinite(ms)?Math.max(0,Math.min(ms,8e15)):0
 }
 const allowed=()=>process.env.FREE_ONLY==='true' && process.env.FREE_ACCOUNT_CONFIRMED==='true'
@@ -89,7 +89,7 @@ class Director {
       retryAt:this.cooldown>Date.now()?new Date(this.cooldown).toISOString():null}
   }
   validateResponse(result,quick){return quick?validateIdea(result):validateResponse(result)}
-  async request(data,quick){
+  async request(data,quick,spend){
     const gem=this.name==='Gemini'
     const custom=!quick&&Boolean(JSON.parse(data).instructions?.trim())
     const spec=quick?ideaSchema:custom?customSchema:schema
@@ -103,19 +103,24 @@ class Director {
       response_format:{type:'json_schema',json_schema:{name:quick?'idea':'campaign',strict:true,schema:spec}}
     }
     const headers={'Content-Type':'application/json',...(gem?{'x-goog-api-key':this.key}:{Authorization:'Bearer '+this.key})}
+    // Count actual outbound attempts, including retries, never invalid requests or cache hits.
+    spend?.()
     this.requests++
-    let problem='Connection failed',delay=0
+    let problem='Connection failed',retryAt=0
     try{
       const options={headers,method:'POST',body:JSON.stringify(payload),signal:AbortSignal.timeout(quick?15000:35000),redirect:'error'}
       let r=await fetch(this.url,options)
       if([502,503,504].includes(r.status)&&!r.headers.has('retry-after')){
         await r.body?.cancel()
         await new Promise(resolve=>setTimeout(resolve,350))
+        options.signal.throwIfAborted()
+        spend?.()
         this.requests++
         r=await fetch(this.url,options)
       }
       if(!r.ok){
-        delay=retryDelay(r.headers.get('retry-after'))
+        const now=Date.now()
+        let delay=retryDelay(r.headers.get('retry-after'),now)
         problem='HTTP '+r.status
         if(r.status===429){
           this.rateLimits++
@@ -123,6 +128,7 @@ class Director {
           delay=delay||60000
         }
         if([401,403,404].includes(r.status))delay=Math.max(delay,300000)
+        retryAt=now+delay
         await r.body?.cancel()
         throw Error('Provider unavailable')
       }
@@ -150,14 +156,15 @@ class Director {
       this.failures=this.cooldown=0
       return {...result,provider:this.name}
     }catch(e){
+      if(e.status===429||e.status===503)throw e
       this.lastStatus=e.name==='TimeoutError'?'Timed out':problem
       this.failures++
-      this.cooldown=Date.now()+Math.max(delay,Math.min(300000,5000*2**(this.failures-1)))
+      this.cooldown=Math.max(retryAt,Date.now()+Math.min(300000,5000*2**(this.failures-1)))
       throw Error('Request failed')
     }
   }
-  generateCreativeDirection(data){return this.request(data,false)}
-  generateMarketingContent(data){return this.request(data,true)}
+  generateCreativeDirection(data,spend){return this.request(data,false,spend)}
+  generateMarketingContent(data,spend){return this.request(data,true,spend)}
   testConnection(){return this.health()}
 }
 let providers
@@ -204,7 +211,7 @@ export function prepareBrief(input){
   return data
 }
 
-async function generate(input,quick){
+async function generate(input,quick,spend){
   if(!allowed())fail(503,'Free AI is disabled. Check free account confirmation.')
   const message=JSON.stringify(input)
   const key=createHash('sha256').update((quick?'idea':'campaign')+message).digest('hex')
@@ -215,8 +222,12 @@ async function generate(input,quick){
     for(const p of registry()){
       if(!p.available)continue
       try{
-        return await (quick?p.generateMarketingContent(message):p.generateCreativeDirection(message))
-      }catch{ /* The provider health record contains a sanitized failure category. */ }
+        return await (quick?p.generateMarketingContent(message,spend):p.generateCreativeDirection(message,spend))
+      }catch(e){
+        // A local budget rejection applies to every provider. Remote failures are
+        // sanitized in request() and may fall through to the next free service.
+        if(e.status===429||e.status===503)throw e
+      }
     }
     fail(503,'Free AI unavailable. Check provider health, keys and quota.')
   })()
@@ -229,13 +240,22 @@ async function generate(input,quick){
   }catch(e){cache.delete(key);throw e}
   finally{busy=false}
 }
-export async function campaign(input){
+export async function campaign(input,spend){
   if(!input||typeof input!=='object'||Array.isArray(input))fail(400,'Expected campaign details.')
-  return generate(prepareBrief(input),false)
+  if(!allowed())fail(503,'Free AI is disabled. Check free account confirmation.')
+  if(typeof input.title!=='string'||!input.title.trim()||input.title.length>500||
+    !Number.isFinite(input.duration)||input.duration<=0||
+    !Number.isFinite(input.length)||input.length<=0||
+    ['start','bpm'].some(k=>input[k]!=null&&!Number.isFinite(input[k]))){
+    fail(400,'Provide a title, song duration and clip length.')
+  }
+  const brief=prepareBrief(input)
+  if(!brief.title)fail(400,'Invalid title.')
+  return generate(brief,false,spend)
 }
-export async function idea(input){
+export async function idea(input,spend){
   const topic=typeof input?.topic==='string'?input.topic.trim().replace(/\s+/gu,' '):''
-  const kind=String(input?.kind||'').trim().toLowerCase()
+  const kind=typeof input?.kind==='string'?input.kind.trim().toLowerCase():''
   if(!topic||topic.length>1000||!['film','song'].includes(kind)||/data:.*base64/i.test(topic))fail(400,'Choose song or film and enter a topic of up to 1,000 characters.')
-  return generate({kind,topic},true)
+  return generate({kind,topic},true,spend)
 }

@@ -123,3 +123,42 @@ test('Unsafe model overrides, disabled billing guard and HTTP date cooldown',asy
   await assert.rejects(idea({...args,topic:'other'}),{status:503})
   assert.equal(request.mock.callCount(),1)
 })
+
+test('Global AI budget is charged per outbound attempt, never on cache hits or invalid requests',async t=>{
+  const {campaign,idea,health}=await freeFixture(t,'budget')
+  let spent=0
+  const spend=()=>{
+    if(spent>=2)throw Object.assign(Error('Busy'),{status:429})
+    spent++
+  }
+  const fixture={titles:['a','b','c','d','e'],description:'description',hashtags:'#music'}
+  const request=t.mock.method(globalThis,'fetch',async url=>{
+    if(url.includes('googleapis'))return new Response('',{status:429})
+    return Response.json({choices:[{message:{content:JSON.stringify(fixture)}}]})
+  })
+  for(const input of [{},{title:'',length:10,duration:15},{title:'demo',duration:'bad',length:10},{title:'demo',duration:15,length:10,start:{}}]){
+    await assert.rejects(campaign(input,spend),{status:400})
+  }
+  await assert.rejects(idea({kind:['song'],topic:'test'},spend),{status:400})
+  assert.equal(spent,0)
+  const args={kind:'song',topic:'First light'}
+  const [a,b]=await Promise.all([idea(args,spend),idea(args,spend)])
+  assert.equal(a,b)
+  assert.equal(spent,2)
+  await assert.rejects(campaign({title:'valid',duration:30,length:15},spend),{status:429})
+  assert.equal(await idea(args,spend),a)
+  assert.equal(request.mock.callCount(),2)
+  assert.equal(health().providers[1].status,'Connected')
+})
+
+test('A local budget refusal during a transient retry never triggers another fallback',async t=>{
+  const {idea,health}=await freeFixture(t,'retry-budget')
+  const request=t.mock.method(globalThis,'fetch',async()=>new Response('',{status:502}))
+  let calls=0
+  await assert.rejects(idea({kind:'film',topic:'Thunder'},()=>{
+    if(++calls>1)throw Object.assign(Error('Busy'),{status:429})
+  }),{status:429})
+  assert.equal(request.mock.callCount(),1)
+  assert.equal(calls,2)
+  assert.equal(health().providers[0].available,true)
+})

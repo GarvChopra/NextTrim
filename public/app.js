@@ -1,7 +1,9 @@
+import {score,starts} from './storyframe.js'
 import {metadata,parse,lyricsUI,displayName} from './lyrics.js'
 import {workspace as mountWorkspace} from './workspace.js'
 import {interpret,modes as routes,reels} from './reels.js'
-import {syncLayers,soundtrack,layerPanel} from './layers.js'
+import {syncLayers,fadeLevel,soundtrack,layerPanel} from './layers.js'
+import {waves} from './waves.js'
 import {mountStory} from "./story.js"
 let disposeStory
 import {draw,plan,worlds,preload,emotion} from './motion.js'
@@ -28,7 +30,16 @@ window.addEventListener('unhandledrejection',event=>{
  toast(error instanceof TypeError?'Something went wrong. Please retry the action.':error.message||'Please try again.')
 })
 function url(b){const u=URL.createObjectURL(b);urls.push(u);return u}
-function screen(html,home=false){disposeStory?.();disposeStory=null;
+let flushEdit
+const pendingWrites=new Set()
+window.addEventListener('beforeunload',event=>{
+ if(!busy&&!flushEdit&&!pendingWrites.size)return
+ event.preventDefault()
+ event.returnValue=true
+})
+function screen(html,home=false){
+ flushEdit?.()
+ disposeStory?.();disposeStory=null;
  main.querySelectorAll("audio,video").forEach(m=>m.pause());$('aside').textContent='';
  for(const asset of Object.values(images))asset.pause?.()
  audio?.pause();audio=null;cancelAnimationFrame(raf);urls.forEach(URL.revokeObjectURL);urls=[]
@@ -61,6 +72,16 @@ async function media(k,b){
  }
  return el
 }
+function syncClip(project,time,rendering=false){
+ if(!project.timeline?.some(clip=>clip.visual&&images['clip:'+clip.visual]))return
+ const scene=plan(project).findLast(s=>time>=s.at)
+ if(!scene||time>=scene.next)return
+ const video=images['clip:'+scene.visual]
+ if(!video?.duration)return
+ const target=((scene.clip.offset||0)+time-scene.at)%video.duration
+ if(rendering)return seek(video,target)
+ if(!video.seeking&&Math.abs(video.currentTime-target)>.015)video.currentTime=target
+}
 async function loadImages(){
  await preload()
  const loaded=images={}
@@ -70,7 +91,7 @@ async function loadImages(){
  }
  for(const [k,b] of Object.entries(p.media)){
   if(images!==loaded)return
-  loaded[k]=await media(k,b)
+  loaded[k]=await media(k.startsWith('clip:')?'video':k,b)
  }
 }
 const lyrics='We left the city open\nWith all the windows down\nSilver on the water\nAnd no one else around\nStay here in the afterglow\nWhere the hours disappear\nLet the empty roads unfold\nKeep the morning near'
@@ -79,7 +100,7 @@ async function demo(){
  if(!sample)sample=(async()=>{
  const song=await (await fetch('/demo.wav')).blob(),cover=await (await fetch('/cover.jpg')).blob()
  return {...fresh(),demo:true,title:'Afterglow',artist:'Sora Vale',genre:'Dream pop',mood:'Nocturnal',date:'2026-11-20',cta:'Out now',lyrics,lines:parse(lyrics,32),song,media:{cover},analysis:await analyze(song)}
- })()
+ })().catch(error=>{sample=null;throw error})
  return {...structuredClone(await sample),id:crypto.randomUUID()}
 }
 function waveform(arr,pos=0,start=0,end=1){
@@ -92,8 +113,9 @@ function waveform(arr,pos=0,start=0,end=1){
 }
 async function home(){
  screen($('#landing').innerHTML,true)
- const a=audio=new Audio('/demo.wav'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+ const a=audio=new Audio(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  
+ a.preload='none';a.src='/demo.wav'
  for(const film of main.querySelectorAll('.filmRack video'))film.onplay=()=>{
   a.pause()
   for(const other of main.querySelectorAll('.filmRack video'))if(other!==film)other.pause()
@@ -108,6 +130,22 @@ async function home(){
  }
  $('#wave').onclick=e=>a.currentTime=e.offsetX/e.target.clientWidth*32
  a.onplay=()=>$('#sound').textContent='Ⅱ';a.onpause=()=>{if($('#sound'))$('#sound').textContent='▶'}
+ const peaks=waves['demo.wav'].map(n=>n/100)
+ waveform(peaks)
+ a.ontimeupdate=()=>{
+  if(audio!==a)return
+  waveform(peaks,a.currentTime/32)
+  $('#timer').textContent='0:'+String(Math.floor(a.currentTime)).padStart(2,'0')+' / 0:32'
+ }
+ const dispose=reduced?null:mountStory(peaks)
+ const observer=new IntersectionObserver(entries=>{
+  if(!entries.some(e=>e.isIntersecting)||audio!==a)return
+  observer.disconnect()
+  loadShowcase()
+ },{rootMargin:'300px'})
+ observer.observe($('#showcase'))
+ disposeStory=()=>{observer.disconnect();dispose?.()}
+ async function loadShowcase(){
  let d
  const cover=new Image()
  try{
@@ -124,10 +162,10 @@ async function home(){
  if(audio!==a)return
  $('.grid').innerHTML=formats.map((f,i)=>`<button data-go="demo" data-format="${f}"><canvas width=360 height=500></canvas>▶ &nbsp;${names[i]}</button>`).join('')
  const previews=[...document.querySelectorAll('.grid canvas')]
- disposeStory=mountStory(d.analysis.waveform)
+
  let last=-500
  function tick(t){
- if(t-last>75){last=t;waveform(d.analysis.waveform,a.currentTime/32);$('#timer').textContent='0:'+String(Math.floor(a.currentTime)).padStart(2,'0')+' / 0:32'
+ if(t-last>75){last=t
  previews.forEach((cv,i)=>{
   if(cv.getBoundingClientRect().bottom<0||cv.getBoundingClientRect().top>=innerHeight+80||(reduced&&cv.dataset.drawn))return
   draw(cv,{...d,format:formats[i],style:styles[[0,1,4,2][i]]},reduced?2:1+t/1000%13,{cover})
@@ -136,6 +174,7 @@ async function home(){
  }
  raf=requestAnimationFrame(tick)
  }tick(0)
+ }
 }
 const field=(k,name,type='text')=>`<label>${name}<input id="${k}" data-key="${k}" type="${type}" value="${esc(p[k])}"></label>`
 const select=(k,name,list)=>`<label>${name}<select id="${k}" data-key="${k}">${list.map(v=>`<option ${p[k]==v?'selected':''}>${v}</option>`).join('')}</select></label>`
@@ -163,7 +202,7 @@ function bindAssets(){
  for(const k in assets)$('#'+k).onchange=async e=>{
  const file=e.target.files[0];if(!file)return
  try{
- if(file.size>(k==='footage'?150:15)*1048576||file.type.includes('svg'))throw Error()
+ if(!file.size||file.size>(k==='footage'?150:15)*1048576||file.type.includes('svg')||!file.type.startsWith(k==='footage'?'video/':'image/'))throw Error()
  const project=p,img=await media(k,file)
  if(k==='footage'){
   toast('Scanning footage for cuts…')
@@ -173,7 +212,7 @@ function bindAssets(){
   toast('Footage ready · '+shots.length+' candidate shots')
  }
  if(project!==p||!e.target.isConnected)return
- images[k]=img;p.media[k]=file;if($("#scenes")){scenes();await save()}
+ images[k]=img;p.media[k]=file
  if(k==='background')p.fixBackdrop=false
  if(k==='cover'){
  const c=document.createElement('canvas').getContext('2d');c.drawImage(img,0,0,1,1)
@@ -181,7 +220,9 @@ function bindAssets(){
  p.color='#'+rgb.map(n=>Math.round(50+n*205/Math.max(1,...rgb)).toString(16).padStart(2,'0')).join('')
  if($('#color'))$('#color').value=p.color
  }
+ if(k==='footage'&&$('#scenes')&&!p.arrangement){p.format='Cinematic';document.querySelectorAll('[data-f]').forEach(b=>b.classList.toggle('active',b.dataset.f===p.format))}
  e.target.title=assets[k]+' ready'
+ if($('#scenes')){scenes();save();toast(assets[k]+' added')}
  }catch{toast('Use a playable video up to 150 MB or raster image up to 15 MB.');e.target.value=''}
  }
 }
@@ -202,6 +243,32 @@ function create(){
  <details><summary>Artwork & footage · Optional</summary>${assetFields()}</details>${field('instructions','Creative notes')}</div></div>
  <div class=bar><p>Audio stays on this device until export.</p><div class=row><button id=next>AI creative direction</button><button class=primary id=quick>Preview video →</button></div></div></section>`)
  bind();bindAssets()
+ const picker=document.createElement('div')
+ picker.className='songStarts'
+ $('#excerpt').append(picker)
+ const duration=document.createElement('select')
+ duration.ariaLabel='Excerpt duration'
+ picker.append(duration)
+ for(const [format,title] of starts){
+  const btn=document.createElement('button')
+  btn.dataset.start=format;btn.textContent=title
+  btn.onclick=()=>{
+   Object.assign(p,score(format),{selectedTemplate:true})
+   $('#format').value=format;formatOptions.open=false
+   mark()
+   if(format==='Lyric'&&!p.lyrics)$('#lyrics').focus()
+  }
+  picker.append(btn)
+ }
+ function mark(){
+  for(const btn of picker.querySelectorAll('button'))btn.setAttribute('aria-pressed',!!p.arrangement&&p.format===btn.dataset.start)
+ }
+ const formatOptions=document.createElement('details')
+ formatOptions.innerHTML='<summary>Other video formats</summary>'
+ const formatLabel=$('#format').parentElement
+ formatLabel.before(formatOptions)
+ formatOptions.append(formatLabel)
+ $('#format').addEventListener('input',()=>{p.arrangement=null;mark()})
  const lyricUI=lyricsUI(p,$(".create"))
  for(const [key,choices] of Object.entries({
   genre:['Cinematic','Electronic','Hip-hop','Lo-fi','Ambient','Pop','Rock','Anime'],
@@ -217,6 +284,15 @@ function create(){
  function info(){audio.src=url(p.song)
  const a=p.analysis,slider=$('#startAt')
  $('#excerpt').hidden=false
+ duration.replaceChildren()
+ for(const n of [...new Set([15,20,24,30,p.length])].filter(n=>n<=a.duration))duration.add(new Option(n.toFixed(1)+' s',n))
+ duration.value=p.length
+ duration.onchange=()=>{
+  p.length=+duration.value
+  slider.max=Math.max(0,a.duration-p.length)
+  slider.oninput()
+ }
+ mark()
  slider.max=Math.max(0,a.duration-p.length);slider.value=p.start
  const display=()=>{
  $('#cut').textContent='Start '+p.start.toFixed(2)+'s · Energy '+Math.round((a.intensity||0)*100)+'%'
@@ -224,7 +300,8 @@ function create(){
  }
  slider.oninput=()=>{p.start=+slider.value;audio.currentTime=p.start;display()}
  $('#wave').onclick=e=>{slider.value=a.duration*e.offsetX/e.target.clientWidth;slider.oninput()}
- audio.ontimeupdate=()=>{if(slider.isConnected)display()}
+ audio.onplay=()=>{if(audio.currentTime<p.start||audio.currentTime>=p.start+p.length)audio.currentTime=p.start}
+ audio.ontimeupdate=()=>{if(slider.isConnected){if(!audio.paused&&audio.currentTime>=p.start+p.length)audio.pause();display()}}
  display()
  $('#drop').classList.add('ready');$('#info').textContent=(p.song.name||'Sample track')+' · '+(p.song.size/1048576).toFixed(1)+' MB · '+p.analysis.duration.toFixed(1)+'s · '+p.analysis.bpm+' BPM (est.)'}
  if(p.song)info()
@@ -238,17 +315,18 @@ function create(){
  if(!panel.isConnected||n!==version)return
  if(a.duration<1)throw Error()
  const replacing=!!p.song
+ if(replacing&&!p.demo&&(p.lyrics||p.timeline||Object.keys(p.exports).length)&&!confirm('Replace this song and reset lyrics and exports while keeping the visual edit?')){info();return}
  p.hideTitle=false
  lyricUI.reset()
  const name=displayName(file.name)
  for(const [key,value] of Object.entries({title:meta.title||name,artist:meta.artist,genre:meta.genre})){
   if(replacing||!p[key])$('#'+key).value=p[key]=value||''
  }
- p.analysis=a;p.pendingExport=null;p.copyDraft=null;p.credit=null;p.pack=null;p.timeline=null;p.song=file;p.demo=false;p.start=a.start;p.length=Math.min(15,a.duration);p.lines=[];p.exports={};info();await lyricUI.load(meta)
+ p.beatOffset=0;p.analysis=a;p.pendingExport=null;p.copyDraft=null;p.credit=null;p.pack=null;if(!replacing)p.timeline=null;p.song=file;p.demo=false;p.start=a.start;p.length=Math.min(15,a.duration);p.lines=[];p.exports={};info();await lyricUI.load(meta)
  }catch{if(n===version){toast('Invalid audio. Choose a playable song of at least 1 second, up to 150 MB.');$('#info').textContent='';if(p.song)info()}}
  finally{if(n===version&&panel.isConnected){panel.removeAttribute('aria-busy');$('#next').disabled=false}}
  }
- $('#audio').onchange=e=>upload(e.target.files[0]);
+ $('#audio').onchange=e=>{const file=e.target.files[0];e.target.value='';upload(file)}
  const drop=$('#drop')
  drop.ondragover=e=>{e.preventDefault();drop.classList.add('dragging')}
  drop.ondragleave=()=>drop.classList.remove('dragging')
@@ -268,11 +346,11 @@ function create(){
  if(p.original!==p.lyrics||!p.lines.length)p.lines=parse(p.lyrics,p.analysis.duration)
  p.original=p.lyrics;p.pack=null;p.copyDraft=null
  const tone=emotion(p.mood+' '+p.lyrics)
- if(!p.selectedTemplate)p.anime=worlds[tone]||(p.analysis.bpm>135?'Action':p.analysis.bpm<90?'Romantic':'Melancholic')
+ if(!p.selectedTemplate&&!p.inStudio)p.anime=worlds[tone]||(p.analysis.bpm>135?'Action':p.analysis.bpm<90?'Romantic':'Melancholic')
  let hint=p.genre+' '+p.mood
- if(!p.selectedTemplate)p.style=/anime/i.test(hint)?'Anime Cinematic':/dance|rock|fast|energetic/i.test(hint)?'Energetic':/pop|love|soft|romantic/i.test(hint)?'Dreamy':/electro|techno/i.test(hint)?'Futuristic':/jazz|retro/i.test(hint)?'Vintage film':p.style
+ if(!p.selectedTemplate&&!p.inStudio)p.style=/anime/i.test(hint)?'Anime Cinematic':/dance|rock|fast|energetic/i.test(hint)?'Energetic':/pop|love|soft|romantic/i.test(hint)?'Dreamy':/electro|techno/i.test(hint)?'Futuristic':/jazz|retro/i.test(hint)?'Vintage film':p.style
  if(quick&&p.format==='Lyric'&&!p.lines.length){$('#lyrics').focus();return toast('Add lyrics to preview a lyric teaser.')}
- if(p.instructions)Object.assign(p,interpret(p.instructions,p))
+ if(p.instructions&&p.appliedInstructions!==p.instructions){Object.assign(p,interpret(p.instructions,p));p.appliedInstructions=p.instructions}
  if(quick)return editor()
  direction()
  }
@@ -324,6 +402,7 @@ async function direction(){
  function loop(){draw($('.stage canvas'),p,p.start+1+(performance.now()-t)/1000%(Math.max(1,p.length-2)),images);raf=requestAnimationFrame(loop)}loop()
  $('#open').onclick=editor
  $('#ai').onclick=async e=>{
+ if(p.lyricSource&&!p.lyricPermission)return toast('Confirm lyric rights in Edit song & lyrics before using AI.')
  if(!confirm('Send song details, lyrics, creative notes, asset types and analysis summary to NextTrim AI? External AI services may retain or train on submitted text. No audio or artwork leaves your device.'))return
  const btn=e.target;btn.disabled=true;btn.textContent='Directing…'
  try{
@@ -335,8 +414,14 @@ function dimensions(px){
  const long=Math.round(px*16/9)
  return p.ratio==='9:16'?[px,long]:p.ratio==='1:1'?[px,px]:[long,px]
 }
-async function save(){p.updated=Date.now();await store('put',p)}
+async function save(project=p){
+ project.updated=Date.now()
+ const write=store('put',project)
+ pendingWrites.add(write)
+ try{await write}finally{pendingWrites.delete(write)}
+}
 async function editor(){
+ p.inStudio=true
  p.textScale??=100
  p.textY??=70
  p.transitionMs??=420
@@ -358,8 +443,8 @@ async function editor(){
  <div class="stage panel"><canvas id=preview></canvas><canvas width=1200 height=60 id=wave></canvas><audio controls></audio>
  <div class=bar><code id=clock></code><button id=suggest>Use suggested highlight</button></div>
  <input id=scrub aria-label="Excerpt start" type=range step=.01 min=0>
- <div class=row><button id=here>Start at playhead</button><button id=play>▶ Play excerpt</button></div></div>
- <div class=panel><small>OUTPUT</small><h3>Video settings</h3>${select('ratio','Aspect ratio',['9:16','1:1','16:9'])+select('length','Duration in seconds',[...new Set([15,30,p.length])].filter(n=>n<=p.analysis.duration))+select('resolution','Resolution (px) · 360 draft',[360,720,1080])+select('font','Typeface',['Auto','Georgia','Arial','Impact','Courier New'])+field('color','Accent','color')+field('intensity','Motion intensity','range')}
+ <div class=row><button id=here>Start at playhead</button><button id=play>▶ Preview</button></div></div>
+ <div class=panel><small>OUTPUT</small><h3>Video settings</h3>${select('ratio','Aspect ratio',['9:16','1:1','16:9'])+select('length','Duration in seconds',[...new Set([15,20,24,30,p.length])].filter(n=>n<=p.analysis.duration))+select('resolution','Resolution (px) · 360 draft',[360,720,1080])+select('font','Typeface',['Auto','Georgia','Arial','Impact','Courier New'])+field('color','Accent','color')+field('intensity','Motion intensity','range')}
  <details id=typography><summary>Text & motion</summary>
  ${field('overlay','Headline')+select('align','Alignment',['left','center','right'])+field('textY','Vertical position','range')+field('textScale','Text size','range')+field('ink','Text color','color')+select('entrance','Headline animation',['Still','Fade','Rise'])+select('camera','Camera',['','locked','push','pull','left','right','rise'])+select('transition','Transition',['','cut','wipe','dissolve','flash'])+field('transitionMs','Transition duration (ms)','range')+select('setting','Environment',['automatic','rain','city','eclipse','concert','ridge','moon','neon','dawn','mist','fire',...reels.map(r=>r[0])])+select('atmosphere','Motion overlay',['Off','Aurora','Rain','Snow','Embers','Tunnel','Radar','Leaks'])+select('grade','Lighting',['Original','Sunset','Midnight'])}
  <label>My templates<select id=looks></select></label><div class=row><button id=storeLook>Save as template</button><button id=loadLook>Apply</button></div></details>
@@ -367,9 +452,11 @@ async function editor(){
  <button class=outline id=all>Export core campaign</button></div></div><div class=bar><h3>Timeline</h3><div class=row><button id=undo disabled>Undo</button><button id=redo disabled>Redo</button><button id=split>Split at playhead</button></div></div><div id=track></div><div id=lanes></div><h3>Storyboard</h3><div id=scenes></div></section>`)
  audio=$('audio');audio.src=url(p.song);await loadImages();if(!$('#preview'))return
  const cv=$('#preview'),scrub=$('#scrub'),a=audio; $('#wave').onclick=e=>a.currentTime=p.analysis.duration*e.offsetX/e.target.clientWidth
- function sync(){
+ function sync(reset=false){
+ const position=a.currentTime
  ;[cv.width,cv.height]=dimensions(450)
- scrub.max=Math.max(0,p.analysis.duration-p.length);scrub.value=p.start=Math.max(0,Math.min(p.start,+scrub.max));a.currentTime=p.start
+ scrub.max=Math.max(0,p.analysis.duration-p.length);scrub.value=p.start=Math.max(0,Math.min(p.start,+scrub.max));if($('#position'))$('#position').max=p.length
+ a.currentTime=reset||position<p.start||position>=p.start+p.length?p.start:position
  document.querySelectorAll('[data-f]').forEach(el=>{el.className=el.dataset.f===p.format?'active':'';el.onclick=()=>{if(el.dataset.f==='Lyric'&&!p.lines.length)return timing();p.format=el.dataset.f;sync();scenes();save()}})
  }
  for(const [id,min,max,value] of [['textScale',50,175,p.textScale],['transitionMs',50,1200,p.transitionMs]]){
@@ -379,7 +466,7 @@ async function editor(){
   el.value=value
  }
  for(const el of [$('#camera'),$('#transition')])el.options[0].textContent='Automatic'
- const look=['texture','particles','spectrum','mode','intro','pace','fixBackdrop','atmosphere','setting','style','anime','lyricStyle','font','color','intensity','textScale','ink','align','textY','camera','transition','transitionMs','grade','entrance']
+ const look=['arrangement','highlight','texture','particles','spectrum','mode','intro','pace','fixBackdrop','atmosphere','setting','style','anime','lyricStyle','font','color','intensity','textScale','ink','align','textY','camera','transition','transitionMs','grade','entrance']
  const presets=new Map(JSON.parse(localStorage.getItem('nexttrim.templates')||'[]'))
  const legacy=localStorage.getItem('nexttrim.look')
  if(legacy&&!presets.has('Saved look'))presets.set('Saved look',JSON.parse(legacy))
@@ -419,20 +506,31 @@ async function editor(){
   save()
  }
  const clips=()=>plan(p).map((scene,i)=>scene.clip||{source:i,weight:(scene.next-scene.at)/p.length})
- function applyTimeline(items){
+ const snapshot=()=>({items:p.timeline,time:a.currentTime})
+ function applyTimeline(items,time=a.currentTime){
   p.timeline=items
+  a.currentTime=time
   $('#undo').disabled=!undo.length
   $('#redo').disabled=!redo.length
   scenes()
+  cv.dispatchEvent(new Event('timelineedit'))
   save()
  }
- function change(items){
-  undo.push(p.timeline)
+ function change(items,focus){
+  undo.push(snapshot())
+  if(undo.length>50)undo.shift()
   redo.length=0
-  applyTimeline(items)
+  const scene=Number.isInteger(focus)&&plan({...p,timeline:items})[focus]
+  applyTimeline(items,scene?(scene.at+scene.next)/2:a.currentTime)
  }
- $('#undo').onclick=()=>{redo.push(p.timeline);applyTimeline(undo.pop())}
- $('#redo').onclick=()=>{undo.push(p.timeline);applyTimeline(redo.pop())}
+ function restore(from,to){
+  if(!from.length)return
+  to.push(snapshot())
+  const {items,time}=from.pop()
+  applyTimeline(items,Math.max(p.start,Math.min(time,p.start+p.length-.001)))
+ }
+ $('#undo').onclick=()=>restore(undo,redo)
+ $('#redo').onclick=()=>restore(redo,undo)
  $('#split').onclick=()=>{
   const time=a.currentTime
   const index=plan(p).findIndex(s=>time>s.at+.1&&time<s.next-.1)
@@ -446,14 +544,7 @@ async function editor(){
    images['scene'+image]=images[original]
   }
   items.splice(index,1,{...clip,weight},{...clip,image,weight:clip.weight-weight})
-  change(items)
- }
- $('#track').onclick=e=>{
-  const i=Number(e.target.dataset.move)
-  if(!Number.isInteger(i))return
-  const items=clips()
-  items.splice(i-1,0,items.splice(i,1)[0])
-  change(items)
+  change(items,index+1)
  }
  $('#track').onchange=e=>{
   const i=Number(e.target.dataset.trim)
@@ -464,7 +555,7 @@ async function editor(){
   items[i+1]={...items[i+1],weight:total-weight}
   change(items)
  }
- sync();scenes()
+ sync(true);scenes()
  bind(k=>{
   if(k==='style'&&p.style!=='Anime Cinematic'&&p.mode==='Atmospheric anime')p.mode='Hybrid montage'
  if(k==='ratio'||k==='length')sync()
@@ -473,43 +564,79 @@ async function editor(){
   if(k!=='intensity'&&!['textScale','textY','transitionMs','overlay','ink'].includes(k))scenes()
  })
  bindAssets()
- mountWorkspace({p,a,demo,images,save,toast,scenes,change,clips,generate,sync,editor,analyze,parse})
+ const followScene=mountWorkspace({p,a,demo,media,images,save,toast,scenes,change,clips,generate,sync,editor,analyze,parse})
  const workspace=$('.edit')
  let timer
- workspace.onchange=event=>{
-  if(event.target.closest('#layers'))return
-  if(event.target.type==="file")return
-  scenes()
+ function scheduleSave(){
+  const project=p
   clearTimeout(timer)
-  timer=setTimeout(()=>{if(workspace.isConnected&&!busy)save()},550)
+  flushEdit=()=>{
+   clearTimeout(timer)
+   flushEdit=null
+   return save(project).then(()=>true,()=>{toast('Could not save edits. Check browser storage and select Save again.');return false})
+  }
+  timer=setTimeout(flushEdit,550)
  }
- $('#save').onclick=async()=>{await save();toast('Saved to My Projects')}
+ workspace.addEventListener('input',event=>{
+  if(event.target.matches('[data-key],.projectName input,#endCard'))scheduleSave()
+ })
+ workspace.onchange=event=>{
+  if(event.target.closest('#layers,#track,#browserTools'))return
+  if(event.target.matches('input[type=file],#position'))return
+  scenes()
+  scheduleSave()
+ }
+ $('#save').onclick=async()=>{try{await save();toast('Saved to My Projects')}catch{toast('Save failed. Check browser storage and try again.')}}
  $('#direct').onclick=direction;$('#results').onclick=results
  $('#timing').onclick=timing
- $('#suggest').onclick=()=>{p.start=p.length===30?p.analysis.start30:p.analysis.start;sync();scenes();save()}
+ $('#suggest').onclick=()=>{p.start=p.length===30?p.analysis.start30:p.analysis.start;sync(true);scenes();save()}
  $('#here').onclick=()=>{p.start=a.currentTime;sync();scenes();save()}
  scrub.oninput=()=>{p.start=+scrub.value;a.currentTime=p.start}
- $('#play').onclick=()=>{if(!a.paused)return a.pause();a.currentTime=p.start;a.play()}
+ $('#play').onclick=()=>{
+  if(!a.paused)return a.pause()
+  if(a.currentTime<p.start||a.currentTime>=p.start+p.length-.01)a.currentTime=p.start
+  a.play().catch(e=>{if(e.name!=='AbortError')toast('Cannot play audio. Try another track.')})
+ }
  a.onplay=()=>{if(cv.isConnected)$('#play').textContent='Ⅱ Pause'}
- a.onpause=()=>{if(cv.isConnected)$('#play').textContent='▶ Play excerpt'}
+ a.onpause=()=>{if(cv.isConnected)$('#play').textContent='▶ Preview'}
+ a.onended=()=>{if(!dialog.open&&cv.isConnected)a.currentTime=p.start}
  $('#export').onclick=()=>render([p.format]);$('#all').onclick=()=>render(formats.slice(0,3))
  let last=0
  function tick(now){
  if(!busy&&now-last>(a.paused?78:32)){
  last=now
  let t=a.currentTime
- if(t>=p.start+p.length&&!a.paused&&!dialog.open){a.pause();a.currentTime=t=p.start}
+ if(!dialog.open){
+  if(t>=p.start+p.length&&!a.paused){a.pause();a.currentTime=t=p.start}
+  if(t<p.start||t>=p.start+p.length)a.currentTime=t=Math.max(p.start,Math.min(t,p.start+p.length-.001))
+  a.volume=(p.volume??100)/100*fadeLevel(p,t-p.start)
+  followScene(t)
+ }
+ if(dialog.open)a.volume=(p.volume??100)/100
  const v=images.footage
- if(v&&(p.format==='Cinematic'||p.style==='Anime Cinematic')&&!v.seeking){
+ if(v&&(p.arrangement||p.format==='Cinematic'||p.style==='Anime Cinematic')&&!v.seeking){
   const target=sourceTime(v,p,t)
   if(Math.abs(v.currentTime-target)>.032)v.currentTime=target
  }
+ syncClip(p,t)
  syncLayers(p,images,t-p.start,!a.paused)
  draw(cv,p,t,images)
  $('#track').style.setProperty('--cursor',Math.max(0,Math.min(100,(t-p.start)/p.length*100))+'%')
  const wave=p.analysis.waveform
  waveform(wave.slice(Math.floor(p.start*wave.length/p.analysis.duration),Math.ceil((p.start+p.length)*wave.length/p.analysis.duration)),(t-p.start)/p.length)
- $('#clock').textContent=t.toFixed(2)+'s · Cut '+p.start.toFixed(2)+' – '+(p.start+p.length).toFixed(2)+'s'
+ if(p.arrangement){
+  const ctx=$('#wave').getContext('2d')
+  ctx.fillStyle='#fff9e3'
+  for(const beat of p.analysis.beats){
+   const x=1200*(beat+(p.beatOffset||0)/1000-p.start)/p.length
+   if(x>=0&&x<1200)ctx.fillRect(x,0,1.5,8)
+  }
+ }
+ $('#clock').textContent='Cut '+p.start.toFixed(1)+' – '+(p.start+p.length).toFixed(1)+'s'
+ if(!dialog.open){
+  $('#position').value=t-p.start
+  $('#counter').textContent=(t-p.start).toFixed(1)+' / '+p.length.toFixed(1)+'s'
+ }
  if($('#stamp'))$('#stamp').textContent=t.toFixed(2)+' s'
  }
  raf=requestAnimationFrame(tick)
@@ -517,12 +644,22 @@ async function editor(){
  await save()
 }
 function timing(){
- if(!p.lines.length){document.querySelector('#addWords').click();return}
- modal.innerHTML=`<h3>Lyric timing · seconds</h3><p>${/\[\d+:/.test(p.lyrics)?'LRC timestamps':'Approximate timing'} · Adjust start and end. Set marks a line start. Select words to accent them, or use the playhead to time a word.</p>
+ if(dialog.open)return
+ const returnTime=audio.currentTime
+ audio.pause()
+ if(!p.lines.length){$('#timing').dispatchEvent(new Event('addwords'));return}
+ modal.innerHTML=`<h3>Edit lyrics · seconds</h3><p>${/\[\d+:/.test(p.lyrics)?'LRC timestamps':'Approximate timing'} · Set starts the line at the playhead. Tap a word to highlight it.</p>
  <div class=row><button id=toggle>Play / pause</button><code id=stamp></code></div><input type=range min=0 max=${p.analysis.duration} value=${audio.currentTime} step=.01 id=seek aria-label="Seek song">
  <div class=timing>Line <div>Start</div><div>End</div></div>${p.lines.map((r,i)=>`<div class=timing><input value="${esc(r.text)}"><input type=number min=0 step=.01 value=${r.start}><input type=number min=0 step=.01 value=${r.end}><button>Set</button></div>`).join('')}`
  $('#toggle').onclick=()=>audio.paused?audio.play():audio.pause();$('#seek').oninput=e=>audio.currentTime=e.target.value
- modal.querySelectorAll('.timing').forEach((row,n)=>{
+ const rows=[...modal.querySelectorAll('.timing')].slice(1)
+ const selectLine=i=>rows.forEach((r,n)=>r.classList.toggle('currentLine',i===n))
+ const selected=p.lines.findLastIndex(l=>returnTime>=l.start&&returnTime<l.end)
+ selectLine(selected)
+ rows.forEach((row,i)=>{
+  const n=i+1
+  row.onfocusin=()=>selectLine(i)
+  row.querySelectorAll('input').forEach((input,k)=>input.setAttribute('aria-label',['Line','Start','End'][k]+' '+n))
  if(!n)return
  const [text,start,end,btn]=row.children,r=p.lines[n-1]
  const cues=document.createElement('div')
@@ -569,12 +706,16 @@ function timing(){
  start.onchange=end.onchange=()=>{start.value=r.start;end.value=r.end}
  btn.onclick=()=>{start.value=+audio.currentTime.toFixed(2);setTime();start.value=r.start;end.value=r.end}
  })
- dialog.onclose=()=>{const prior=parse(p.lyrics,p.analysis.duration);if(p.lines.some((l,i)=>l.text!==prior[i]?.text)){p.lyrics=p.lines.map(l=>l.text).join('\n');p.original=p.lyrics;p.lyricPermission=false;p.transcriptReviewed=false;p.pack=null}p.lines=[...p.lines];modal.innerHTML='';audio.pause();audio.currentTime=p.start;dialog.onclose=null;scenes();save()}
+ dialog.onclose=()=>{const prior=parse(p.lyrics,p.analysis.duration);if(p.lines.some((l,i)=>l.text!==prior[i]?.text)){p.lyrics=p.lines.map(l=>l.text).join('\n');p.original=p.lyrics;p.lyricSource??='Your draft';p.lyricPermission=false;p.transcriptReviewed=false;p.pack=null}p.lines=[...p.lines];modal.innerHTML='';audio.pause();audio.currentTime=returnTime;dialog.onclose=null;scenes();save()}
  dialog.showModal()
+ rows[selected]?.scrollIntoView({block:'nearest'})
 }
 async function post(path,body){
- const res=await fetch(path,{method:'POST',body})
- if(!res.ok)throw Error((await res.json()).error||'Request failed')
+ const res=await fetch(path,{method:'POST',body,signal:AbortSignal.timeout(150000)})
+ if(!res.ok){
+  const data=await res.json().catch(()=>null)
+  throw Error(data?.error||'Request failed ('+res.status+'). Please retry.')
+ }
  return res
 }
 const renderFiles=new WeakMap()
@@ -607,7 +748,7 @@ async function render(list,force=false){
   })
   if(!list.length)return results()
  }
- busy=true;audio.pause();for(const asset of Object.values(images))asset.pause?.();let id,ticket,stop=false
+ busy=true;$('#export').disabled=$('#all').disabled=true;audio.pause();for(const asset of Object.values(images))asset.pause?.();let id,ticket,stop=false
  modal.innerHTML='<h3></h3><canvas id="encoding" width=320 height=180></canvas><progress></progress><p>Keep this tab open while encoding.</p><button>Cancel export</button><button id="writeCopy">Edit campaign text while exporting</button><div id="writing" hidden><label>Description<textarea rows=5></textarea></label><label>Instagram caption<textarea rows=4></textarea></label></div>'
  $('dialog form').hidden=true;modal.querySelector('button').onclick=()=>stop=true;dialog.oncancel=e=>{e.preventDefault();stop=true};dialog.showModal()
  $('#writeCopy').onclick=()=>{
@@ -640,7 +781,7 @@ async function render(list,force=false){
  }
  if(stop)throw Error('Export cancelled')
  modal.querySelector('h3').textContent='Rendering '+format+' · '+(j+1)+' / '+list.length
- id=(await (await post('/begin?'+new URLSearchParams({width,height,start:mix.start,length,ticket}),mix.song)).json()).id
+ id=(await (await post('/begin?'+new URLSearchParams({width,height,start:mix.start,length,ticket,customFade:p.fadeOut?1:0}),mix.song)).json()).id
  ticket=null
  const project={...p,format}
  const hasVideoLayers=p.layers?.some(l=>l.kind==='video')
@@ -656,7 +797,8 @@ async function render(list,force=false){
  for(let i=0;i<N;i++){
  if(stop)throw Error('Export cancelled')
  const t=start+i/30,v=images.footage
- if(v&&(format==='Cinematic'||p.style==='Anime Cinematic'))await seek(v,sourceTime(v,p,t))
+ if(v&&(p.arrangement||format==='Cinematic'||p.style==='Anime Cinematic'))await seek(v,sourceTime(v,p,t))
+ await syncClip(project,t,true)
  if(hasVideoLayers)await syncLayers(p,images,t-start,false,true)
  draw(cv,project,t,images)
  // toBlob snapshots at invocation. Keep at most three uncompressed frames outstanding.
@@ -681,14 +823,16 @@ async function render(list,force=false){
  if(stop)throw Error('Export cancelled')
  modal.querySelector('h3').textContent='Encoding and checking MP4…'
  const file=await (await post('/finish?id='+id)).blob();id=null
+ if(stop)throw Error('Export cancelled')
+ if(!file.size||file.type!=='video/mp4')throw Error('Invalid MP4 response')
  completed.set(file,exportKey(format))
  p.exports[format]={file,width,height,length,previous:p.exports[format]?.file,cuts:plan(project).map(s=>s.at-start)}
  p.pendingExport=j+1<list.length?{formats:list.slice(j+1),started:Date.now()}:null
  await save()
  }
  dialog.close();results()
- }catch(e){if(stop){p.pendingExport=null;await save().catch(()=>{})}if(ticket)await post('/queue?leave&id='+ticket).catch(()=>{});if(id)await post('/cancel?id='+id).catch(()=>{});toast(e.message)}
- finally{busy=false;dialog.close();dialog.oncancel=null;$('dialog form').hidden=false;modal.innerHTML=''}
+ }catch(e){if(stop){p.pendingExport=null;await save().catch(()=>{})}if(ticket)await post('/queue?leave&id='+ticket).catch(()=>{});if(id)await post('/cancel?id='+id).catch(()=>{});toast(stop?'Export cancelled':(e.message||'Export failed')+' · Select Export MP4 to retry.')}
+ finally{busy=false;if($('#export'))$('#export').disabled=$('#all').disabled=false;dialog.close();dialog.oncancel=null;$('dialog form').hidden=false;modal.innerHTML=''}
 }
 function offline(){
  const {title:t,artist:a,genre:g,mood:m,date,link}=p,by=a?' by '+a:'',song=t+by
@@ -789,6 +933,7 @@ function results(){
  main.querySelectorAll('[data-edit],[data-redo]').forEach(b=>b.onclick=async()=>{p.format=b.dataset.edit||b.dataset.redo;await editor();if(b.dataset.redo)render([p.format],true)})
 }
 async function projects(){
+ if(flushEdit&&!await flushEdit())return
  const rows=(await store('getAll')).sort((a,b)=>(b.updated||0)-(a.updated||0))
  screen(`<section class="page projects"><small>ON THIS DEVICE</small><h2>My Projects</h2>${rows.length?'':'<p>Save a song in the studio to find it here.</p>'}${rows.map(r=>`<div class="project bar"><strong>${esc(r.title)} · ${esc(r.artist)}</strong><div class=row><button>Open</button><button>Rename</button><button>Delete</button><button>Duplicate</button></div></div>`).join('')}<button class=primary data-go=create>Create project ↗</button></section>`)
  main.querySelectorAll('.project').forEach((row,i)=>{
@@ -872,7 +1017,7 @@ async function browse(section){
  else if(item.footage){
  const video=await media('footage',item.footage)
  p.shots=await inspect(video);p.media.footage=item.footage;p.format='Cinematic'
- }else{Object.assign(p,item);if(item.format)p.selectedTemplate=true}
+ }else{if(item.format)p.arrangement=null;Object.assign(p,item);if(item.format)p.selectedTemplate=true}
  if(p.song)return editor()
  create();toast('Added to your draft. Choose a song.')
  }})
@@ -900,7 +1045,7 @@ function scenes(){
  block.style.flexGrow=scene.next-scene.at
  const next=shots[i+1]
  block.innerHTML='<button class="jump">'+(i+1)+' · '+(scene.next-scene.at).toFixed(1)+'s</button>'
- if(i)block.innerHTML+='<button data-move="'+i+'" aria-label="Move scene left">←</button>'
+
  if(next)block.innerHTML+='<input title="Drag to change the scene boundary" aria-label="Trim boundary '+(i+1)+'" type=range min=5 max=95 data-trim="'+i+'" value="'+100*(scene.next-scene.at)/(next.next-scene.at)+'">'
  block.querySelector('.jump').onclick=()=>audio.currentTime=(scene.at+scene.next)/2
  track.append(block)
@@ -926,10 +1071,11 @@ function scenes(){
  }
  card.querySelector('input').onchange=async e=>{
  const f=e.target.files[0]
- if(!f||f.size>15*1048576)return toast('Select an image up to 15 MB.')
- const img=await media(key,f)
- if(!card.isConnected)return
- p.media[key]=f;images[key]=img;if(p.timeline)p.timeline=p.timeline.map((c,n)=>i===n?{...c,ignoreImage:false}:c);audio.currentTime=time;scenes();save()
+ if(!f||!['image/jpeg','image/png','image/webp'].includes(f.type)||!f.size||f.size>15*1048576)return toast('Select a JPG, PNG or WebP image up to 15 MB.')
+ let img
+ try{img=await media(key,f)}catch{e.target.value='';return toast('Cannot read this image. Try another JPG, PNG or WebP.')}
+ if(!card.isConnected||busy)return
+ p.media[key]=f;images[key]=img;if(p.timeline)p.timeline=p.timeline.map((c,n)=>i===n?{...c,visual:null,ignoreImage:false}:c);audio.currentTime=time;scenes();save();toast('Scene image updated')
  }
  })
 }
@@ -945,7 +1091,7 @@ document.onclick=async e=>{
  case 'projects':projects();break
  case 'home':home();break
  case 'edit':create();break
- case 'studio':if(p?.song){editor();break}
+ case 'studio':if(!p?.song)p=await demo();editor();break
  case 'create':p=fresh();images={};create();break
  }
 }

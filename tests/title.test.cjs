@@ -36,6 +36,13 @@ process.env.FREE_ACCOUNT_CONFIRMED='false'
   await p.click('#editVideoTitle [type=button]')
   await p.waitForFunction(()=>!document.querySelector('#preview').titleAreas.length)
   console.log('PASS edit, redraw, reopen and hide',width)
+  await p.click('#editText')
+  await p.fill('#overlay','Saved immediately')
+  await p.evaluate(()=>document.querySelector('header [data-go=projects]').click())
+  await p.click('.project button:has-text("Open")')
+  await p.waitForSelector('#preview')
+  assert.equal(await p.inputValue('#overlay'),'Saved immediately')
+  console.log('PASS immediate project reopen',width)
   await p.close()
  }
  await browser.close()

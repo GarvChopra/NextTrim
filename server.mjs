@@ -240,7 +240,7 @@ async function begin(req,q){
     const proc=j.proc=spawn('ffmpeg',['-v','error','-nostdin','-ss',String(start),...inputs,
       '-f','mjpeg','-framerate','30','-threads','2','-i','pipe:0','-map','1:v:0','-map','0:a:0','-map_metadata','-1',
       '-t',String(length),'-c:v','libx264','-threads','4','-preset','veryfast','-crf','18','-pix_fmt','yuv420p',
-      '-r','30','-c:a','aac','-b:a','192k','-ar','48000','-ac','2','-af','afade=t=out:st='+Math.max(0,length-.35)+':d=0.35',
+      '-r','30','-c:a','aac','-b:a','192k','-ar','48000','-ac','2','-af',q.get('customFade')==='1'?'anull':'afade=t=out:st='+Math.max(0,length-.35)+':d=0.35',
       '-movflags','+faststart',j.output],{windowsHide:true,stdio:['pipe','ignore','pipe']})
     proc.stderr.resume()
     proc.stdin.on('error',()=>{j.failed=true})
@@ -308,12 +308,12 @@ http.createServer(async(req,res)=>{
     else if(['/frame','/finish','/cancel'].includes(path))result=await handleJob(req,res,path,q)
     else if(path==='/ai'||path==='/idea'){
       limit('ai:'+client(req),6,60000)
-      limit('total',60,3600000)
+      const spend=()=>limit('total',60,3600000)
       const raw=await body(req,path==='/ai'?64000:8192)
       let input
       try{input=JSON.parse(raw.toString())}catch{requireOK(false,'Invalid JSON')}
       try{
-        const response=await (path==='/ai'?campaign(input):idea(input))
+        const response=await (path==='/ai'?campaign(input,spend):idea(input,spend))
         result={...response}
         delete result.provider
       }catch(error){

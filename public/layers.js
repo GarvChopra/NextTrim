@@ -137,20 +137,32 @@ export async function syncLayers(project,media,elapsed,playing,rendering=false){
  if(seeks.length)await Promise.all(seeks)
 }
 
+export function fadeLevel(p,elapsed){
+ const up=Math.min(p.length/2,p.fadeIn||0),down=Math.min(p.length/2,p.fadeOut||.35)
+ return Math.max(0,Math.min(1,up?elapsed/up:1,(p.length-elapsed)/down))
+}
 export async function soundtrack(p){
  const extras=(p.layers||[]).filter(l=>l.kind==='audio'&&!l.hidden&&l.start<p.length)
- if(!extras.length&&(p.volume??100)===100)return {song:p.song,start:p.start}
+ if(!p.fadeIn&&!p.fadeOut&&!extras.length&&(p.volume??100)===100)return {song:p.song,start:p.start}
  const rate=44100
  const ctx=new OfflineAudioContext(2,Math.ceil(rate*p.length),rate)
- async function add(blob,volume,start,offset,duration){
+ async function add(blob,volume,start,offset,duration,main=false){
   const source=ctx.createBufferSource()
   source.buffer=await ctx.decodeAudioData(await blob.arrayBuffer())
   const gain=ctx.createGain()
   gain.gain.value=volume/100
+  if(main&&p.fadeIn){
+   gain.gain.setValueAtTime(0,0)
+   gain.gain.linearRampToValueAtTime(volume/100,Math.min(duration/2,p.fadeIn))
+  }
+  if(main&&p.fadeOut){
+   gain.gain.setValueAtTime(volume/100,duration-Math.min(duration/2,p.fadeOut))
+   gain.gain.linearRampToValueAtTime(0,duration)
+  }
   source.connect(gain).connect(ctx.destination)
   source.start(start,offset,duration)
  }
- await add(p.song,p.volume??100,0,p.start,p.length)
+ await add(p.song,p.volume??100,0,p.start,p.length,true)
  for(const l of extras)await add(l.file,l.volume,l.start,0,l.end-l.start)
  const mix=await ctx.startRendering()
  const bytes=new ArrayBuffer(44+mix.length*4)
@@ -179,6 +191,15 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
  let index=p.layers.length-1
  const history=[],future=[]
  host.importLayer=(kind,file)=>add(kind,file)
+ host.removeLayer=id=>{
+  const n=p.layers.findIndex(l=>l.id===id)
+  if(n<0)return
+  remember()
+  media[id]?.pause?.()
+  p.layers.splice(n,1)
+  index=p.layers.length-1
+  render();persist()
+ }
  const snapshot=()=>p.layers.map(layer=>({...layer}))
  function remember(){
   history.push(snapshot())
@@ -216,6 +237,7 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
     el.type='range'
     ;[el.min,el.max,el.step]=options
    }else el.type=options
+   if(obj===p)el.ariaLabel=title
    el.value=obj[key]
    el.onfocus=()=>{if(obj!==p)remember()}
    el.oninput=()=>{
@@ -223,7 +245,7 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
     if(key==='start'&&value>=obj.end||key==='end'&&value<=obj.start){el.value=obj[key];return}
     obj[key]=value
     if(key==='start'||key==='end')label.firstChild.textContent=title+' '+value+'s'
-    if(obj===p)audio.volume=value/100
+    if(obj===p){audio.volume=value/100;const level=document.querySelector('#mix-volume');if(level)level.value=value}
    }
    el.onchange=()=>{persist();if(['start','end','text'].includes(key))render()}
    label.append(el)
@@ -322,13 +344,7 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
    p.layers.splice(index-1,0,p.layers.splice(index,1)[0])
    index--;render();persist()
   }).disabled=index===0
-  action('Remove',()=>{
-   remember()
-   media[l.id]?.pause?.()
-   p.layers.splice(index,1)
-   index=p.layers.length-1
-   render();persist()
-  })
+  action('Remove',()=>host.removeLayer(l.id))
   control(l,'start','In',[0,p.length,.05])
   control(l,'end','Out',[0,p.length,.05])
   if(l.kind==='audio')control(l,'volume','Track volume',[0,100,1])

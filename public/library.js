@@ -1,3 +1,4 @@
+import {score,starts} from './storyframe.js'
 import {reel,reels,modes} from './reels.js'
 import {waves} from './waves.js'
 import {catalog} from './catalog.js'
@@ -54,7 +55,7 @@ export const templates=[
  ['Street type','Hip-hop','Bold','Experimental typography','Audio','neon','Kinetic','Action',{font:'Impact',transition:'cut',grade:'Midnight'}],
  ['Analog letter','Indie lyrics','Warm','Vintage film','Lyric','mist','Atmospheric','Lo-fi',{camera:'right',font:'Courier New',ratio:'1:1'}],
  ['Gallery','Modern commercial','Tender','Minimal editorial','Release','dawn','Editorial','Romantic',{transition:'wipe',font:'Arial',camera:'rise',intensity:26}]
-,['Whiteout','Winter ballad','Tender','Anime Cinematic','Lyric','moon','Atmospheric','Melancholic',{atmosphere:'Snow',setting:'moon',camera:'pull',transition:'dissolve'}],
+,['Whiteout','Winter ballad','Tender','Anime Cinematic','Lyric','moon','Atmospheric','Melancholic',{particles:'Snow',setting:'moon',camera:'pull',transition:'dissolve'}],
  ['Northern lights','Landscape trailer','Dreamy','Cinematic','Cinematic','ridge','Editorial','Atmospheric',{atmosphere:'Aurora',setting:'ridge',camera:'rise',ratio:'16:9'}],
  ['Portal','Club visualizer','Energetic','Futuristic','Audio','eclipse','Kinetic','Cyberpunk',{atmosphere:'Tunnel',setting:'eclipse',transition:'flash',ratio:'1:1'}],
  ['Late summer','Retro release','Warm','Vintage film','Release','dawn','Editorial','Romantic',{atmosphere:'Leaks',setting:'dawn',camera:'left',font:'Georgia'}],
@@ -63,6 +64,9 @@ export const templates=[
 for(const [i,mode] of modes.entries()){
  const base=templates[[2,3,17,1,0,4,16][i]]
  templates.push({...base,id:'route-'+i,title:mode,genre:'Collections',options:{...base.options,setting:'automatic',mode,format:['Audio','Cinematic','Audio','Release','Lyric','Audio','Cinematic'][i],pace:['Fast','Slow','Fast','Balanced','Slow','Fast','Balanced'][i],intro:['Lyric','Automatic','Title','Sleeve','Lyric','Automatic','Title'][i]}})
+}
+for(const [format,label] of [...starts,['Cinematic','Cinematic teaser']]){
+ templates.push({id:'t-sleeve-'+format,title:'Sleeve · '+label,genre:'Collections',mood:'Editorial',art:'dawn',options:score(format)})
 }
 export const data={music:tracks,visuals,templates}
 const read=k=>{try{return JSON.parse(localStorage.getItem('promocut.'+k))||[]}catch{return []}}
@@ -99,14 +103,16 @@ export async function marketplace({main,choose,hasSong,section}){
  let tab='music',view='All',recent=read('used'),saved=new Set(read('favorites')),raf,playing,serial=0
  const mini=$('#mini'),deck=mini.querySelector('audio')
  let group='All',hover=0
- mini.querySelector('button').onclick=()=>{deck.pause();deck.removeAttribute('src');mini.hidden=true}
+ mini.querySelector('button').onclick=()=>{deck.pause();deck.removeAttribute('src');deck.load();mini.hidden=true}
  function listen(a){
   mini.hidden=false
   mini.querySelector('img').src='/'+a.art+'.jpg'
   mini.querySelector('strong').textContent=a.title
   mini.querySelector('.mini-artist').textContent=a.artist
   if(deck.getAttribute('src')!=='/'+a.src)deck.src='/'+a.src
-  deck.play().catch(()=>{})
+  deck.play().catch(error=>{
+   if(error.name!=='AbortError'&&deck.getAttribute('src')==='/'+a.src)$('.lib-note').textContent='Unable to play '+a.title+'. Try another track or retry.'
+  })
  }
  const get=id=>data[tab].find(a=>a.id===id)
  function stop(){
@@ -138,9 +144,10 @@ export async function marketplace({main,choose,hasSong,section}){
   if(view==='Featured')all=all.slice(0,4)
   if(view==='New')all=all.slice(-4).reverse()
   if(view==='Saved')all=all.filter(a=>saved.has(a.id))
-  if(view==='Recent')all=recent.map(get).filter(Boolean)
+  if(view==='Recent')all=recent.map(get).filter(a=>all.includes(a))
   all=all.filter(a=>(!cat.value||a.genre===cat.value||a.tags?.split(' ').includes(cat.value))&&(!mood.value||mood.value===a.mood)&&[a.title,a.genre,a.tags,a.artist,a.mood,a.options?.style].join(' ').toLowerCase().includes(query.value.trim().toLowerCase()))
   const sort=$('#lib-sort')
+  if(tab!=='music'&&sort.value==='duration')sort.value='title'
   sort.options[2].disabled=tab!=='music'
   if(sort.value==='title')all.sort((a,b)=>a.title.localeCompare(b.title))
   if(sort.value==='duration'&&tab==='music')all.sort((a,b)=>b.duration-a.duration)
@@ -191,6 +198,8 @@ export async function marketplace({main,choose,hasSong,section}){
    media.innerHTML='<canvas width="360" height="640"></canvas><audio controls src="/demo.wav"></audio>'
    playing=media.querySelector('audio')
    const cv=media.querySelector('canvas'),projectData={...project,...a.options}
+   if(a.options.ratio==='16:9'){cv.width=640;cv.height=360}
+   else if(a.options.ratio==='1:1')cv.height=cv.width
    let prev=-100
    const tick=t=>{
     if(serial!==token)return
@@ -237,7 +246,8 @@ export async function marketplace({main,choose,hasSong,section}){
   el.onpointerleave=()=>{active=false;cancelAnimationFrame(hover);video?.pause();el.querySelector('.hoverFilm')?.remove()}
   if(video)return video.play().catch(()=>{})
   if(!a.loop&&!a.options&&!a.fx)return
-  const sample=a.options?await example():null
+  let sample
+  try{sample=a.options?await example():null}catch{return}
   if(!active||!el.isConnected)return
   const cv=document.createElement('canvas')
   cv.width=360;cv.height=266;cv.className='hoverFilm'
@@ -274,7 +284,7 @@ export async function marketplace({main,choose,hasSong,section}){
    stop();const token=serial
    for(const b of root.querySelectorAll('button'))b.disabled=true
    $('.lib-note').textContent='Preparing '+title+'…'
-   const payload=a.loop?{setting:a.loop,fixBackdrop:true}:a.fx?{atmosphere:a.fx}:artist?{title,artist,credit:a.credit,genre,mood,tempo:a.bpm,lyrics:a.lyrics||'',song:await asset(a.src),cover:await asset(a.art+'.jpg')}:a.options?{...a.options}:{[a.video?'footage':'background']:await asset(a.src)}
+   const payload=a.loop?{setting:a.loop,fixBackdrop:true}:a.fx?(['Snow','Embers'].includes(a.fx)?{particles:a.fx}:{atmosphere:a.fx}):artist?{title,artist,credit:a.credit,genre,mood,tempo:a.bpm,lyrics:a.lyrics||'',song:await asset(a.src),cover:await asset(a.art+'.jpg')}:a.options?{...a.options}:{[a.video?'footage':'background']:await asset(a.src)}
    if(!root.isConnected||serial!==token)return
    await choose(payload)
    recent=[key,...recent.filter(x=>x!==key)].slice(0,20);write('used',recent)

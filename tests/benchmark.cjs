@@ -11,7 +11,9 @@ for(const [seconds,px] of [[15,720],[15,1080],[30,720],[30,1080]]){
  p.on('pageerror',e=>console.error(e.message))
  await p.goto('http://127.0.0.1:4284')
  await p.click('footer [data-go=demo]')
+ await p.click('#exportSettingsLink')
  await p.selectOption('#resolution',String(px))
+ await p.click('#cutTiming summary')
  await p.selectOption('#length',String(seconds))
  await p.click('#moreOptions summary')
  await p.selectOption('#style','Anime Cinematic')
@@ -19,7 +21,7 @@ for(const [seconds,px] of [[15,720],[15,1080],[30,720],[30,1080]]){
  await p.click('#typography summary')
  await p.fill('#overlay','SORA VALE')
  await p.evaluate(()=>scrollTo(0,0))
- await p.click('#stack summary')
+ await p.click('[data-tool=layers]')
  await p.click('#layers button:has-text("Text")')
  for(const [k,f] of [['audio','arc.mp3'],['image','moon.jpg'],['video','dust.mp4']]){
  const [chooser]=await Promise.all([p.waitForEvent('filechooser'),p.click('#layers button:has-text("+ '+k+'")')])
