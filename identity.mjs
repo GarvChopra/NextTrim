@@ -6,21 +6,39 @@ import {existsSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import nodemailer from 'nodemailer'
 
-export function smtpConfig(env){
- const url=env.SMTP_URL?.trim()
- const from=env.SMTP_FROM?.trim()
- if(!url || !from || !/^smtps?:\/\//i.test(url) || /[\r\n]/.test(url+from) ||
-    /^SMTP_FROM\s*=/i.test(from) || !from.includes('@'))return null
- try{
-  if(!new URL(url).hostname)return null
-  return {url,from}
- }catch{return null}
+function setting(value){
+ return value?.trim().replace(/^(['"])(.*)\1$/, '$2').trim() || ''
+}
+
+export function smtpConfig(env,issues=[]){
+ const url=setting(env.SMTP_URL)
+ const from=setting(env.SMTP_FROM)
+ const parsed=URL.parse(url)
+ const validUrl=/^smtps?:\/\//i.test(url) && parsed?.hostname && !/[\r\n]/.test(url)
+ const validFrom=from.includes('@') && !/^SMTP_FROM\s*=/i.test(from) && !/[\r\n]/.test(from)
+ if(!validUrl)issues.push(url?'SMTP_URL invalid format':'SMTP_URL missing')
+ if(!validFrom)issues.push(from?'SMTP_FROM invalid format':'SMTP_FROM missing')
+ return validUrl && validFrom ? {url,from} : null
+}
+
+export function renderIssues(env){
+ const issues=[]
+ if(!env.SUPABASE_DB_URL?.trim() && !env.NEXTTRIM_DATA_DIR?.trim())issues.push('SUPABASE_DB_URL or NEXTTRIM_DATA_DIR missing')
+ const origin=setting(env.NEXTTRIM_ORIGIN).replace(/\/+$/,'')
+ const parsed=URL.parse(origin)
+ if(parsed?.protocol!=='https:' || parsed.origin!==origin){
+  issues.push(origin?'NEXTTRIM_ORIGIN must be an HTTPS origin':'NEXTTRIM_ORIGIN missing')
+ }
+ if(!env.BETTER_AUTH_SECRET)issues.push('BETTER_AUTH_SECRET missing')
+ else if(env.BETTER_AUTH_SECRET.length<32)issues.push('BETTER_AUTH_SECRET too short')
+ smtpConfig(env,issues)
+ return issues
 }
 
 export async function identity(db,dir,port,erase){
  const env=process.env
  const production=!!env.RENDER_EXTERNAL_HOSTNAME||env.NODE_ENV==='production'
- const baseURL=env.NEXTTRIM_ORIGIN||'http://127.0.0.1:'+port
+ const baseURL=setting(env.NEXTTRIM_ORIGIN).replace(/\/+$/,'')||'http://127.0.0.1:'+port
  const local=!production&&/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(baseURL)
  const outbox=local&&env.NEXTTRIM_LOCAL_MAIL==='1'
  const config=smtpConfig(env)

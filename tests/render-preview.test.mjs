@@ -7,7 +7,16 @@ import {mkdtempSync,readdirSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {smtpConfig} from '../identity.mjs'
+import {smtpConfig,renderIssues} from '../identity.mjs'
+
+test('Render reports only the failing settings and accepts quoted values',()=>{
+ const env={SUPABASE_DB_URL:'configured',NEXTTRIM_ORIGIN:' "https://nexttrim.in/" ',
+  BETTER_AUTH_SECRET:crypto.randomUUID(),SMTP_URL:'"smtps://resend:example@smtp.resend.com:2465"',
+  SMTP_FROM:' "NextTrim <sender@example.org>" '}
+ assert.deepEqual(renderIssues(env),[])
+ assert.equal(smtpConfig(env).from,'NextTrim <sender@example.org>')
+ assert.deepEqual(renderIssues({...env,SMTP_FROM:'',BETTER_AUTH_SECRET:'short'}),['BETTER_AUTH_SECRET too short','SMTP_FROM missing'])
+})
 
 test('Render accepts separate SMTP values and rejects pasted assignments',()=>{
  const url='smtps://resend:example@smtp.resend.com:2465'
@@ -35,7 +44,7 @@ test('malformed mail settings start preview without logging the credential',{tim
  }
  assert.equal((await (await fetch('http://127.0.0.1:4489/health')).json()).previewOnly,true)
  assert.ok(!logs.includes(marker))
- assert.match(logs,/Set SMTP_URL and SMTP_FROM separately/)
+ assert.match(logs,/Configuration issues: SMTP_URL invalid format/)
 })
 
 test('Render without storage serves previews and blocks account operations', {timeout:30000}, async t=>{

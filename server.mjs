@@ -1,5 +1,5 @@
 import {accounts,accountPlans,number} from './accounts.mjs'
-import {smtpConfig} from './identity.mjs'
+import {renderIssues} from './identity.mjs'
 import {copyFile,unlink} from 'node:fs/promises'
 import http from 'node:http'
 import {readFile, writeFile, mkdtemp, rm, stat, statfs} from 'node:fs/promises'
@@ -17,13 +17,11 @@ const root=fileURLToPath(new URL('.',import.meta.url))
 if(existsSync(join(root,'.env'))) process.loadEnvFile(join(root,'.env'))
 const port=Number(process.env.PROMOCUT_PORT||process.env.PORT||4180)
 const renderHost=process.env.RENDER_EXTERNAL_HOSTNAME
-const hasStorage=Boolean(process.env.SUPABASE_DB_URL || process.env.NEXTTRIM_DATA_DIR)
-const mailConfigured=Boolean(smtpConfig(process.env))
-if(renderHost && !mailConfigured)console.warn('Set SMTP_URL and SMTP_FROM separately. Paste only the value in each field.')
-const hasLogin=process.env.NEXTTRIM_ORIGIN?.startsWith('https://') && process.env.BETTER_AUTH_SECRET && mailConfigured
-const previewOnly=Boolean(renderHost && (!hasStorage || !hasLogin))
+const issues=renderHost ? renderIssues(process.env) : []
+const previewOnly=issues.length>0
 const ledger=previewOnly ? null : await accounts(root,port)
-if(previewOnly)console.warn('Preview only. Check database, HTTPS origin, auth secret and SMTP settings. Accounts, payments and exports are disabled.')
+if(previewOnly)console.warn('Preview only. Configuration issues: '+issues.join(', '))
+const revision=/^[a-f0-9]{40}$/.test(process.env.RENDER_GIT_COMMIT||'') ? process.env.RENDER_GIT_COMMIT.slice(0,12) : undefined
 const maxJobs=Math.min(2,number("MAX_JOBS",1)), maxLength=Math.min(30,number("MAX_SECONDS",30)), maxMB=Math.min(150,number("MAX_MB",150))
 const allowedOrigins=new Map([
   ['nexttrim.in','https://nexttrim.in'],
@@ -364,7 +362,7 @@ http.createServer(async(req,res)=>{
       }
     }
     if(path==='/local-transcript'&&req.method==='GET')return res.end(JSON.stringify({ready:voiceReady}))
-    if(path==='/health' && ['HEAD','GET'].includes(req.method))return res.end(JSON.stringify({available:!health().offline,previewOnly}))
+    if(path==='/health' && ['HEAD','GET'].includes(req.method))return res.end(JSON.stringify({available:!health().offline,previewOnly,revision}))
     if(['HEAD','GET'].includes(req.method))return await serve(req,res,path)
     requireOK(req.method==='POST' && (!req.headers.origin || req.headers.origin===origin) && req.headers['sec-fetch-site']!=='cross-site','Same-origin requests only',403)
     let result
