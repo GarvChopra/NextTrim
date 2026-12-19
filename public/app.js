@@ -1,3 +1,6 @@
+import {account,ready,refresh,panel} from './account.js'
+import {vault} from './vault.js'
+import {mountFilms} from './showcase.js'
 import {editions,editionOptions} from './editions.js'
 import {score,starts} from './storyframe.js'
 import {metadata,parse,lyricsUI,displayName} from './lyrics.js'
@@ -17,9 +20,40 @@ const formats=['Audio','Lyric','Release','Cinematic'], names=['Audio Teaser','Ly
 const assets={cover:'Cover artwork',background:'Background',artistImage:'Artist portrait',logo:'Artist logo',footage:'Cinematic footage'}
 let p,images={},audio,raf,urls=[],notice,busy=false
 const db=new Promise((ok,no)=>{let r=indexedDB.open('promocut',1);r.onupgradeneeded=()=>r.result.createObjectStore('songs',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})
-async function store(action,arg){
- const tx=(await db).transaction('songs','readwrite'),req=tx.objectStore('songs')[action](arg)
- return new Promise((ok,no)=>{tx.oncomplete=()=>ok(req.result);tx.onabort=()=>no(tx.error)})
+let writes=Promise.resolve()
+window.addEventListener('nt-login',()=>{
+ if(p){p.id=crypto.randomUUID();p.pendingExport=null}
+ if(main.querySelector('.projects'))projects()
+})
+function store(action,arg){
+ const owner=account()
+ const snapshot=action==='put'?structuredClone(arg):arg
+ const op=writes.then(async()=>{
+  await ready
+  if(account()===undefined)await refresh()
+  if(owner!==undefined&&owner?.id!==account()?.id)throw Error('Session changed. Save your project again.')
+  const user=account()
+  const cipher=user&&await vault(user)
+  const value=action==='put'&&user?await cipher.seal(snapshot):snapshot
+  const database=await db
+  if(account()?.id!==user?.id)throw Error('Account changed. Retry your save.')
+  const tx=database.transaction('songs','readwrite')
+  const songs=tx.objectStore('songs')
+  if(action!=='getAll'){
+   const check=songs.get(action==='put'?value.id:value)
+   await new Promise((resolve,reject)=>{
+    check.onsuccess=()=>check.result&&check.result.owner!==user?.id?reject(Error('Project belongs to another session.')):resolve()
+    check.onerror=()=>reject(check.error)
+   })
+  }
+  const req=songs[action](value)
+  const rows=await new Promise((ok,no)=>{tx.oncomplete=()=>ok(req.result);tx.onabort=()=>no(tx.error)})
+  if(action!=='getAll')return rows
+  const mine=rows.filter(r=>r.owner===user?.id)
+  return user?Promise.all(mine.map(r=>cipher.open(r))):mine
+ })
+ writes=op.catch(()=>{})
+ return op
 }
 function toast(s){clearTimeout(notice);$('aside').textContent=s;notice=setTimeout(()=>$('aside').textContent='',4800)}
 window.addEventListener('unhandledrejection',event=>{
@@ -116,15 +150,37 @@ async function home(){
  screen($('#landing').innerHTML,true)
  const a=audio=new Audio(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  
+ mountFilms($('.launchRack'),fresh,async draft=>{p=draft;images={}
+  await editor()
+  if(p===draft&&draft.arrangement==='Sleeve'&&audio?.paused)audio.currentTime=.65
+ },toast)
+ for(const button of main.querySelectorAll('[data-sample]'))button.onclick=async()=>{
+  button.disabled=true
+  try{
+   const draft=await demo()
+   if(!button.isConnected)return
+   Object.assign(draft,{media:{},length:15,start:draft.analysis.start,title:'Half Past June'},
+    interpret('Emotional anime lyrics, rainy streets and nostalgic light',draft))
+   if(button.dataset.sample==='Pulse'){
+    draft.timeline=plan(draft).map((scene,i)=>({source:i,weight:(scene.next-scene.at)/draft.length,
+      ...(!i?{visual:'Solar tide',ignoreImage:true}:{})}))
+    Object.assign(draft,{mode:'Music visualizer',atmosphere:'Off'})
+   }
+   p=draft;images={};await editor()
+  }catch{toast('Could not open this sample. Please retry.')}
+  finally{button.disabled=false}
+ }
+ const directShowcase=location.hash==='#showcase'
+ if(directShowcase)$('#showcase').scrollIntoView({behavior:'instant'})
  a.preload='none';a.src='/demo.wav'
- for(const film of main.querySelectorAll('.filmRack video'))film.onplay=()=>{
+ for(const film of main.querySelectorAll('#showcase video'))film.onplay=()=>{
   a.pause()
-  for(const other of main.querySelectorAll('.filmRack video'))if(other!==film)other.pause()
+  for(const other of main.querySelectorAll('#showcase video'))if(other!==film)other.pause()
  }
  if(reduced){$('#hero video').autoplay=false;$('#hero video').pause()}
  $('#sound').onclick=async()=>{
   if(!a.paused)return a.pause()
-  main.querySelectorAll('.filmRack video').forEach(v=>v.pause())
+  main.querySelectorAll('#showcase video').forEach(v=>v.pause())
   try{await a.play()}catch(error){
    if(audio===a&&error.name!=='AbortError')toast('Could not play the demo. Check your browser audio settings.')
   }
@@ -138,14 +194,17 @@ async function home(){
   waveform(peaks,a.currentTime/32)
   $('#timer').textContent='0:'+String(Math.floor(a.currentTime)).padStart(2,'0')+' / 0:32'
  }
- const dispose=reduced?null:mountStory(peaks)
+ const dispose=reduced||directShowcase?null:mountStory(peaks)
  const observer=new IntersectionObserver(entries=>{
   if(!entries.some(e=>e.isIntersecting)||audio!==a)return
   observer.disconnect()
   loadShowcase()
  },{rootMargin:'300px'})
  observer.observe($('#showcase'))
- disposeStory=()=>{observer.disconnect();dispose?.()}
+ disposeStory=()=>{
+  observer.disconnect();dispose?.()
+  if(directShowcase&&location.hash==='#showcase')history.replaceState(history.state,'',location.pathname+location.search)
+ }
  async function loadShowcase(){
  let d
  const cover=new Image()
@@ -235,7 +294,8 @@ function create(){
  <div class=panel><h3>Lyrics & visuals</h3><div class=lyricTools>
  <label><input type=checkbox id=allowLookup checked> Auto-match tagged songs on LRCLIB</label>
  <p>Only title and artist are sent. Duration is checked here. Turn off for private releases.</p>
- <div class=row><button id=findLyrics>Find lyrics</button><button id=voiceLyrics hidden>Transcribe locally</button><button id=cancelLyrics hidden>Stop</button></div>
+ <div class=row><button id=findLyrics>Find lyrics</button><button type=button id=voiceLyrics>Extract lyrics from audio</button><select id=voiceLanguage aria-label="Audio language"><option value=en>English</option><option value=hi>Hindi</option></select><button type=button id=cancelLyrics hidden>Stop</button></div>
+ <p>On device · Up to 5 minutes. First use downloads a speech model. Check the words before export.</p>
  <p id=lyricNotice role=status></p></div>
  <label>Lyrics · Optional<textarea rows=7 id=lyrics data-key=lyrics placeholder="Paste lyrics, one line at a time">${esc(p.lyrics)}</textarea></label>
  <div class=lyricTools><label id=reviewRow hidden><input id=checkWords type=checkbox> I reviewed the uncertain transcript.</label>
@@ -267,7 +327,7 @@ function create(){
  for(const item of editions){
   const button=document.createElement('button')
   button.dataset.edition=item.id
-  button.textContent=item.title
+  button.textContent=item.title+' · Creator'
   button.onclick=()=>{
    Object.assign(p,editionOptions(item),{selectedTemplate:true})
    $('#format').value=p.format
@@ -744,8 +804,9 @@ function exportKey(format){
  })
 }
 const completed=new WeakMap()
+let checking=false
 async function render(list,force=false){
- if(busy)return
+ if(busy||checking)return
  if((p.lyricSource||!p.demo)&&p.lyrics.trim()){
   if(p.lyricSource==='Local transcript'&&!p.transcriptReviewed){
    if(!confirm('Local transcription may be inaccurate. Have you reviewed and corrected these lyrics?'))return
@@ -764,6 +825,16 @@ async function render(list,force=false){
   })
   if(!list.length)return results()
  }
+ const premium=['Tide','Type','Press'].includes(p.arrangement)||p.media?.logo||p.layers?.some(l=>l.mask&&l.mask!=='None'||l.turn||(l.finishScale??100)!==100||l.ease&&l.ease!=='Linear')
+ const current=p
+ checking=true
+ try{await refresh()}catch{return toast('Could not check export credits. Retry shortly.')}finally{checking=false}
+ if(current!==p||!$('#export'))return
+ const user=account()
+ if(!user)return panel('login','Sign in to export. Your edit stays open.')
+ if(user.plan==='free'&&(premium||Number(p.resolution)>720))return panel('pricing',premium?'Use a basic style without custom branding or advanced layer motion to export on Free.':'Choose 720p or 360p in Output to export on Free.')
+ const retry=!force&&p.pendingExport?.request&&p.pendingExport.key===exportKey(list[0])
+ if(!retry&&user.remaining<list.length)return panel('pricing','This export needs '+list.length+' credit(s). You have '+user.remaining+' left. Editing and previews are still available.')
  busy=true;$('#export').disabled=$('#all').disabled=true;audio.pause();for(const asset of Object.values(images))asset.pause?.();let id,ticket,stop=false
  modal.innerHTML='<h3></h3><canvas id="encoding" width=320 height=180></canvas><progress></progress><p>Keep this tab open while encoding.</p><button>Cancel export</button><button id="writeCopy">Edit campaign text while exporting</button><div id="writing" hidden><label>Description<textarea rows=5></textarea></label><label>Instagram caption<textarea rows=4></textarea></label></div>'
  $('dialog form').hidden=true;modal.querySelector('button').onclick=()=>stop=true;dialog.oncancel=e=>{e.preventDefault();stop=true};dialog.showModal()
@@ -783,12 +854,17 @@ async function render(list,force=false){
  const {start,length}=p,N=Math.round(length*30),progress=$('progress');progress.max=N*list.length
  try{
  modal.querySelector('h3').textContent='Preparing audio…'
- p.pendingExport={formats:list,started:Date.now()}
+ p.pendingExport={formats:list,started:Date.now(),request:retry?p.pendingExport.request:crypto.randomUUID(),key:exportKey(list[0])}
  await save()
  const mix=await soundtrack(p)
  for(const [j,format] of list.entries()){
  modal.querySelector('h3').textContent='Rendering '+format+' · '+(j+1)+' / '+list.length
- ticket=(await (await post('/queue')).json()).id
+ const project={...p,format}
+ const queued=await (await post('/queue?'+new URLSearchParams({request:p.pendingExport.request,features:premium?'premium':'basic',resolution:p.resolution}))).json()
+ let file
+ if(queued.replay)file=await (await post('/recover?id='+queued.replay)).blob()
+ else{
+ ticket=queued.id
  while(!stop){
   const {ahead}=await (await post('/queue?id='+ticket)).json()
   if(!ahead)break
@@ -799,7 +875,6 @@ async function render(list,force=false){
  modal.querySelector('h3').textContent='Rendering '+format+' · '+(j+1)+' / '+list.length
  id=(await (await post('/begin?'+new URLSearchParams({width,height,start:mix.start,length,ticket,customFade:p.fadeOut?1:0}),mix.song)).json()).id
  ticket=null
- const project={...p,format}
  const hasVideoLayers=p.layers?.some(l=>l.kind==='video')
  let captures=[],batch=[],pending=Promise.resolve(),uploadError
  const flush=async()=>{
@@ -838,17 +913,21 @@ async function render(list,force=false){
  if(uploadError)throw uploadError
  if(stop)throw Error('Export cancelled')
  modal.querySelector('h3').textContent='Encoding and checking MP4…'
- const file=await (await post('/finish?id='+id)).blob();id=null
- if(stop)throw Error('Export cancelled')
+ modal.querySelector('button').disabled=true
+ dialog.oncancel=e=>e.preventDefault()
+ file=await (await post('/finish?id='+id)).blob();id=null
+ modal.querySelector('button').disabled=false
+ dialog.oncancel=e=>{e.preventDefault();stop=true}
+ }
  if(!file.size||file.type!=='video/mp4')throw Error('Invalid MP4 response')
  completed.set(file,exportKey(format))
  p.exports[format]={file,width,height,length,previous:p.exports[format]?.file,cuts:plan(project).map(s=>s.at-start)}
- p.pendingExport=j+1<list.length?{formats:list.slice(j+1),started:Date.now()}:null
+ p.pendingExport=j+1<list.length?{formats:list.slice(j+1),started:Date.now(),request:crypto.randomUUID(),key:exportKey(list[j+1])}:null
  await save()
  }
  dialog.close();results()
  }catch(e){if(stop){p.pendingExport=null;await save().catch(()=>{})}if(ticket)await post('/queue?leave&id='+ticket).catch(()=>{});if(id)await post('/cancel?id='+id).catch(()=>{});toast(stop?'Export cancelled':(e.message||'Export failed')+' · Select Export MP4 to retry.')}
- finally{busy=false;if($('#export'))$('#export').disabled=$('#all').disabled=false;dialog.close();dialog.oncancel=null;$('dialog form').hidden=false;modal.innerHTML=''}
+ finally{refresh().catch(()=>{});busy=false;if($('#export'))$('#export').disabled=$('#all').disabled=false;dialog.close();dialog.oncancel=null;$('dialog form').hidden=false;modal.innerHTML=''}
 }
 function offline(){
  const {title:t,artist:a,genre:g,mood:m,date,link}=p,by=a?' by '+a:'',song=t+by
@@ -961,7 +1040,7 @@ async function projects(){
   retry.onclick=async()=>{
    p=r
    await editor()
-   if(p===r&&$('#preview'))render(r.pendingExport.formats)
+   if(p===r&&$('#preview'))r.pendingExport.key=exportKey(r.pendingExport.formats[0]),render(r.pendingExport.formats)
   }
   row.append(retry)
  }
@@ -1100,7 +1179,15 @@ document.onclick=async e=>{
  const b=e.target.closest('[data-go]');if(!b||busy)return
  switch(b.dataset.go){
  case 'demo':p=await demo();p.format=b.dataset.format||'Audio';if(b.dataset.format)p.style=styles[[0,1,4,2][formats.indexOf(p.format)]];editor();break
- case 'showcase':if(!$('#showcase'))home();$('#showcase').scrollIntoView({behavior:'smooth'});break
+ case 'showcase':{
+  if(!$('#showcase'))home()
+  const film=$('#launchFilm')
+  const watch=!!b.closest('#hero')
+  const target=watch?film:$('#showcase')
+  target.scrollIntoView({block:watch?'center':'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+  if(watch)film.play().catch(error=>{if(error.name!=='AbortError'&&film.isConnected)toast('Press play to watch the film.')})
+  break
+ }
  case 'ideas':ideas();break
  case 'market':browse(b.dataset.section);break
  case 'settings':settings();break

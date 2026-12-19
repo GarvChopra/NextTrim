@@ -1,3 +1,5 @@
+import {accounts,number} from './accounts.mjs'
+import {copyFile,unlink} from 'node:fs/promises'
 import http from 'node:http'
 import {readFile, writeFile, mkdtemp, rm, stat, statfs} from 'node:fs/promises'
 import {pipeline} from "node:stream/promises"
@@ -14,6 +16,8 @@ const root=fileURLToPath(new URL('.',import.meta.url))
 if(existsSync(join(root,'.env'))) process.loadEnvFile(join(root,'.env'))
 const port=Number(process.env.PROMOCUT_PORT||process.env.PORT||4180)
 const renderHost=process.env.RENDER_EXTERNAL_HOSTNAME
+const ledger=await accounts(root,port)
+const maxJobs=Math.min(2,number("MAX_JOBS",1)), maxLength=Math.min(30,number("MAX_SECONDS",30)), maxMB=Math.min(150,number("MAX_MB",150))
 const allowedOrigins=new Map([
   ['nexttrim.in','https://nexttrim.in'],
   ['www.nexttrim.in','https://www.nexttrim.in'],
@@ -141,19 +145,22 @@ function frameCount(data,job){
   return count
 }
 const jobs=new Map()
-const maxWaiting=8
+const maxWaiting=Math.min(32,number("MAX_QUEUE",8))
 const waiting=new Map()
 function queue(req,q){
-  const owner=req.session
+  const owner=req.user.id
   requireOK(owner,'Reload the studio to start a session.',403)
   const id=q.get('id')
   if(!id){
     limit('queue:'+client(req),20,60000)
+    const request=q.get('request'),features=q.get('features')
+    const state=ledger.check(req.user,request,Number(q.get('resolution')),features)
+    if(state.replay)return state
     const duplicate=[...waiting].find(([,v])=>v.owner===owner)
     requireOK(!duplicate&&![...jobs.values()].some(j=>j.owner===owner),'An export is already in progress in this browser.',409)
     requireOK(waiting.size<maxWaiting,'Export queue full. Retry shortly.',429)
     const key=randomUUID()
-    waiting.set(key,{owner,updated:Date.now()})
+    waiting.set(key,{owner,request,features,updated:Date.now()})
     return {id:key}
   }
   const ticket=waiting.get(id)
@@ -163,7 +170,7 @@ function queue(req,q){
     return {cancelled:true}
   }
   ticket.updated=Date.now()
-  return {ahead:[...waiting.keys()].indexOf(id)+jobs.size}
+  return {ahead:Math.max(0,[...waiting.keys()].indexOf(id)+jobs.size-maxJobs+1)}
 }
 setInterval(()=>{
   for(const [id,ticket] of waiting)if(Date.now()-ticket.updated>20000)waiting.delete(id)
@@ -191,12 +198,13 @@ async function* boundedAudio(source){
   let bytes=0
   for await(const part of source){
     bytes+=part.length
-    requireOK(bytes<=150*1024**2,'Song exceeds 150 MB',413)
+    requireOK(bytes<=maxMB*1024**2,'Song exceeds '+maxMB+' MB',413)
     yield part
   }
 }
 async function dispose(j){
   jobs.delete(j.id)
+  ledger.release(j.id)
   j.controller.abort()
   if(j.proc && j.proc.exitCode===null) j.proc.kill()
   if(j.dir)await rm(j.dir,{recursive:true,force:true,maxRetries:5}).catch(()=>console.warn('Temporary file cleanup failed'))
@@ -212,15 +220,17 @@ for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{
 
 async function begin(req,q){
   const [start,length,width,height]=['start','length','width','height'].map(k=>Number(q.get(k)))
-  requireOK(start>=0 && start<86400 && length>0 && length<=30.01,'Choose an excerpt of up to 30 seconds')
+  requireOK(start>=0 && start<86400 && length>0 && length<=maxLength+.01,'Choose an excerpt of up to '+maxLength+' seconds')
   requireOK([360,720,1080].includes(Math.min(width,height)) && (width===height || Math.max(width,height)===Math.min(width,height)*16/9),'Choose a supported resolution')
   const ticket=q.get('ticket')
-  requireOK(req.session&&waiting.get(ticket)?.owner===req.session,'Reserve an export slot first.',403)
-  requireOK(waiting.keys().next().value===ticket,'Waiting for an export slot.',409)
-  requireOK(!jobs.size,'The renderer is busy. Please retry shortly.',409)
-  limit('export:'+client(req),10,60000)
+  requireOK(waiting.get(ticket)?.owner===req.user.id,'Reserve an export slot first.',403)
+  requireOK([...waiting.keys()].indexOf(ticket)<maxJobs-jobs.size,'Waiting for an export slot.',409)
+  requireOK(jobs.size<maxJobs,'The renderer is busy. Please retry shortly.',409)
+  limit('export:'+client(req),16,60000)
+  const slot=waiting.get(ticket)
   waiting.delete(ticket)
-  const j={owner:req.session,id:randomUUID(),controller:new AbortController(),created:Date.now(),frames:0,width,height,length,bytes:0,updated:Date.now()}
+  const j={owner:req.user.id,id:randomUUID(),controller:new AbortController(),created:Date.now(),frames:0,width,height,length,bytes:0,updated:Date.now()}
+  ledger.reserve(j,req.user,slot)
   jobs.set(j.id,j)
   try{
     // JPEG batches are streamed. Reserve headroom for uploaded audio and encoded output.
@@ -229,7 +239,7 @@ async function begin(req,q){
     j.dir=await mkdtemp(join(tmpdir(),'nexttrim-'))
     const audio=join(j.dir,'audio.bin')
     j.output=join(j.dir,'render.mp4')
-    requireOK(Number(req.headers['content-length']||0)<=150*1024**2,'Song exceeds 150 MB',413)
+    requireOK(Number(req.headers['content-length']||0)<=maxMB*1024**2,'Song exceeds '+maxMB+' MB',413)
     await pipeline(req,boundedAudio,createWriteStream(audio,{flags:'wx'}),{signal:j.controller.signal})
     // Explicit demuxers prevent uploaded playlists from opening other files.
     const inputs=['-protocol_whitelist','file','-format_whitelist','mp3,wav,mov,ogg,flac,aac,matroska','-i',audio]
@@ -237,9 +247,12 @@ async function begin(req,q){
       .catch(()=>({stdout:'{}'}))
     requireOK(JSON.parse(stdout).streams?.length,'Cannot decode music. Try a WAV or MP3 file.')
     j.controller.signal.throwIfAborted()
+    const size=Math.round(Math.min(width,height)*.022)
+    const font=process.platform==='win32'?'C\\:/Windows/Fonts/arial.ttf':'/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
+    const mark=j.marked?['-vf',"drawtext=fontfile='"+font+"':text='Made with NextTrim':fontsize="+size+":x=w-tw-"+size+":y=h-th-"+Math.ceil(size*.5)+":fontcolor=white@0.86:shadowcolor=black@0.85:shadowx=1:shadowy=1"]:[]
     const proc=j.proc=spawn('ffmpeg',['-v','error','-nostdin','-ss',String(start),...inputs,
       '-f','mjpeg','-framerate','30','-threads','2','-i','pipe:0','-map','1:v:0','-map','0:a:0','-map_metadata','-1',
-      '-t',String(length),'-c:v','libx264','-threads','4','-preset','veryfast','-crf','18','-pix_fmt','yuv420p',
+      ...mark,'-t',String(length),'-c:v','libx264','-threads','4','-preset','veryfast','-crf','18','-pix_fmt','yuv420p',
       '-r','30','-c:a','aac','-b:a','192k','-ar','48000','-ac','2','-af',q.get('customFade')==='1'?'anull':'afade=t=out:st='+Math.max(0,length-.35)+':d=0.35',
       '-movflags','+faststart',j.output],{windowsHide:true,stdio:['pipe','ignore','pipe']})
     proc.stderr.resume()
@@ -253,8 +266,8 @@ async function begin(req,q){
 }
 async function handleJob(req,res,path,q){
   const j=jobs.get(q.get('id'))
-  requireOK(j&&j.owner===req.session,'Export expired. Start again.',404)
-  if(path==='/cancel'){await dispose(j);return {ok:true}}
+  requireOK(j&&j.owner===req.user.id,'Export expired. Start again.',404)
+  if(path==='/cancel'){requireOK(!j.complete,'Export already completed.',409);await dispose(j);return {ok:true}}
   requireOK(!j.busy,'Submit frame batches sequentially',409)
   j.updated=Date.now()
   j.busy=true
@@ -276,6 +289,14 @@ async function handleJob(req,res,path,q){
     const {stdout}=await promisify(execFile)('ffprobe',['-v','error','-show_streams','-of','json',j.output],{timeout:10000,windowsHide:true})
     const [v,a]=JSON.parse(stdout).streams
     requireOK(v?.codec_name==='h264' && a?.codec_name==='aac' && v.width===j.width && v.height===j.height && v.r_frame_rate==='30/1' && [v,a].every(s=>Math.abs(+s.duration-j.length)<.12),'Export verification failed. Check the excerpt and frame count.')
+    j.controller.signal.throwIfAborted()
+    const output=ledger.file(j.id)
+    try{
+      await copyFile(j.output,output)
+      j.controller.signal.throwIfAborted()
+      ledger.complete(j.id)
+      j.complete=true
+    }catch(e){await unlink(output).catch(()=>{});throw e}
     const info=await stat(j.output)
     res.setHeader('Content-Length',info.size)
     res.setHeader('Content-Type','video/mp4')
@@ -292,9 +313,40 @@ http.createServer(async(req,res)=>{
     const origin=allowedOrigins.get(host)
     requireOK(origin,'Invalid host',403)
     const {pathname:path,searchParams:q}=new URL(req.url,origin)
+    res.setHeader('Referrer-Policy','no-referrer')
+    if(path.startsWith('/api/auth/')){
+      requireOK(ledger.auth.local||origin===ledger.auth.baseURL,'Use the account origin.',403)
+      requireOK(['GET','POST'].includes(req.method)&& (req.method==='GET'||req.headers.origin===origin),'Open NextTrim to sign in.',403)
+      requireOK(!req.headers['transfer-encoding']&&Number(req.headers['content-length']||0)<=16384,'Request too large.',413)
+      req.headers['x-nt-client']=client(req)
+      limit('auth:'+client(req),60,60000)
+      if(path.includes('sign-up')||path.includes('request-password-reset')||path.includes('send-verification-email')){
+        requireOK(ledger.auth.mail,'Email delivery is unavailable.',503)
+        limit('mail:'+client(req),15,3600000)
+      }
+      return await ledger.auth.handle(req,res)
+    }
     req.session=req.headers.cookie?.match(/(?:^|; *)nt_session=([a-f0-9-]{36})(?:;|$)/)?.[1]
     if(!req.session && (path==='/'||path==='/index.html')){
       res.setHeader('Set-Cookie','nt_session='+randomUUID()+'; Path=/; HttpOnly; SameSite=Strict'+(origin.startsWith('https:')?'; Secure':''))
+    }
+    if(path==='/account'||path.startsWith('/account/')||['/queue','/begin','/frame','/finish','/cancel','/recover'].includes(path)){
+      req.user=await ledger.lookup(req)
+      if(path==='/account'&&req.method==='GET')return res.end(JSON.stringify(ledger.status(req.user,true)))
+      if(path==='/account/admin'&&req.method==='GET')return res.end(JSON.stringify({...ledger.admin(req.user),running:jobs.size,waiting:waiting.size}))
+      requireOK(req.user,'Sign in to export.',401)
+      if(path==='/account/payments'&&req.method==='GET')return res.end(JSON.stringify(ledger.payment.history(req.user)))
+      if(path==='/account/payments/admin'&&req.method==='GET')return res.end(JSON.stringify(ledger.payment.list(req.user)))
+      if(path==='/account/payments/screenshot'&&req.method==='GET'){
+        const image=ledger.payment.screenshot(req.user,q.get('id'))
+        res.setHeader('Content-Type',image.mime);res.setHeader('Content-Disposition','attachment; filename="payment-evidence"')
+        return res.end(image.screenshot)
+      }
+      if(path==='/account/payments/qr'&&req.method==='GET'){
+        requireOK(ledger.payment.live(),'Payment collection is disabled.',503)
+        const qr=ledger.payment.qr(req.user,q.get('checkout'))
+        res.setHeader('Content-Type','image/png');return res.end(qr)
+      }
     }
     if(path==='/local-transcript'&&req.method==='GET')return res.end(JSON.stringify({ready:voiceReady}))
     if(path==='/health' && ['HEAD','GET'].includes(req.method))return res.end(JSON.stringify({available:!health().offline}))
@@ -302,7 +354,25 @@ http.createServer(async(req,res)=>{
     requireOK(req.method==='POST' && (!req.headers.origin || req.headers.origin===origin) && req.headers['sec-fetch-site']!=='cross-site','Same-origin requests only',403)
     let result
     if(path==='/begin')limit('attempt:'+client(req),24,60000)
-    if(path==='/local-transcript')result=await localTranscript(req,res)
+    if(['/account/payments/submit','/account/payments/decide','/account/payments/acknowledge'].includes(path)){
+      requireOK(req.headers.origin===origin,'Same-origin requests only.',403)
+      limit('payment:'+req.user.id,15,60000)
+      let input
+      try{input=JSON.parse(await body(req,2900000))}catch(e){if(e.status)throw e;requireOK(false,'Invalid request.')}
+      result=path.endsWith('/submit')?ledger.payment.submit(req.user,input):path.endsWith('/acknowledge')?ledger.payment.acknowledge(req.user,input):ledger.payment.decide(req.user,input)
+    }else if(path==='/account/adjust'){
+      requireOK(req.headers.origin===origin&&req.user.admin,'Access denied.',403)
+      limit('admin:'+client(req),15,60000)
+      let change
+      try{change=JSON.parse(await body(req,2048))}catch{}
+      requireOK(change,'Invalid request.')
+      result=ledger.admin(req.user,change)
+    }else if(path==='/recover'){
+      limit('recover:'+client(req),15,60000)
+      const file=ledger.recovery(req.user,q.get('id'))
+      res.setHeader('Content-Type','video/mp4')
+      return await pipeline(createReadStream(file),res)
+    }else if(path==='/local-transcript')result=await localTranscript(req,res)
     else if(path==='/queue')result=queue(req,q)
     else if(path==='/begin')result=await begin(req,q)
     else if(['/frame','/finish','/cancel'].includes(path))result=await handleJob(req,res,path,q)

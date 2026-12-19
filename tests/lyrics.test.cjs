@@ -1,3 +1,4 @@
+const {login}=require('./login.cjs')
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const {execFileSync}=require('node:child_process')
@@ -40,6 +41,7 @@ function tagged(text='',sync=false){
   await route.fulfill({headers:{'access-control-allow-origin':'*'},json:[{id:8,trackName:'Northern Blue',artistName:'Studio Test',duration:16,syncedLyrics:'[00:01]We are awake\n[00:04]The sea is near'}]})
  })
  await p.goto('http://127.0.0.1:4290/')
+ await login(p)
  const upload=async data=>{
   await p.click('header [data-go=create]')
   await p.setInputFiles('#audio',data)

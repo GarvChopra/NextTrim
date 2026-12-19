@@ -1,3 +1,4 @@
+import {counters} from './account.js'
 import {editions,editionOptions} from './editions.js'
 import {templates,data,asset} from './library.js'
 import {draw,plan} from './motion.js'
@@ -762,6 +763,8 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  wave.onclick=e=>a.currentTime=p.start+p.length*e.offsetX/wave.clientWidth
  const readout=$('#clock')
  heading.prepend(readout)
+ heading.querySelector('h3').after(Object.assign(document.createElement('button'),{id:'credits'}))
+ heading.querySelector('#credits').dataset.account='home';counters()
 
  const scroll=document.createElement('div')
  scroll.className='laneScroll'

@@ -324,7 +324,9 @@ body:has(.cutDesk) .legal-footer{display:none}
 .lyricTools label:not([hidden]){display:flex;gap:9px;align-items:flex-start;line-height:1.45;margin:10px 0}
 .lyricTools input[type=checkbox]{width:auto;flex:none;margin:3px 0;accent-color:#ff6040}
 .lyricTools p{color:#bcb9b6;font:13px/1.5 Arial;margin:4px 0 9px}
-.lyricTools .row{gap:10px}
+.lyricTools .row{gap:10px;flex-wrap:wrap}
+.lyricTools #voiceLyrics{background:#ff6040;color:#170c08;min-height:40px}
+.lyricTools #voiceLanguage{width:auto;min-height:40px;margin:0;padding:7px 10px;font-size:13px}
 .lyricTools button{padding:8px 12px;background:#272629;border-radius:6px;font-size:13px}
 .lyricTools [hidden]{display:none}
 #lyricNotice:not(:empty){color:#ffa88d}
@@ -428,3 +430,20 @@ dialog .timing,dialog .wordCues{padding-inline:7px}
 .artChoices button[aria-pressed=true],.edit .editionBar button[aria-pressed=true]{color:#171312;background:#ffad8e}
 .edit.artMode .formatStrip,.edit.artMode .mixGroup[hidden],.edit.artMode #all[hidden]{display:none!important}
 .edit .editionBar[hidden],.edit .songMix[hidden]{display:none}
+.filmRack.launchRack{grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:clamp(12px,1.2vw,24px);padding:26px 0 0}
+.launchRack figure{display:flex;flex-direction:column;min-width:0}
+.launchRack strong{display:block;color:#fff6ec;font-size:clamp(16px,1.2vw,22px)}
+.launchRack span{display:block;font-size:13px;line-height:1.4;margin:5px 0 16px;color:#bbb5b2}
+.launchRack button{margin-top:auto;background:#30201e;color:#ffaf95;padding:12px;font-size:14px;border-radius:6px}
+.launchRack button:hover,.launchRack button:focus-visible{background:#ff583e;color:#140e0b}
+#showcase .songCredit{font-size:12px;color:#b6aeab;margin:20px 0 64px;line-height:1.6}
+.songCredit a{color:inherit;text-decoration:underline}
+@media(max-width:1050px){.filmRack.launchRack{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:24px}}
+@media(max-width:700px){.filmRack.launchRack{grid-template-columns:repeat(2,minmax(0,1fr))}.launchRack button{font-size:13px}}
+
+.filmRack [data-sample]{margin-top:10px;color:#ffaf95;padding:10px 14px;background:#30201e;border-radius:6px}
+
+.launchFilm{width:min(100%,1200px,125vh);margin:24px auto clamp(48px,7vw,100px)}
+.launchFilm video{display:block;width:100%;aspect-ratio:16/9;background:#0c0c0e;border-radius:10px}
+.launchFilm figcaption{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 16px;margin-top:14px;color:#c1b9b5;font:14px/1.45 Arial}
+.launchFilm strong{color:#fff4ec;font-size:20px;letter-spacing:-.5px}

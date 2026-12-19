@@ -1,0 +1,13 @@
+import {cpSync,mkdirSync,mkdtempSync,readdirSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+import {join} from 'node:path'
+mkdirSync('build',{recursive:true})
+const dest=mkdtempSync('build/review-')
+for(const name of ['package.json','package-lock.json','accounts.mjs','payments.mjs','identity.mjs','migrate.mjs','server.mjs','providers.mjs','public']){
+ cpSync(name,join(dest,name),{recursive:true})
+}
+for(const item of readdirSync(dest,{recursive:true})){
+ if(/\.(m?js)$/.test(item))execFileSync(process.execPath,['--check',join(dest,item)])
+}
+execFileSync(process.execPath,[process.env.npm_execpath,'ci','--omit=dev','--ignore-scripts','--no-audit','--no-fund'],{cwd:dest,stdio:'inherit'})
+console.log('Review build',dest)

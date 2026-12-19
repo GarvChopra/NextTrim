@@ -1,0 +1,47 @@
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const fs=require('fs')
+process.env.PROMOCUT_PORT='4395'
+process.env.FREE_ACCOUNT_CONFIRMED='false'
+;(async()=>{
+ await import('../server.mjs')
+ const browser=await chromium.launch({channel:'chrome'})
+ fs.mkdirSync('screenshots',{recursive:true})
+ const page=await browser.newPage({viewport:{width:1440,height:940},reducedMotion:'no-preference'})
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ page.setDefaultTimeout(12000)
+ for(const [i,id] of ['art-Tide','art-Type','art-Press','music-promo','music-air'].entries()){
+  if(i===4)await page.setViewportSize({width:390,height:844})
+  await page.goto('http://127.0.0.1:4395/?example='+i+'#showcase')
+  await page.waitForSelector('.launchRack video',{state:'attached'})
+  await page.waitForTimeout(800)
+  assert.ok(Math.abs((await page.locator('#showcase').boundingBox()).y)<2)
+  const card=page.locator('.launchRack figure').nth(i)
+  await card.locator('video').evaluate(async v=>{v.muted=true;await v.play()})
+  await page.waitForFunction(i=>document.querySelectorAll('.launchRack video')[i].currentTime>.2,i)
+  assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth))
+  if(i===0||i===4)await page.screenshot({path:'screenshots/showcase-'+i+'.jpg'})
+  await card.locator('[data-film="'+id+'"]').click()
+  await page.waitForSelector('.edit.scored #preview')
+  await page.click('#play')
+  await page.waitForFunction(()=>document.querySelector('.stage audio').currentTime>.4)
+  await page.click('#play')
+  await page.fill('#position','2')
+  await page.waitForTimeout(480)
+  const preview=await page.locator('#preview').evaluate(c=>c.toDataURL())
+  fs.writeFileSync('screenshots/check-'+id+'.png',Buffer.from(preview.split(',')[1],'base64'))
+  await page.screenshot({path:'screenshots/project-'+id+'.jpg'})
+  assert.ok(await page.locator('#track .jump').count()>1)
+  console.log('Played and opened',id)
+ }
+ for(const sample of ['Rain','Pulse']){
+  await page.goto('http://127.0.0.1:4395/?sample='+sample+'#showcase')
+  await page.click('[data-sample='+sample+']')
+  await page.waitForSelector('.edit #preview')
+  assert.equal(await page.inputValue('#style'),'Anime Cinematic')
+  console.log('Opened',sample)
+ }
+ assert.deepEqual(errors,[])
+ await browser.close();process.exit()
+})().catch(e=>{console.error(e);process.exit(1)})

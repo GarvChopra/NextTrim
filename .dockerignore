@@ -4,3 +4,10 @@
 !providers.mjs
 !public/
 !public/**
+
+!accounts.mjs
+!payments.mjs
+
+!identity.mjs
+!migrate.mjs
+!package*.json

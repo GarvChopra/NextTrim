@@ -100,11 +100,12 @@ Export one video or queue the audio, lyric and release cuts together. Each MP4 p
 
 ## Quick start
 
-Install **Node.js 24** and **FFmpeg** with ffprobe, libx264 and AAC on your PATH. The studio uses native browser modules and Node built-ins.
+Install **Node.js 24** and **FFmpeg** with ffprobe, libx264, AAC, drawtext and the platform font (Arial on Windows or DejaVu Sans on Linux). See [account setup and review limits](docs/ACCOUNTS.md) before testing exports.
 
 ```sh
 git clone https://github.com/GarvChopra/NextTrim.git
 cd NextTrim
+npm ci --ignore-scripts
 node server.mjs
 ```
 
@@ -116,7 +117,7 @@ Try **Watch demo** in Studio to preview an animated lyric cut without changing y
 
 On upload, music-metadata reads tags in a browser worker. Embedded lyrics take priority. For tagged songs, automatic matching sends only title and artist to [LRCLIB](https://lrclib.net/docs). Turn this off before uploading private releases. The browser checks duration within two seconds. Plain lyrics have estimated timing. Matches and local transcripts are cached in this browser for seven days, misses for ten minutes.
 
-Optional local transcription requires a local whisper.cpp CLI and multilingual model. Set `NEXTTRIM_WHISPER_BIN` and `NEXTTRIM_WHISPER_MODEL` to their absolute paths before starting the local server. Select **Transcribe locally** for English or Hindi tracks up to five minutes. Review every line, especially with backing music. Confirm you have permission before export. NextTrim cannot establish ownership automatically.
+Use **Find lyrics** to search by title and artist. If there is no match, choose English or Hindi and click **Extract lyrics from audio**. The browser loads Transformers.js and Whisper Base on demand and processes up to five minutes on device. The initial download requires internet access. Recognition can miss or mishear singing. Review each timed line and confirm permission before export. On localhost, a configured whisper.cpp CLI and multilingual model take precedence with automatic language detection. Set `NEXTTRIM_WHISPER_BIN` and `NEXTTRIM_WHISPER_MODEL` to their absolute paths to use that option.
 
 ### NextTrim AI
 

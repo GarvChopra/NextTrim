@@ -1,0 +1,29 @@
+#accountPanel{width:min(460px,94vw);max-height:90dvh;overflow:auto;padding:clamp(18px,3vw,36px);margin:auto;background:#151517;color:#f9f4ed;border:1px solid #383739;border-radius:17px;text-align:left;box-shadow:0 26px 100px #0009;line-height:1.5;font-size:14px}
+#accountPanel:not([open]){display:none}
+#accountPanel::backdrop{background:#050506d9;backdrop-filter:blur(7px)}
+#accountPanel[data-view=pricing]{width:min(760px,94vw)}
+#accountPanel h2{font-size:clamp(29px,4vw,39px);margin:24px 0 18px;letter-spacing:-.04em}
+#accountPanel h3{font-size:30px;margin:10px 0}
+#accountPanel p,#accountPanel span{color:#bbb9b7;font-size:14px;font-weight:400;letter-spacing:normal;overflow-wrap:anywhere}
+#accountPanel small,#accountPanel [role=status]{color:#ff9777}
+#accountPanel form{display:grid;gap:16px;margin:18px 0}
+#accountPanel input{margin:6px 0 0;width:100%;background:#0c0c0e;color:white;padding:13px;border:1px solid #49474a;border-radius:7px}
+#accountPanel button{font-size:13px;padding:10px 12px;min-height:38px;white-space:normal}
+#accountPanel button:disabled{background:#373638;color:#ccc;opacity:1}
+.acTop,.acLinks{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.acTop{justify-content:space-between;border-bottom:1px solid #303033;padding:4px 0}
+.acPlans{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.acPlans section{padding:22px;background:#202023;border-radius:12px}
+.acPlans section+section{background:linear-gradient(130deg,#43241f,#221c1c);border:1px solid #8e4434}
+.acPlans p{line-height:1.9}
+#timeline [data-account]{font-size:12px;padding:5px 10px;color:#ffae96;background:#32211f;border-radius:5px}
+header nav{overflow-x:auto;scrollbar-width:none;min-width:0}
+@media(max-width:620px){.acPlans{grid-template-columns:1fr}.acPlans section{padding:16px}#timeline [data-account]{padding:4px}}
+
+
+#accountPanel .acPlans+p{margin:18px 0}#accountPanel .acPlans button{min-height:46px;border-radius:24px;padding-inline:18px}
+#accountPanel .acQr{display:block;width:min(100%,320px);height:auto;margin:16px auto;border-radius:12px}
+#accountPanel .acConsent{display:flex;align-items:flex-start;gap:10px}
+#accountPanel .acConsent input{width:auto;flex:none;margin:4px 0 0}
+#accountPanel .acPayment{padding:16px;margin:12px 0;background:#222024;border:1px solid #454044;border-radius:12px;overflow-wrap:anywhere}
+#accountPanel .acPayment a{color:#ffae96;margin-right:12px}

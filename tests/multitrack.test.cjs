@@ -1,3 +1,4 @@
+const {login}=require('./login.cjs')
 const {chromium}=require('playwright')
 const fs=require('fs')
 fs.mkdirSync('screenshots',{recursive:true})
@@ -11,6 +12,7 @@ process.env.PROMOCUT_PORT='4283'
  p.setDefaultTimeout(7000)
  p.on('pageerror',e=>console.log('ERROR',e.stack.slice(0,215)))
  await p.goto('http://127.0.0.1:4283')
+ await login(p)
  await p.click('header [data-go=market]')
  await p.waitForSelector('.lib-item')
  const count=await p.locator('.lib-item').count()

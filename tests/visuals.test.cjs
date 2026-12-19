@@ -1,3 +1,4 @@
+const {login}=require('./login.cjs')
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 process.env.PROMOCUT_PORT='4317'
@@ -10,6 +11,7 @@ process.env.FREE_ACCOUNT_CONFIRMED='false'
  p.on('pageerror',e=>errors.push(e.message))
  p.setDefaultTimeout(10000)
  await p.goto('http://127.0.0.1:4317')
+ await login(p)
  await p.click('header [data-go=market]')
  await p.click('[data-use=auld]')
  await p.click('#quick')

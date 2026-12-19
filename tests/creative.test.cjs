@@ -1,3 +1,4 @@
+const {login}=require('./login.cjs')
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
@@ -16,6 +17,7 @@ process.env.PROMOCUT_PORT='4297'
  p.on('dialog',d=>d.accept())
  const shot=name=>p.screenshot({path:'screenshots/'+name+'.jpg',quality:89})
  await p.goto('http://127.0.0.1:4297')
+ await login(p)
  await p.click('header [data-go=market]')
  await p.waitForSelector('.lib-item')
  assert.equal(await p.locator('.lib-item').count(),55)

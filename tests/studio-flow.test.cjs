@@ -1,3 +1,4 @@
+const {login}=require('./login.cjs')
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const {execFileSync}=require('node:child_process')
@@ -31,6 +32,7 @@ function correlate(src,out){
   p.on('dialog',d=>d.accept())
   const shot=async name=>p.screenshot({path:'screenshots/studio-'+name+'.jpg',quality:92})
   await p.goto('http://127.0.0.1:4376')
+ await login(p)
   if(!custom){
    await click('header [data-go=studio]')
    await p.waitForSelector('.sampleBadge')
@@ -119,7 +121,7 @@ function correlate(src,out){
   const start=+await p.inputValue('#scrub')
   const started=Date.now()
   if(custom){
-   await p.route('**/queue',r=>r.abort(),{times:1})
+   await p.route('**/queue?*',r=>r.abort(),{times:1})
    await click('#export')
    await p.waitForSelector('aside:has-text("retry")')
    assert.equal(begins,0)
