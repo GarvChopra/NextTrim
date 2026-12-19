@@ -16,7 +16,7 @@ try{
  INSERT INTO payments VALUES('local-payment','local-user','test@example.org','LOCALUTR123',199,100,'approved',X'89504E47','image/png',101,'admin','local fixture');
  INSERT INTO credit_grants VALUES('local-payment','local-user',60,101);`)
  db.close()
- const env={...process.env,NODE_ENV:'test',RENDER_EXTERNAL_HOSTNAME:'',NEXTTRIM_DATA_DIR:dir,NEXTTRIM_ORIGIN:'http://127.0.0.1:4391',NEXTTRIM_LOCAL_MAIL:'1'}
+ const env={...process.env,NODE_ENV:'test',SUPABASE_DB_URL:'',RENDER_EXTERNAL_HOSTNAME:'',NEXTTRIM_DATA_DIR:dir,NEXTTRIM_ORIGIN:'http://127.0.0.1:4391',NEXTTRIM_LOCAL_MAIL:'1'}
  for(let i=0;i<2;i++)execFileSync(process.execPath,['migrate.mjs'],{env,stdio:'pipe'})
  const migrated=new DatabaseSync(file,{readOnly:true})
  assert.equal(migrated.prepare('SELECT count(*) n FROM profiles').get().n,1)

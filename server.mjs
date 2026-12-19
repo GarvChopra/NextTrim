@@ -16,9 +16,12 @@ const root=fileURLToPath(new URL('.',import.meta.url))
 if(existsSync(join(root,'.env'))) process.loadEnvFile(join(root,'.env'))
 const port=Number(process.env.PROMOCUT_PORT||process.env.PORT||4180)
 const renderHost=process.env.RENDER_EXTERNAL_HOSTNAME
-const previewOnly=Boolean(renderHost && !process.env.NEXTTRIM_DATA_DIR)
+const hasStorage=Boolean(process.env.SUPABASE_DB_URL || process.env.NEXTTRIM_DATA_DIR)
+const hasLogin=process.env.NEXTTRIM_ORIGIN?.startsWith('https://') && process.env.BETTER_AUTH_SECRET &&
+  process.env.SMTP_URL && process.env.SMTP_FROM
+const previewOnly=Boolean(renderHost && (!hasStorage || !hasLogin))
 const ledger=previewOnly ? null : await accounts(root,port)
-if(previewOnly)console.warn('Preview only. NEXTTRIM_DATA_DIR is missing. Accounts, payments and exports are disabled.')
+if(previewOnly)console.warn('Preview only. Check database, HTTPS origin, auth secret and SMTP settings. Accounts, payments and exports are disabled.')
 const maxJobs=Math.min(2,number("MAX_JOBS",1)), maxLength=Math.min(30,number("MAX_SECONDS",30)), maxMB=Math.min(150,number("MAX_MB",150))
 const allowedOrigins=new Map([
   ['nexttrim.in','https://nexttrim.in'],
@@ -149,14 +152,14 @@ function frameCount(data,job){
 const jobs=new Map()
 const maxWaiting=Math.min(32,number("MAX_QUEUE",8))
 const waiting=new Map()
-function queue(req,q){
+async function queue(req,q){
   const owner=req.user.id
   requireOK(owner,'Reload the studio to start a session.',403)
   const id=q.get('id')
   if(!id){
     limit('queue:'+client(req),20,60000)
     const request=q.get('request'),features=q.get('features')
-    const state=ledger.check(req.user,request,Number(q.get('resolution')),features)
+    const state=await ledger.check(req.user,request,Number(q.get('resolution')),features)
     if(state.replay)return state
     const duplicate=[...waiting].find(([,v])=>v.owner===owner)
     requireOK(!duplicate&&![...jobs.values()].some(j=>j.owner===owner),'An export is already in progress in this browser.',409)
@@ -206,7 +209,7 @@ async function* boundedAudio(source){
 }
 async function dispose(j){
   jobs.delete(j.id)
-  ledger.release(j.id)
+  await ledger.release(j.id).catch(()=>console.warn('Pending export release deferred to cleanup'))
   j.controller.abort()
   if(j.proc && j.proc.exitCode===null) j.proc.kill()
   if(j.dir)await rm(j.dir,{recursive:true,force:true,maxRetries:5}).catch(()=>console.warn('Temporary file cleanup failed'))
@@ -232,9 +235,9 @@ async function begin(req,q){
   const slot=waiting.get(ticket)
   waiting.delete(ticket)
   const j={owner:req.user.id,id:randomUUID(),controller:new AbortController(),created:Date.now(),frames:0,width,height,length,bytes:0,updated:Date.now()}
-  ledger.reserve(j,req.user,slot)
   jobs.set(j.id,j)
   try{
+    await ledger.reserve(j,req.user,slot)
     // JPEG batches are streamed. Reserve headroom for uploaded audio and encoded output.
     const disk=await statfs(tmpdir())
     requireOK(disk.bavail*disk.bsize>=384*1024**2,'Temporary storage is low. Retry later.',503)
@@ -296,7 +299,7 @@ async function handleJob(req,res,path,q){
     try{
       await copyFile(j.output,output)
       j.controller.signal.throwIfAborted()
-      ledger.complete(j.id)
+      await ledger.complete(j.id)
       j.complete=true
     }catch(e){await unlink(output).catch(()=>{});throw e}
     const info=await stat(j.output)
@@ -342,19 +345,19 @@ http.createServer(async(req,res)=>{
     }
     if(path==='/account'||path.startsWith('/account/')||['/queue','/begin','/frame','/finish','/cancel','/recover'].includes(path)){
       req.user=await ledger.lookup(req)
-      if(path==='/account'&&req.method==='GET')return res.end(JSON.stringify(ledger.status(req.user,true)))
-      if(path==='/account/admin'&&req.method==='GET')return res.end(JSON.stringify({...ledger.admin(req.user),running:jobs.size,waiting:waiting.size}))
+      if(path==='/account'&&req.method==='GET')return res.end(JSON.stringify(await ledger.status(req.user,true)))
+      if(path==='/account/admin'&&req.method==='GET')return res.end(JSON.stringify({...await ledger.admin(req.user),running:jobs.size,waiting:waiting.size}))
       requireOK(req.user,'Sign in to export.',401)
-      if(path==='/account/payments'&&req.method==='GET')return res.end(JSON.stringify(ledger.payment.history(req.user)))
-      if(path==='/account/payments/admin'&&req.method==='GET')return res.end(JSON.stringify(ledger.payment.list(req.user)))
+      if(path==='/account/payments'&&req.method==='GET')return res.end(JSON.stringify(await ledger.payment.history(req.user)))
+      if(path==='/account/payments/admin'&&req.method==='GET')return res.end(JSON.stringify(await ledger.payment.list(req.user)))
       if(path==='/account/payments/screenshot'&&req.method==='GET'){
-        const image=ledger.payment.screenshot(req.user,q.get('id'))
+        const image=await ledger.payment.screenshot(req.user,q.get('id'))
         res.setHeader('Content-Type',image.mime);res.setHeader('Content-Disposition','attachment; filename="payment-evidence"')
         return res.end(image.screenshot)
       }
       if(path==='/account/payments/qr'&&req.method==='GET'){
         requireOK(ledger.payment.live(),'Payment collection is disabled.',503)
-        const qr=ledger.payment.qr(req.user,q.get('checkout'))
+        const qr=await ledger.payment.qr(req.user,q.get('checkout'))
         res.setHeader('Content-Type','image/png');return res.end(qr)
       }
     }
@@ -369,21 +372,21 @@ http.createServer(async(req,res)=>{
       limit('payment:'+req.user.id,15,60000)
       let input
       try{input=JSON.parse(await body(req,2900000))}catch(e){if(e.status)throw e;requireOK(false,'Invalid request.')}
-      result=path.endsWith('/submit')?ledger.payment.submit(req.user,input):path.endsWith('/acknowledge')?ledger.payment.acknowledge(req.user,input):ledger.payment.decide(req.user,input)
+      result=path.endsWith('/submit')?await ledger.payment.submit(req.user,input):path.endsWith('/acknowledge')?await ledger.payment.acknowledge(req.user,input):await ledger.payment.decide(req.user,input)
     }else if(path==='/account/adjust'){
       requireOK(req.headers.origin===origin&&req.user.admin,'Access denied.',403)
       limit('admin:'+client(req),15,60000)
       let change
       try{change=JSON.parse(await body(req,2048))}catch{}
       requireOK(change,'Invalid request.')
-      result=ledger.admin(req.user,change)
+      result=await ledger.admin(req.user,change)
     }else if(path==='/recover'){
       limit('recover:'+client(req),15,60000)
-      const file=ledger.recovery(req.user,q.get('id'))
+      const file=await ledger.recovery(req.user,q.get('id'))
       res.setHeader('Content-Type','video/mp4')
       return await pipeline(createReadStream(file),res)
     }else if(path==='/local-transcript')result=await localTranscript(req,res)
-    else if(path==='/queue')result=queue(req,q)
+    else if(path==='/queue')result=await queue(req,q)
     else if(path==='/begin')result=await begin(req,q)
     else if(['/frame','/finish','/cancel'].includes(path))result=await handleJob(req,res,path,q)
     else if(path==='/ai'||path==='/idea'){

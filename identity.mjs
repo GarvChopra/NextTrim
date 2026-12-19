@@ -14,7 +14,7 @@ export async function identity(db,dir,port,erase){
  const outbox=local&&env.NEXTTRIM_LOCAL_MAIL==='1'
  const smtp=env.SMTP_URL&&env.SMTP_FROM&&nodemailer.createTransport(env.SMTP_URL)
  const google=!!(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET)
- if(!local&&(!env.NEXTTRIM_DATA_DIR||!env.BETTER_AUTH_SECRET||!baseURL.startsWith('https://')||!smtp))throw Error('Configure persistent storage, HTTPS origin, SMTP and authentication secret.')
+ if(!local&&(!(env.SUPABASE_DB_URL||env.NEXTTRIM_DATA_DIR)||!env.BETTER_AUTH_SECRET||!baseURL.startsWith('https://')||!smtp))throw Error('Configure persistent storage, HTTPS origin, SMTP and authentication secret.')
  const path=join(dir,'session.key')
  if(!env.BETTER_AUTH_SECRET&&!existsSync(path))writeFileSync(path,randomBytes(48).toString('hex'),{flag:'wx',mode:0o600})
  const secret=env.BETTER_AUTH_SECRET||readFileSync(path,'utf8')

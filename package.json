@@ -1,1 +1,1 @@
-{"name":"nexttrim","private":true,"type":"module","engines":{"node":">=24"},"scripts":{"start":"node server.mjs","build":"node tools/build.mjs","migrate":"node migrate.mjs"},"dependencies":{"better-auth":"1.7.31","nodemailer":"10.6.8"}}
+{"name":"nexttrim","private":true,"type":"module","engines":{"node":">=24"},"scripts":{"start":"node server.mjs","build":"node tools/build.mjs","migrate":"node migrate.mjs"},"dependencies":{"better-auth":"1.7.31","nodemailer":"10.6.8","pg":"^8.23.1"}}

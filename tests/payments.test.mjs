@@ -1,3 +1,4 @@
+import {openDatabase,sqliteStore} from '../database.mjs'
 import assert from 'node:assert/strict'
 import {spawn,execFileSync} from 'node:child_process'
 import {mkdtempSync,readdirSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
@@ -14,6 +15,14 @@ const source=process.env.NEXTTRIM_TEST_QR_IMAGE
 if(!source)throw Error('Set NEXTTRIM_TEST_QR_IMAGE to the private local merchant PNG.')
 const original=readFileSync(source),qrFile=join(dir,'qr.private')
 writeFileSync(qrFile,original.toString('base64'),{mode:0o600})
+process.env.SUPABASE_DB_URL=process.env.NEXTTRIM_TEST_POSTGRES||''
+if(process.env.SUPABASE_DB_URL){
+ const url=new URL(process.env.SUPABASE_DB_URL)
+ assert.equal(url.hostname,'127.0.0.1')
+ assert.match(url.pathname,/^\/nt_test_[a-z0-9]+$/)
+ assert.equal(url.search,'')
+ process.env.NODE_ENV='test'
+}
 let server
 async function start(enabled){
  server=spawn(process.execPath,['server.mjs'],{cwd:process.cwd(),stdio:'pipe',env:{...process.env,NODE_ENV:'test',PROMOCUT_PORT:String(port),RENDER_EXTERNAL_HOSTNAME:'',NEXTTRIM_ORIGIN:origin,NEXTTRIM_DATA_DIR:dir,NEXTTRIM_LOCAL_MAIL:'1',NEXTTRIM_ADMIN_EMAIL:'admin@example.org',NEXTTRIM_UPI_QR_FILE:qrFile,NEXTTRIM_UPI_LIVE:enabled?'1':'0',NEXTTRIM_MERCHANT_VERIFIED:enabled?'1':'0'}})
@@ -40,7 +49,7 @@ const data=async r=>JSON.parse(await r.text())
 const queue=()=>'/queue?resolution=360&features=basic&request='+crypto.randomUUID()
 try{
  const guardDb=new DatabaseSync(':memory:')
- const gate=payments(guardDb)
+ const gate=await payments(sqliteStore(guardDb))
  const originalEnv=process.env
  try {
   process.env={...originalEnv,NODE_ENV:'production',NEXTTRIM_UPI_LIVE:'1',NEXTTRIM_MERCHANT_VERIFIED:'1',NEXTTRIM_PERSISTENCE_VERIFIED:'0',NEXTTRIM_UPI_QR_FILE:qrFile}
@@ -120,11 +129,19 @@ try{
  assert.equal((await data(await req('/account/payments',{cookie:other})))[0].status,'rejected')
  assert.equal((await data(await req('/account',{cookie:other}))).account.remaining,10)
  assert.equal((await submit(buyer,'TESTLOCAL003')).status,409)
- const db=new DatabaseSync(join(dir,'accounts.sqlite'))
- const uid=db.prepare('SELECT user_id FROM payments WHERE id=?').get(id).user_id
- const insert=db.prepare("INSERT INTO exports(user,request,job,period,plan,marked,created,finished,cached) VALUES(?,?,?,'creator-credits','creator',0,?,?,0)")
- for(let i=0;i<59;i++)insert.run(uid,crypto.randomUUID(),crypto.randomUUID(),Date.now(),Date.now())
- db.close()
+ await stop()
+ await start(false)
+ assert.equal((await data(await req('/account',{cookie:buyer}))).account.remaining,59)
+ assert.equal((await data(await req('/account/payments',{cookie:buyer})))[0].status,'approved')
+ const evidence=await req('/account/payments/screenshot?id='+id,{cookie:admin})
+ assert.deepEqual(Buffer.from(await evidence.arrayBuffer()),original)
+ const store=await openDatabase(join(dir,'accounts.sqlite'))
+ const {user_id:uid}=await store.one('SELECT user_id FROM payments WHERE id=?',id)
+ for(let i=0;i<59;i++){
+  await store.run(`INSERT INTO exports("user",request,job,period,plan,marked,created,finished,cached)
+   VALUES(?,?,?,'creator-credits','creator',0,?,?,0)`,uid,crypto.randomUUID(),crypto.randomUUID(),Date.now(),Date.now())
+ }
+ await store.close()
  const exhausted=(await data(await req('/account',{cookie:buyer}))).account
  assert.equal((await data(await req('/account/admin',{cookie:admin}))).creator,0)
  assert.equal(exhausted.plan,'free');assert.equal(exhausted.remaining,10)
