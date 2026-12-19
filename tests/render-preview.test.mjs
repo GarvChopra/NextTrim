@@ -7,6 +7,36 @@ import {mkdtempSync,readdirSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {smtpConfig} from '../identity.mjs'
+
+test('Render accepts separate SMTP values and rejects pasted assignments',()=>{
+ const url='smtps://resend:example@smtp.resend.com:2465'
+ const from='NextTrim <noreply@example.org>'
+ assert.deepEqual(smtpConfig({SMTP_URL:url,SMTP_FROM:from}),{url,from})
+ assert.equal(smtpConfig({SMTP_URL:'SMTP_URL='+url,SMTP_FROM:from}),null)
+ assert.equal(smtpConfig({SMTP_URL:url+'\nSMTP_FROM='+from,SMTP_FROM:from}),null)
+ assert.equal(smtpConfig({SMTP_URL:url,SMTP_FROM:'SMTP_FROM='+from}),null)
+})
+
+test('malformed mail settings start preview without logging the credential',{timeout:20000},async t=>{
+ const marker=crypto.randomUUID()
+ const server=spawn(process.execPath,['server.mjs'],{windowsHide:true,env:{
+  ...process.env,NODE_ENV:'production',PROMOCUT_PORT:'4489',RENDER_EXTERNAL_HOSTNAME:'preview.onrender.com',
+  SUPABASE_DB_URL:'invalid',NEXTTRIM_ORIGIN:'https://nexttrim.in',BETTER_AUTH_SECRET:crypto.randomUUID(),
+  SMTP_URL:'SMTP_URL=smtps://resend:'+marker+'@smtp.resend.com:2465\nSMTP_FROM=sender@example.org',
+  SMTP_FROM:'sender@example.org'
+ }})
+ t.after(()=>server.kill())
+ let logs=''
+ server.stderr.on('data',chunk=>logs+=chunk)
+ for await(const line of createInterface({input:server.stdout})){
+  logs+=line
+  if(line.includes('listening'))break
+ }
+ assert.equal((await (await fetch('http://127.0.0.1:4489/health')).json()).previewOnly,true)
+ assert.ok(!logs.includes(marker))
+ assert.match(logs,/Set SMTP_URL and SMTP_FROM separately/)
+})
 
 test('Render without storage serves previews and blocks account operations', {timeout:30000}, async t=>{
  const dir=mkdtempSync(join(tmpdir(),'nt-preview-'))
