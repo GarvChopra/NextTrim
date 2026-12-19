@@ -1,0 +1,40 @@
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const fs=require('fs')
+process.env.PROMOCUT_PORT='4399'
+process.env.FREE_ACCOUNT_CONFIRMED='false'
+;(async()=>{
+ const url=process.argv[2]||'http://127.0.0.1:4399/'
+ if(!process.argv[2])await import('../server.mjs')
+ fs.mkdirSync('screenshots',{recursive:true})
+ const browser=await chromium.launch({channel:'chrome'})
+ for(const width of [1440,390]){
+  const page=await browser.newPage({viewport:{width,height:890}})
+  const errors=[],requests=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('request',r=>{if(r.url().includes('nocturne.mp4'))requests.push(r.url())})
+  page.setDefaultTimeout(12000)
+  await page.goto(url,{waitUntil:'domcontentloaded'})
+  await page.waitForSelector('#hero [data-go=showcase]')
+  await page.waitForTimeout(1350)
+  assert.equal(requests.length,0)
+  await page.click('#hero [data-go=showcase]')
+  const video=page.locator('#launchFilm')
+  await page.waitForFunction(()=>document.querySelector('#launchFilm').currentTime>1.4)
+  const box=await video.boundingBox()
+  console.log(width,box)
+  assert.ok(box.y>=-1&&box.y+box.height<=891)
+  assert.ok(await video.evaluate(v=>!v.paused&&!v.muted&&v.duration===36))
+  await page.screenshot({path:'screenshots/film'+width+'.jpg'})
+  await video.evaluate(v=>v.currentTime=21)
+  await page.waitForFunction(()=>document.querySelector('#launchFilm').currentTime>21.3)
+  await page.locator('.launchRack video').first().evaluate(v=>{v.muted=true;return v.play()})
+  assert.ok(await video.evaluate(v=>v.paused))
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  assert.deepEqual(errors,[])
+  await page.close()
+ }
+ await browser.close()
+ console.log('PASS watch, seek, pause and responsive layout')
+ process.exit()
+})().catch(e=>{console.error(e);process.exit(1)})

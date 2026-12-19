@@ -1,3 +1,4 @@
+import {mountFilms} from './showcase.js'
 import {editions,editionOptions} from './editions.js'
 import {score,starts} from './storyframe.js'
 import {metadata,parse,lyricsUI,displayName} from './lyrics.js'
@@ -116,15 +117,37 @@ async function home(){
  screen($('#landing').innerHTML,true)
  const a=audio=new Audio(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  
+ mountFilms($('.launchRack'),fresh,async draft=>{p=draft;images={}
+  await editor()
+  if(p===draft&&draft.arrangement==='Sleeve'&&audio?.paused)audio.currentTime=.65
+ },toast)
+ for(const button of main.querySelectorAll('[data-sample]'))button.onclick=async()=>{
+  button.disabled=true
+  try{
+   const draft=await demo()
+   if(!button.isConnected)return
+   Object.assign(draft,{media:{},length:15,start:draft.analysis.start,title:'Half Past June'},
+    interpret('Emotional anime lyrics, rainy streets and nostalgic light',draft))
+   if(button.dataset.sample==='Pulse'){
+    draft.timeline=plan(draft).map((scene,i)=>({source:i,weight:(scene.next-scene.at)/draft.length,
+      ...(!i?{visual:'Solar tide',ignoreImage:true}:{})}))
+    Object.assign(draft,{mode:'Music visualizer',atmosphere:'Off'})
+   }
+   p=draft;images={};await editor()
+  }catch{toast('Could not open this sample. Please retry.')}
+  finally{button.disabled=false}
+ }
+ const directShowcase=location.hash==='#showcase'
+ if(directShowcase)$('#showcase').scrollIntoView({behavior:'instant'})
  a.preload='none';a.src='/demo.wav'
- for(const film of main.querySelectorAll('.filmRack video'))film.onplay=()=>{
+ for(const film of main.querySelectorAll('#showcase video'))film.onplay=()=>{
   a.pause()
-  for(const other of main.querySelectorAll('.filmRack video'))if(other!==film)other.pause()
+  for(const other of main.querySelectorAll('#showcase video'))if(other!==film)other.pause()
  }
  if(reduced){$('#hero video').autoplay=false;$('#hero video').pause()}
  $('#sound').onclick=async()=>{
   if(!a.paused)return a.pause()
-  main.querySelectorAll('.filmRack video').forEach(v=>v.pause())
+  main.querySelectorAll('#showcase video').forEach(v=>v.pause())
   try{await a.play()}catch(error){
    if(audio===a&&error.name!=='AbortError')toast('Could not play the demo. Check your browser audio settings.')
   }
@@ -138,14 +161,17 @@ async function home(){
   waveform(peaks,a.currentTime/32)
   $('#timer').textContent='0:'+String(Math.floor(a.currentTime)).padStart(2,'0')+' / 0:32'
  }
- const dispose=reduced?null:mountStory(peaks)
+ const dispose=reduced||directShowcase?null:mountStory(peaks)
  const observer=new IntersectionObserver(entries=>{
   if(!entries.some(e=>e.isIntersecting)||audio!==a)return
   observer.disconnect()
   loadShowcase()
  },{rootMargin:'300px'})
  observer.observe($('#showcase'))
- disposeStory=()=>{observer.disconnect();dispose?.()}
+ disposeStory=()=>{
+  observer.disconnect();dispose?.()
+  if(directShowcase&&location.hash==='#showcase')history.replaceState(history.state,'',location.pathname+location.search)
+ }
  async function loadShowcase(){
  let d
  const cover=new Image()
@@ -1100,7 +1126,15 @@ document.onclick=async e=>{
  const b=e.target.closest('[data-go]');if(!b||busy)return
  switch(b.dataset.go){
  case 'demo':p=await demo();p.format=b.dataset.format||'Audio';if(b.dataset.format)p.style=styles[[0,1,4,2][formats.indexOf(p.format)]];editor();break
- case 'showcase':if(!$('#showcase'))home();$('#showcase').scrollIntoView({behavior:'smooth'});break
+ case 'showcase':{
+  if(!$('#showcase'))home()
+  const film=$('#launchFilm')
+  const watch=!!b.closest('#hero')
+  const target=watch?film:$('#showcase')
+  target.scrollIntoView({block:watch?'center':'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+  if(watch)film.play().catch(error=>{if(error.name!=='AbortError'&&film.isConnected)toast('Press play to watch the film.')})
+  break
+ }
  case 'ideas':ideas();break
  case 'market':browse(b.dataset.section);break
  case 'settings':settings();break
