@@ -22,11 +22,14 @@ export function validateRenderStorage(dir,mount,mountinfo){
  const separator=entry?.indexOf('-')??-1
  ensure(entry&&separator>0&&!['tmpfs','ramfs','overlay'].includes(entry[separator+1]),'Configured storage is not a suitable mounted disk; Render Free has no persistent disks.')
 }
-export async function accounts(root,port){
- const plans=[
+export function accountPlans(){
+ return [
   {id:'free',name:'Free',price:0,limit:10,resolution:720,clean:number('CLEAN_EXPORTS',2,0)},
   {id:'creator',name:'Creator',price:199,limit:60,resolution:1080},
  ]
+}
+export async function accounts(root,port){
+ const plans=accountPlans()
  ensure(plans[0].clean<=plans[0].limit,'Invalid clean export limit')
  const dir=resolve(process.env.NEXTTRIM_DATA_DIR||join(process.cwd(),'.nexttrim'))
  const rel=relative(join(root,'public'),dir)
