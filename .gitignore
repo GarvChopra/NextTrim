@@ -7,7 +7,6 @@ node_modules/
 *.log
 
 # Browser tests and local recordings
-/screenshots/
 /samples/
 /Moon-Devs-Demo.mp4
 /test-results/
@@ -41,14 +40,67 @@ coverage/
 /docs/assets/studio-desktop.jpg
 
 # Private account and credit database
-*.sqlite*
 .nexttrim/
 
 /build/
-session.key
 
-# Merchant QR and private deployment material must never enter the repository.
-/merchant-upi.png
-/merchant-upi.base64
+# Private payment evidence and merchant QR files at any depth
+screenshots/
+payment-proofs/
+payment-screenshots/
+payment_evidence/
+payment-evidence/
+receipts/
+private-uploads/
+uploads/
+merchant-upi.*
+*[uU][pP][iI]*.[pP][nN][gG]
+*[uU][pP][iI]*.[jJ][pP]*[gG]
+*[uU][pP][iI]*.webp
+*[uU][pP][iI]*.pdf
+*[uU][pP][iI]*.base64
+*[qQ][rR]*.png
+*[qQ][rR]*.jpg
+*[qQ][rR]*.jpeg
+*[qQ][rR]*.webp
+*[qQ][rR]*.svg
+*[qQ][rR]*.pdf
+*[qQ][rR]*.base64
+*[pP]aytm*.png
+*[pP]aytm*.jp*g
+*[pP]hone[pP]e*.png
+*[pP]hone[pP]e*.jp*g
+*[gG][pP]ay*.png
+*[gG][pP]ay*.jp*g
+*[pP]ayment*.png
+*[pP]ayment*.jpg
+*[pP]ayment*.jpeg
+*[pP]ayment*.webp
+*[pP]ayment*.pdf
+*[rR]eceipt*.png
+*[rR]eceipt*.jpg
+*[rR]eceipt*.jpeg
+*[rR]eceipt*.pdf
+*creenshot*.png
+*creenshot*.jpg
+*creenshot*.jpeg
+codex-clipboard-*.png
+
+# Local database files, exports and authentication material
+*.db
+*.db-*
+*.sqlite*
+*.dump
+*.sql.gz
+backups/
+*.pem
+*.p12
+*.pfx
+*.key
 *.private
 *.secret
+secrets/
+credentials*.json
+service-account*.json
+service_role*.json
+.npmrc

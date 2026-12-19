@@ -35,6 +35,10 @@ async function run(){
    await phase('home',async(p,shot)=>{
     await p.waitForTimeout(1100)
     await shot('desktop',false)
+    assert.equal(await p.locator('#story,#finale,.pin-spacer').count(),0)
+    await p.evaluate(()=>window.scrollTo({top:document.querySelector('#hero').offsetHeight,behavior:'instant'}))
+    assert.ok(Math.abs((await p.locator('#showcase').boundingBox()).y)<2)
+    await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}))
     await p.waitForFunction(()=>document.querySelector('#hero video').currentTime>.2)
     const initial=await p.textContent('#timer')
     await p.click('#sound')
