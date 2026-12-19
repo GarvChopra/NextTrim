@@ -8,8 +8,7 @@ import {workspace as mountWorkspace} from './workspace.js'
 import {interpret,modes as routes,reels} from './reels.js'
 import {syncLayers,fadeLevel,soundtrack,layerPanel} from './layers.js'
 import {waves} from './waves.js'
-import {mountStory} from "./story.js"
-let disposeStory
+let disposeHome
 import {draw,plan,worlds,preload,emotion} from './motion.js'
 import {analyze} from './engine.js'
 import {seek,inspect,sourceTime} from './footage.js'
@@ -74,7 +73,7 @@ window.addEventListener('beforeunload',event=>{
 })
 function screen(html,home=false){
  flushEdit?.()
- disposeStory?.();disposeStory=null;
+ disposeHome?.();disposeHome=null;
  main.querySelectorAll("audio,video").forEach(m=>m.pause());$('aside').textContent='';
  for(const asset of Object.values(images))asset.pause?.()
  audio?.pause();audio=null;cancelAnimationFrame(raf);urls.forEach(URL.revokeObjectURL);urls=[]
@@ -194,15 +193,14 @@ async function home(){
   waveform(peaks,a.currentTime/32)
   $('#timer').textContent='0:'+String(Math.floor(a.currentTime)).padStart(2,'0')+' / 0:32'
  }
- const dispose=reduced||directShowcase?null:mountStory(peaks)
  const observer=new IntersectionObserver(entries=>{
   if(!entries.some(e=>e.isIntersecting)||audio!==a)return
   observer.disconnect()
   loadShowcase()
  },{rootMargin:'300px'})
  observer.observe($('#showcase'))
- disposeStory=()=>{
-  observer.disconnect();dispose?.()
+ disposeHome=()=>{
+  observer.disconnect()
   if(directShowcase&&location.hash==='#showcase')history.replaceState(history.state,'',location.pathname+location.search)
  }
  async function loadShowcase(){
@@ -1184,7 +1182,7 @@ document.onclick=async e=>{
   const film=$('#launchFilm')
   const watch=!!b.closest('#hero')
   const target=watch?film:$('#showcase')
-  target.scrollIntoView({block:watch?'center':'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+  target.scrollIntoView({block:watch?'center':'start',behavior:'instant'})
   if(watch)film.play().catch(error=>{if(error.name!=='AbortError'&&film.isConnected)toast('Press play to watch the film.')})
   break
  }
