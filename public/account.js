@@ -62,6 +62,9 @@ export async function panel(target='home',message=''){
  box.dataset.view=mode
  if(mode==='close')return box.close()
  if(!data)return screen('Account unavailable',button('retry','Try again'))
+ if(data.previewOnly && mode!=='pricing' && !Object.hasOwn(docs,mode)){
+  return screen('Studio preview','<p>You can edit and preview projects on this device. Sign-in, payments and exports are temporarily unavailable.</p>'+button('close','Keep editing','primary'))
+ }
  if(docs[mode])return screen(docs[mode][0],'<p>Draft for review</p><p>'+docs[mode][1]+'</p>'+button('pricing','Back to plans'))
  if(mode==='pricing'){
   const [f,c]=data.plans

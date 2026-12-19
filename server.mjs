@@ -1,4 +1,4 @@
-import {accounts,number} from './accounts.mjs'
+import {accounts,accountPlans,number} from './accounts.mjs'
 import {copyFile,unlink} from 'node:fs/promises'
 import http from 'node:http'
 import {readFile, writeFile, mkdtemp, rm, stat, statfs} from 'node:fs/promises'
@@ -16,7 +16,9 @@ const root=fileURLToPath(new URL('.',import.meta.url))
 if(existsSync(join(root,'.env'))) process.loadEnvFile(join(root,'.env'))
 const port=Number(process.env.PROMOCUT_PORT||process.env.PORT||4180)
 const renderHost=process.env.RENDER_EXTERNAL_HOSTNAME
-const ledger=await accounts(root,port)
+const previewOnly=Boolean(renderHost && !process.env.NEXTTRIM_DATA_DIR)
+const ledger=previewOnly ? null : await accounts(root,port)
+if(previewOnly)console.warn('Preview only. NEXTTRIM_DATA_DIR is missing. Accounts, payments and exports are disabled.')
 const maxJobs=Math.min(2,number("MAX_JOBS",1)), maxLength=Math.min(30,number("MAX_SECONDS",30)), maxMB=Math.min(150,number("MAX_MB",150))
 const allowedOrigins=new Map([
   ['nexttrim.in','https://nexttrim.in'],
@@ -314,6 +316,14 @@ http.createServer(async(req,res)=>{
     requireOK(origin,'Invalid host',403)
     const {pathname:path,searchParams:q}=new URL(req.url,origin)
     res.setHeader('Referrer-Policy','no-referrer')
+    if(previewOnly){
+      if(req.method==='GET' && path==='/account'){
+        return res.end(JSON.stringify({previewOnly:true,account:null,plans:accountPlans(),google:false,mail:false,paymentLive:false}))
+      }
+      const protectedRoute=path.startsWith('/api/auth/') || path.startsWith('/account/') ||
+        ['/account','/queue','/begin','/frame','/finish','/cancel','/recover'].includes(path)
+      requireOK(!protectedRoute,'Studio preview only. Accounts, payments and exports are temporarily unavailable.',503)
+    }
     if(path.startsWith('/api/auth/')){
       requireOK(ledger.auth.local||origin===ledger.auth.baseURL,'Use the account origin.',403)
       requireOK(['GET','POST'].includes(req.method)&& (req.method==='GET'||req.headers.origin===origin),'Open NextTrim to sign in.',403)
@@ -349,7 +359,7 @@ http.createServer(async(req,res)=>{
       }
     }
     if(path==='/local-transcript'&&req.method==='GET')return res.end(JSON.stringify({ready:voiceReady}))
-    if(path==='/health' && ['HEAD','GET'].includes(req.method))return res.end(JSON.stringify({available:!health().offline}))
+    if(path==='/health' && ['HEAD','GET'].includes(req.method))return res.end(JSON.stringify({available:!health().offline,previewOnly}))
     if(['HEAD','GET'].includes(req.method))return await serve(req,res,path)
     requireOK(req.method==='POST' && (!req.headers.origin || req.headers.origin===origin) && req.headers['sec-fetch-site']!=='cross-site','Same-origin requests only',403)
     let result
