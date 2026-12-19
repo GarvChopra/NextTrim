@@ -76,3 +76,5 @@
 **/.npmrc
 **/.env
 **/.env.*
+
+!supabase-root-2021.crt

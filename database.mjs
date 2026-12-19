@@ -1,7 +1,20 @@
 import {DatabaseSync} from 'node:sqlite'
 import {AsyncLocalStorage} from 'node:async_hooks'
 import {readFileSync} from 'node:fs'
+import {rootCertificates} from 'node:tls'
 import pg from 'pg'
+
+// Trust Supabase's public CA only for its database endpoints.
+export function databaseTLS(hostname,certificateFile){
+ const ssl={rejectUnauthorized:true,servername:hostname}
+ if(certificateFile){
+  ssl.ca=readFileSync(certificateFile,'utf8')
+ }else if(hostname.endsWith('.pooler.supabase.com') || hostname.endsWith('.supabase.co')){
+  const ca=readFileSync(new URL('./supabase-root-2021.crt',import.meta.url),'utf8')
+  ssl.ca=[...rootCertificates,ca]
+ }
+ return ssl
+}
 
 export async function openDatabase(file) {
  const url=process.env.SUPABASE_DB_URL
@@ -14,8 +27,7 @@ export async function openDatabase(file) {
  const local=process.env.NODE_ENV==='test' && !process.env.RENDER_EXTERNAL_HOSTNAME && endpoint.hostname==='127.0.0.1'
  if(!['postgresql:','postgres:'].includes(endpoint.protocol)||endpoint.search||endpoint.hash||(!local && endpoint.port && endpoint.port!=='5432'))
   throw Error('Use a Supabase session connection URI on port 5432 without query parameters.')
- const ssl=local?false:{rejectUnauthorized:true}
- if(ssl && process.env.SUPABASE_CA_FILE)ssl.ca=readFileSync(process.env.SUPABASE_CA_FILE,'utf8')
+ const ssl=local ? false : databaseTLS(endpoint.hostname,process.env.SUPABASE_CA_FILE)
  const pool=new pg.Pool({
   connectionString:url,ssl,max:5,connectionTimeoutMillis:10000,idleTimeoutMillis:30000,
   onConnect:client=>client.query('SET search_path TO nexttrim'),

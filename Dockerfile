@@ -3,7 +3,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-de
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
-COPY server.mjs providers.mjs accounts.mjs database.mjs payments.mjs identity.mjs migrate.mjs ./
+COPY server.mjs providers.mjs accounts.mjs database.mjs supabase-root-2021.crt payments.mjs identity.mjs migrate.mjs ./
 COPY public/ ./public/
 USER node
 CMD ["node", "server.mjs"]
