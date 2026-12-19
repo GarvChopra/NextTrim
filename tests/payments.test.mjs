@@ -105,6 +105,7 @@ try{
  assert.equal((await data(await req('/account/payments',{cookie:buyer})))[0].status,'approved')
  await box.locator('[data-account=close]').click();await page.locator('header [data-account=home]').click()
  await box.getByText('Your payment was approved.').waitFor()
+ assert.equal((await data(await req('/account/admin',{cookie:admin}))).creator,1)
  await browser.close()
  r=await req(queue(),{cookie:buyer,body:{}});assert.equal(r.status,200);const ticket=(await data(r)).id
  const song=readFileSync('public/demo.wav')
@@ -125,6 +126,7 @@ try{
  for(let i=0;i<59;i++)insert.run(uid,crypto.randomUUID(),crypto.randomUUID(),Date.now(),Date.now())
  db.close()
  const exhausted=(await data(await req('/account',{cookie:buyer}))).account
+ assert.equal((await data(await req('/account/admin',{cookie:admin}))).creator,0)
  assert.equal(exhausted.plan,'free');assert.equal(exhausted.remaining,10)
  assert.equal((await req('/queue?resolution=1080&features=premium&request='+crypto.randomUUID(),{cookie:buyer,body:{}})).status,403)
  console.log('Payment integration checks passed: isolated fixtures, no money moved.')

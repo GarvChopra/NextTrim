@@ -100,7 +100,13 @@ export async function accounts(root,port){
    ensure(status(target).account.remaining+delta>=0,'Insufficient credits.')
    run('INSERT INTO adjustments(admin,user,delta,reason,at) VALUES(?,?,?,?,?)',user.id,target.id,delta,reason.trim(),Date.now())
   })
-  return {users:one('SELECT count(*) n FROM "user"').n,creator:one('SELECT count(*) n FROM memberships WHERE starts<=? AND ends>?',Date.now(),Date.now()).n,exports:one('SELECT count(finished) n FROM exports').n,released:one("SELECT count(*) n FROM events WHERE action='release'").n}
+  return {users:one('SELECT count(*) n FROM "user"').n,creator:one(`
+   SELECT count(*) n FROM (
+    SELECT user FROM memberships WHERE starts<=? AND ends>?
+    UNION
+    SELECT user_id FROM credit_grants g GROUP BY user_id
+    HAVING sum(credits) > (SELECT count(finished) FROM exports WHERE user=g.user_id AND period='creator-credits')
+   )`,Date.now(),Date.now()).n,exports:one('SELECT count(finished) n FROM exports').n,released:one("SELECT count(*) n FROM events WHERE action='release'").n}
  }
  const file=job=>join(dir,'output-'+job+'.mp4')
  function check(user,request,resolution,features){
