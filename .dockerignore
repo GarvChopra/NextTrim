@@ -11,3 +11,5 @@
 !identity.mjs
 !migrate.mjs
 !package*.json
+
+!database.mjs

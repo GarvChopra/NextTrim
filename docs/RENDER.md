@@ -1,8 +1,12 @@
-# Render deployment: blocked pending durable storage
+# Render with Supabase Postgres
 
-Do not deploy until storage, merchant verification, privacy review and deployment approval are resolved. NextTrim uses SQLite for Better Auth users, sessions, UTRs, screenshots, review decisions and export credits. A free Render web service has an ephemeral filesystem and cannot attach a persistent disk; files can disappear on restart, redeploy or spin-down. Free Render Postgres expires after 30 days and this application does not support Postgres. No paid service has been created. See [Render free limitations](https://render.com/docs/free) and [persistent disks](https://render.com/docs/disks).
+Use the existing NextTrim web service. Select npm ci --omit=dev --ignore-scripts for the native build and node server.mjs for startup. The Dockerfile also includes FFmpeg and FFprobe. Use Node 24 or later.
 
-With NEXTTRIM_DATA_DIR unset on Render, the server starts in guest preview mode. The health endpoint reports previewOnly=true. Account, payment and export routes return HTTP 503. Use npm ci --omit=dev --ignore-scripts as the native build command and node server.mjs as the start command. For full account access the build requires `NEXTTRIM_DATA_DIR` inside `NEXTTRIM_STORAGE_MOUNT`, and requires that mount to be an actual Linux mount point that is not tmpfs, ramfs or overlay. This catches ordinary ephemeral setups; it does not establish durability, backups, capacity or billing status. Verify those independently in the Render dashboard. No Render account was connected for this review. A no-cost durable service would require selecting an appropriate external database/storage provider, adapting and testing this SQLite-specific application and reviewing the provider's terms, retention, backup and limits. No such solution has been implemented.
+In Supabase, open Connect → Session pooler. Copy the PostgreSQL URI on port 5432 and substitute the percent-encoded database password. In Render → Environment, store this as SUPABASE_DB_URL. Use a URI without query parameters. TLS certificate validation is mandatory for remote connections. If your endpoint needs a private trust chain, upload its CA as a Render secret file and set SUPABASE_CA_FILE to that file path. Keep the URI server-side. Never put it in the client bundle or a commit.
+
+The server uses Better Auth with the private nexttrim schema. The initial hosted migration created the tables with RLS. Use the schema owner for bootstrap. Leave nexttrim outside the Data API exposed schemas. The database stores users, sessions, quotas, payments, screenshot bytes and grants. Temporary MP4s may expire on restart. Browser projects stay on their original device. With Supabase configured, leave NEXTTRIM_STORAGE_MOUNT and NEXTTRIM_DATA_DIR unset on Render.
+
+Set the auth secret, HTTPS origin and SMTP variables below together with the database URL. Missing settings on Render keep the service in guest preview mode. Confirm /health reports previewOnly=false. Verify mail and sign in, then recheck the same account and export balance after a restart. Keep all payment switches at zero until merchant and persistence checks pass.
 
 ## Environment
 
@@ -12,8 +16,8 @@ Set these on the Render service under Environment; do not put secrets in Git. Fo
 | --- | --- |
 | `NODE_ENV` | `production` |
 | `NEXTTRIM_ORIGIN` | Canonical HTTPS origin, for example `https://nexttrim.in`; configure and verify the domain first. |
-| `NEXTTRIM_STORAGE_MOUNT` | Independently verified persistent disk mount point, for example `/var/data`. |
-| `NEXTTRIM_DATA_DIR` | Private directory inside the mount, for example `/var/data/nexttrim`. The service user must be able to write there. |
+| SUPABASE_DB_URL | Private session pooler URI as described above. |
+| NEXTTRIM_PERSISTENCE_VERIFIED | 0 until a successful persistence check. |
 | `BETTER_AUTH_SECRET` | Long random secret of at least 32 characters. Store securely and keep it unchanged across deployments. It also derives project keys and usage fingerprints. |
 | `SMTP_URL` | Credential-bearing URL for a working mail provider; keep secret. Free Render web services block ports 25, 465 and 587; confirm a supported alternative with the provider. |
 | `SMTP_FROM` | Verified sender address accepted by the provider. |
@@ -32,7 +36,9 @@ Register and verify the email configured in `NEXTTRIM_ADMIN_EMAIL`, then sign in
 
 ## Migration and validation
 
-Stop the application before `npm run migrate` against production data. The script creates an integrity-checked SQLite backup before schema changes. Protect backups outside the public tree, secure them separately, and test restoring them with the same auth secret and matching code before reopening. A mount check alone is not a restore drill. Do not delete WAL files while the database is in use.
+For SQLite only, stop the application before `npm run migrate` against production data. The script creates an integrity-checked SQLite backup before schema changes. Protect backups outside the public tree, secure them separately, and test restoring them with the same auth secret and matching code before reopening. A mount check alone is not a restore drill. Do not delete WAL files while the database is in use.
+
+For PostgreSQL, npm run migrate initializes the schema and Better Auth tables. Existing SQLite rows require a separate data transfer. Back up the hosted database before changing it.
 
 The local clean npm build, production-mode startup smoke check, legacy-schema migration and repeat migration succeeded. Docker image execution, real SMTP, a Render mount, external backup/restore, live UPI settlement, merchant verification and deployment remain unverified.
 

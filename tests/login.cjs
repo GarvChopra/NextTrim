@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'nt-test-'))
-Object.assign(process.env,{NEXTTRIM_DATA_DIR:dir,NEXTTRIM_LOCAL_MAIL:'1',NODE_ENV:'test',RENDER_EXTERNAL_HOSTNAME:'',NEXTTRIM_ORIGIN:'',NEXTTRIM_ADMIN_EMAIL:'qa@example.org'})
+Object.assign(process.env,{NEXTTRIM_DATA_DIR:dir,NEXTTRIM_LOCAL_MAIL:'1',NODE_ENV:'test',SUPABASE_DB_URL:'',RENDER_EXTERNAL_HOSTNAME:'',NEXTTRIM_ORIGIN:'',NEXTTRIM_ADMIN_EMAIL:'qa@example.org'})
 const mail=(email,subject)=>{
  const folder=path.join(dir,'mail')
  const link=fs.readdirSync(folder).map(f=>JSON.parse(fs.readFileSync(path.join(folder,f)))).find(v=>v.email===email&&v.subject.includes(subject))

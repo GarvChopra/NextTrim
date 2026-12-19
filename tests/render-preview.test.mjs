@@ -12,7 +12,7 @@ test('Render without storage serves previews and blocks account operations', {ti
  const dir=mkdtempSync(join(tmpdir(),'nt-preview-'))
  const server=spawn(process.execPath,[fileURLToPath(new URL('../server.mjs',import.meta.url))],{
   cwd:dir,windowsHide:true,env:{...process.env,NODE_ENV:'production',PROMOCUT_PORT:'4479',
-   RENDER_EXTERNAL_HOSTNAME:'preview.onrender.com',NEXTTRIM_DATA_DIR:'',
+   SUPABASE_DB_URL:'',RENDER_EXTERNAL_HOSTNAME:'preview.onrender.com',NEXTTRIM_DATA_DIR:'',
    NEXTTRIM_UPI_LIVE:'1',NEXTTRIM_MERCHANT_VERIFIED:'1',NEXTTRIM_PERSISTENCE_VERIFIED:'1'}
  })
  t.after(async()=>{
