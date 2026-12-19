@@ -1,3 +1,4 @@
+import {editions,editionOptions} from './editions.js'
 import {score,starts} from './storyframe.js'
 import {metadata,parse,lyricsUI,displayName} from './lyrics.js'
 import {workspace as mountWorkspace} from './workspace.js'
@@ -260,8 +261,23 @@ function create(){
   }
   picker.append(btn)
  }
+ const artChoices=document.createElement('div')
+ artChoices.className='artChoices'
+ picker.append(artChoices)
+ for(const item of editions){
+  const button=document.createElement('button')
+  button.dataset.edition=item.id
+  button.textContent=item.title
+  button.onclick=()=>{
+   Object.assign(p,editionOptions(item),{selectedTemplate:true})
+   $('#format').value=p.format
+   formatOptions.open=false;mark()
+   if(item.format==='Lyric'&&!p.lyrics)$('#lyrics').focus()
+  }
+  artChoices.append(button)
+ }
  function mark(){
-  for(const btn of picker.querySelectorAll('button'))btn.setAttribute('aria-pressed',!!p.arrangement&&p.format===btn.dataset.start)
+  for(const btn of picker.querySelectorAll('button'))btn.setAttribute('aria-pressed',btn.dataset.edition?p.arrangement===btn.dataset.edition:p.arrangement==='Sleeve'&&p.format===btn.dataset.start)
  }
  const formatOptions=document.createElement('details')
  formatOptions.innerHTML='<summary>Other video formats</summary>'
@@ -349,7 +365,7 @@ function create(){
  if(!p.selectedTemplate&&!p.inStudio)p.anime=worlds[tone]||(p.analysis.bpm>135?'Action':p.analysis.bpm<90?'Romantic':'Melancholic')
  let hint=p.genre+' '+p.mood
  if(!p.selectedTemplate&&!p.inStudio)p.style=/anime/i.test(hint)?'Anime Cinematic':/dance|rock|fast|energetic/i.test(hint)?'Energetic':/pop|love|soft|romantic/i.test(hint)?'Dreamy':/electro|techno/i.test(hint)?'Futuristic':/jazz|retro/i.test(hint)?'Vintage film':p.style
- if(quick&&p.format==='Lyric'&&!p.lines.length){$('#lyrics').focus();return toast('Add lyrics to preview a lyric teaser.')}
+ if(quick&&p.format==='Lyric'&&!p.lines.length&&p.arrangement!=='Type'){$('#lyrics').focus();return toast('Add lyrics to preview a lyric teaser.')}
  if(p.instructions&&p.appliedInstructions!==p.instructions){Object.assign(p,interpret(p.instructions,p));p.appliedInstructions=p.instructions}
  if(quick)return editor()
  direction()
@@ -466,7 +482,7 @@ async function editor(){
   el.value=value
  }
  for(const el of [$('#camera'),$('#transition')])el.options[0].textContent='Automatic'
- const look=['arrangement','highlight','texture','particles','spectrum','mode','intro','pace','fixBackdrop','atmosphere','setting','style','anime','lyricStyle','font','color','intensity','textScale','ink','align','textY','camera','transition','transitionMs','grade','entrance']
+ const look=['depth','warp','arrangement','highlight','texture','particles','spectrum','mode','intro','pace','fixBackdrop','atmosphere','setting','style','anime','lyricStyle','font','color','intensity','textScale','ink','align','textY','camera','transition','transitionMs','grade','entrance']
  const presets=new Map(JSON.parse(localStorage.getItem('nexttrim.templates')||'[]'))
  const legacy=localStorage.getItem('nexttrim.look')
  if(legacy&&!presets.has('Saved look'))presets.set('Saved look',JSON.parse(legacy))
@@ -740,7 +756,7 @@ async function render(list,force=false){
    p.lyricPermission=true
   }
  }
- if(list.includes('Lyric')&&!p.lines.some(r=>r.text.trim()&&r.end>p.start&&r.start<p.start+p.length&&r.end>r.start))return toast('Add timed lyrics within this cut first.')
+ if(p.arrangement!=='Type'&&list.includes('Lyric')&&!p.lines.some(r=>r.text.trim()&&r.end>p.start&&r.start<p.start+p.length&&r.end>r.start))return toast('Add timed lyrics within this cut first.')
  if(!force){
   list=list.filter(format=>{
    const file=p.exports[format]?.file

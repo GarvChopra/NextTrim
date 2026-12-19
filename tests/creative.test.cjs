@@ -31,7 +31,7 @@ process.env.PROMOCUT_PORT='4297'
  assert.ok(await p.evaluate(()=>!document.querySelector('#mini audio').paused))
  await shot('loops')
  await p.click('[data-tab=templates]')
- assert.equal(await p.locator('.lib-item').count(),27)
+ assert.equal(await p.locator('.lib-item').count(),34)
  await p.hover('[data-preview=t-1]')
  await p.waitForSelector('.hoverFilm')
  await p.click('header [data-go=create]')

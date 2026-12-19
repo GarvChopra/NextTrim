@@ -64,16 +64,26 @@ export function paintLayers(c,project,elapsed,media,pulse=0){
  for(const layer of project.layers||[]){
   if(layer.kind==='audio'||elapsed<layer.start||elapsed>=layer.end||layer.hidden)continue
   const progress=(elapsed-layer.start)/(layer.end-layer.start)
-  const x=layer.x+(layer.endX-layer.x)*progress
-  const y=layer.y+(layer.endY-layer.y)*progress
-  const scale=layer.size/100
+  const q=layer.ease==='Smooth'?progress*progress*(3-2*progress):layer.ease==='Ease out'?1-(1-progress)**3:progress
+  const x=layer.x+(layer.endX-layer.x)*q
+  const y=layer.y+(layer.endY-layer.y)*q
+  const scale=layer.size/100*(1+((layer.finishScale??100)/100-1)*q)
   const asset=media[layer.id]
   c.save()
   c.translate(x*width/100,y*height/100)
+  c.rotate((layer.turn||0)*q*Math.PI/180)
+  if(layer.mask&&layer.mask!=='None'){
+   const w=width*scale
+   c.beginPath()
+   if(layer.mask==='Circle')c.arc(0,0,w*.5,0,Math.PI*2)
+   else if(layer.mask==='Window')c.rect(-w*.45,-w*.25,w*.9,w*.5)
+   else c.rect(-w*.5,-height,w*q,height*2)
+   c.clip()
+  }
   c.globalAlpha=layer.opacity/100
   if(layer.animation==='Fade')c.globalAlpha*=Math.min(1,progress*6,(1-progress)*6)
   if(layer.animation==='Rise')c.translate(0,height*.1*Math.pow(1-progress,6))
-  if(layer.animation==='Pulse')c.scale(1+.06*Math.sin(progress*25),1+.06*Math.sin(progress*25))
+  if(layer.animation==='Pulse'){const k=project.arrangement&&project.arrangement!=='Sleeve'?pulse:Math.sin(progress*25);c.scale(1+.06*k,1+.06*k)}
   c.filter=layer.effect
   c.globalCompositeOperation=layer.blend||'source-over'
   if(layer.kind==='text'){
@@ -361,6 +371,14 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
    control(l,'effect','Effect',['none','grayscale(1)','sepia(1)','blur(4px)','contrast(1.5)'])
    control(l,'endX','End X',[0,100,1])
    control(l,'endY','End Y',[0,100,1])
+   const detail=document.createElement('details')
+   detail.innerHTML='<summary>Advanced · mask & keyframes</summary>'
+   l.mask??='None';l.ease??='Linear';l.turn??=0;l.finishScale??=100
+   for(const args of [['mask','Mask',['None','Circle','Window','Reveal']],['ease','Easing',['Linear','Smooth','Ease out']],['turn','End rotation °',[-360,360,1]],['finishScale','End scale %',[10,250,1]]]){
+    control(l,...args)
+    detail.append(host.lastElementChild)
+   }
+   host.append(detail)
   }
  }
  async function add(kind,file){

@@ -1,3 +1,4 @@
+import {editions,editionOptions} from './editions.js'
 import {templates,data,asset} from './library.js'
 import {draw,plan} from './motion.js'
 import {reels,modes,interpret} from './reels.js'
@@ -60,7 +61,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   scenes();save()
  }
  function apply(patch){
-  if(patch.format==='Lyric'&&!p.lines.length)return addWords(patch)
+  if(patch.arrangement!=='Type'&&patch.format==='Lyric'&&!p.lines.length)return addWords(patch)
   Object.assign(p,patch)
   if(patch.ratio)sync()
   refresh()
@@ -136,7 +137,18 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
     picker.click()
    }
    $('#replace').after(button)
-   if(p.format==='Release'&&index>0&&index<plan(p).length-1){
+   if(['Press','Type'].includes(p.arrangement)){
+    const layout=document.createElement('select')
+    layout.ariaLabel='Scene layout'
+    layout.add(new Option('Automatic layout',''))
+    const names=p.arrangement==='Press'?['Record sleeve','Triptych','Circular crop','Print spread','Closing sleeve','Aperture']:['Stack','Slice','Marquee','Elastic']
+    names.forEach((v,n)=>layout.add(new Option(v,n)))
+    const layoutKey=p.arrangement==='Press'?'printLayout':'typeLayout'
+    layout.value=s.clip[layoutKey]??''
+    layout.onchange=()=>update({[layoutKey]:layout.value===''?null:+layout.value})
+    context.querySelector('h3').after(layout)
+   }
+   if(p.arrangement==='Type'||p.format==='Release'&&index>0&&index<plan(p).length-1){
     const phrase=document.createElement('input')
     phrase.placeholder='Scene headline';phrase.ariaLabel='Scene headline'
     phrase.maxLength=80;phrase.value=s.clip.phrase||''
@@ -381,7 +393,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  quick.append(words)
  mixer.insertBefore(quick,formats)
  $('#addMedia').onclick=()=>{library('Uploads');if(innerWidth<=950)left.scrollIntoView({block:'nearest'})}
- $('#editText').onclick=()=>{context.hidden=true;open(type);$('#overlay').focus()}
+ $('#editText').onclick=()=>{context.hidden=true;open(type);$(p.arrangement==='Tide'?'#color':'#overlay').focus()}
  for(const args of choices.slice(2))advanced.append(mixGroup(...args))
  advanced.prepend(level)
  right.append(assist)
@@ -392,7 +404,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   if(patch.lyricStyle&&!patch.format&&!p.lines.length){return addWords(patch)}
   if(patch.atmosphere==='Rain'&&p.particles==='Rain')patch.particles='Off'
   if(patch.particles==='Rain'&&p.atmosphere==='Rain')patch.atmosphere='Off'
-  if(patch.format==='Lyric'&&!p.lines.length){return addWords(patch)}
+  if(patch.arrangement!=='Type'&&patch.format==='Lyric'&&!p.lines.length){return addWords(patch)}
   const previous=Object.fromEntries(Object.keys(patch).map(k=>[k,p[k]]))
   lookBack.push({patch,previous});lookForward.length=0
   if(lookBack.length>30)lookBack.shift()
@@ -479,6 +491,25 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   toast('Nearby cuts aligned. Undo restores your timing.')
  }
  timingPanel.append(mix,align)
+ const editionBar=document.createElement('div')
+ editionBar.className='editionBar'
+ quick.after(editionBar)
+ for(const item of editions){
+  const button=document.createElement('button')
+  button.textContent=item.title;button.dataset.styleId=item.id
+  button.onclick=()=>{context.hidden=true;setMix(editionOptions(item))}
+  editionBar.append(button)
+ }
+ const artDetail=document.createElement('div')
+ artDetail.className='songMix'
+ advanced.prepend(artDetail)
+ for(const [id,title,min,max,initial] of [['depth','Lens %',65,155,100],['warp','Liquid twist',0,150,65]]){
+  const label=document.createElement('label'),input=document.createElement('input')
+  label.append(title,input)
+  Object.assign(input,{type:'range',min,max,value:p[id]??initial,id})
+  input.oninput=()=>p[id]=+input.value
+  artDetail.append(label)
+ }
  const options=document.createElement('div')
  options.className='songMix'
  options.innerHTML='<label>Highlight<select id=highlight><option>Word</option><option>Line</option></select></label><label>End card<input id=endCard maxlength=70></label>'
@@ -489,8 +520,19 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  callout.oninput=()=>{p.cta=callout.value}
  quick.after(options)
  function showScore(){
-  options.hidden=!p.arrangement
-  wordMode.parentElement.hidden=p.format!=='Lyric'
+  const art=editions.some(v=>v.id===p.arrangement)
+  root.classList.toggle('artMode',art)
+  editionBar.hidden=!art
+  artDetail.hidden=p.arrangement!=='Tide'
+  for(const el of artDetail.querySelectorAll('input'))el.value=p[el.id]??(el.id==='depth'?100:65)
+  for(const el of editionBar.children)el.setAttribute('aria-pressed',el.dataset.styleId===p.arrangement)
+  $('#all').hidden=art
+  $('#editText').textContent=art?'Type & color':'Edit text'
+  for(const id of ['align','textY'])$('#'+id).parentElement.hidden=art
+  $('#overlay').parentElement.hidden=p.arrangement==='Tide'
+  options.hidden=!p.arrangement||art&&p.arrangement!=='Press'
+  wordMode.parentElement.hidden=p.format!=='Lyric'||art
+  for(const key of ['spectrum','grade','intro','lyricStyle'])root.querySelector('[data-mix="'+key+'"]')?.parentElement.toggleAttribute('hidden',art)
   root.classList.toggle('scored',!!p.arrangement)
   {
    const labels=p.arrangement?{Audio:'Music Visualizer',Lyric:'Lyric Video',Release:'Release Promo',Cinematic:'Cinematic teaser'}:{Audio:'Audio Teaser',Lyric:'Lyric Teaser',Release:'Release Announcement',Cinematic:'Cinematic Teaser'}
@@ -557,7 +599,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
     assetPlayer.pause()
     const length=Math.min(p.length,analysis.duration),start=Math.min(analysis.start,analysis.duration-length)
     Object.assign(p,{beatOffset:0,song,analysis,start,length,title:item.title,artist:item.artist,genre:item.genre,mood:item.mood,lyrics:item.lyrics||'',original:item.lyrics||'',lines:item.lyrics?parse(item.lyrics,analysis.duration):[],pack:null,copyDraft:null,audioId:null,lyricSource:null,lyricPermission:false,transcriptReviewed:false,album:null,credit:item.credit,exports:{},demo:false})
-    if(p.format==='Lyric'&&!p.lines.length)p.format='Audio'
+    if(p.arrangement!=='Type'&&p.format==='Lyric'&&!p.lines.length)p.format='Audio'
     await editor()
    }else if(item.options){
     if(item.id?.startsWith('t-')||item.id?.startsWith('route-')){
@@ -646,7 +688,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    action('Headline',()=>{layout.classList.remove('hideRight');open(type);$('#overlay').focus()})
   }
   let filter=''
-  const items=libraryItems[name].slice().sort((a,b)=>score(b)-score(a))
+  const items=libraryItems[name].slice().sort((a,b)=>Number(!!b.options?.arrangement&&b.options.arrangement!=='Sleeve')-Number(!!a.options?.arrangement&&a.options.arrangement!=='Sleeve')||score(b)-score(a))
   const filters=shelf.querySelector('.facets')
   for(const facet of ['',...new Set(items.map(i=>i.facet).filter(Boolean))]){
    const b=document.createElement('button');b.textContent=facet||'All';b.dataset.facet=facet

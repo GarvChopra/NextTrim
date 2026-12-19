@@ -1,3 +1,4 @@
+import {editionFrame} from './editions.js'
 import {beatGrid,musicFrame} from './storyframe.js'
 import {reels,reel} from './reels.js'
 import {paintLayers} from './layers.js'
@@ -236,6 +237,12 @@ export function draw(canvas,p,time,images={}){
  const clipVideo=images['clip:'+s.visual]
  const generated=s.visual==='illustration'?plate:art[backgrounds.indexOf(s.visual)]
  const backdrop=custom||clipVideo||(!p.fixBackdrop&&!s.clip?.visual&&!s.clip?.ignoreImage&&(useFootage?footage:images.background||(!s.clip?.part&&i===1&&images.artistImage)))||generated
+ if(['Tide','Type','Press'].includes(p.arrangement)){
+  c.restore()
+  editionFrame(c,p,cached,index,time,images,generated||plate)
+  paintLayers(c,p,t,images,pulse)
+  return
+ }
  if((!backdrop&&!reels.some(r=>r[0]===s.visual))||(style===1&&!custom))scenery()
  else box(0,0,W,H,black)
  if(backdrop){

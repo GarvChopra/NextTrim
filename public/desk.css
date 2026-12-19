@@ -422,3 +422,9 @@ dialog .timing,dialog .wordCues{padding-inline:7px}
 .edit .songMix input,.edit .songMix select{font-size:13px;padding:8px;width:100%;min-width:0;margin-top:5px}
 .edit .songMix label[hidden]+label{grid-column:1/-1}
 .edit.scored .formatStrip+.mixGroup{display:none}
+
+.artChoices,.editionBar:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:5px;margin:6px 0 12px}
+.artChoices button,.edit .editionBar button{background:#28282f;color:#f6f1ed;border-radius:5px;padding:10px 4px;font-size:12px;line-height:1.35}
+.artChoices button[aria-pressed=true],.edit .editionBar button[aria-pressed=true]{color:#171312;background:#ffad8e}
+.edit.artMode .formatStrip,.edit.artMode .mixGroup[hidden],.edit.artMode #all[hidden]{display:none!important}
+.edit .editionBar[hidden],.edit .songMix[hidden]{display:none}
