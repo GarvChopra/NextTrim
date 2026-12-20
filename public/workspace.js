@@ -1,3 +1,5 @@
+import {ask} from './decision.js'
+import {studioLyrics} from './studio-lyrics.js'
 import {loadFilm} from './cinema.js'
 import {creatorAsset,creatorSongs} from './creator-assets.js'
 import {artControls} from './collection.js'
@@ -88,6 +90,11 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  }
  const formatTiles=left.querySelectorAll('[data-f]')
  for(const b of formatTiles){
+  b.onclick=()=>{
+   const format=b.dataset.f
+   if(format==='Lyric'&&!p.lines.length)return addWords()
+   if(format!==p.format)setMix({format})
+  }
   const cv=document.createElement('canvas')
   cv.width=200;cv.height=100
   const project={...p,layers:[],format:b.dataset.f}
@@ -235,9 +242,9 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    const b=document.createElement('button')
    b.dataset.pick=key;b.dataset.value=value;b.textContent=value
    b.setAttribute('aria-pressed',(p[key]||list[0])===value)
-   b.onclick=()=>{
+   b.onclick=async()=>{
     if(key==='pace'&&p.timeline){
-     if(!confirm('Rebuild the scene timing and remove manual scene cuts? Your media and layers will stay in the project.'))return
+     if(!await ask('Rebuild timing?','Rebuild the scene timing and remove manual scene cuts? Your media and layers will stay in the project.','Rebuild'))return
      change(null)
     }
     const patch={[key]:value}
@@ -267,7 +274,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   accept.hidden=true
   if(remote){
    if(p.lyricSource&&!p.lyricPermission){output.textContent='Confirm lyric rights in Edit song & lyrics or use Local edit.';return}
-   if(!confirm('Send your edit, song details, lyrics and analysis to NextTrim AI? No audio or artwork is sent.'))return
+   if(!await ask('Share with NextTrim AI?','Send your edit, song details, lyrics and analysis to NextTrim AI? No audio or artwork is sent.','Send details'))return
    $('#propose').disabled=true;output.textContent='Directing your edit…'
    try{
     const draft={...p,instructions:prompt}
@@ -352,18 +359,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   }catch{box.close();toast('Demo unavailable. Try again later.')}
  }
  function addWords(patch={}){
-  const box=popup('<h3>Add lyrics</h3><p>Paste lyrics one line at a time or use timed LRC. Plain text gets estimated timing.</p><textarea rows=6 aria-label="Song lyrics" placeholder="Paste your lyrics here"></textarea><div class=row><button id=useLines>Apply lyrics</button><button id=searchLines>Find lyrics</button></div>')
-  const input=box.querySelector('textarea')
-  input.focus()
-  box.querySelector('#searchLines').onclick=()=>{box.close();p.format='Lyric';left.querySelector('[data-go=edit]').click();document.querySelector('#findLyrics')?.focus()}
-  box.querySelector('#useLines').onclick=()=>{
-   const text=input.value.trim(),lines=parse(text,p.analysis.duration)
-   if(!lines.length){input.setCustomValidity('Enter lyrics within the song duration.');input.reportValidity();input.oninput=()=>input.setCustomValidity('');return}
-   Object.assign(p,{lines,lyrics:text,original:text,lyricSource:'Your draft',lyricPermission:false,pack:null,copyDraft:null})
-   box.close()
-   setMix({...patch,format:'Lyric'})
-   $('#timing').textContent='Lyrics ('+lines.length+')'
-  }
+  studioLyrics(p,popup,()=>setMix({...patch,format:'Lyric'}))
  }
  const choices=[
   ['style','Style',['Cinematic','Anime Cinematic','Dreamy','Vintage film','Futuristic','Energetic','Minimal editorial']],
@@ -434,6 +430,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  }
  function updateMix(){
   if(root.querySelector('#endCard'))showScore()
+  if($('#studioLyrics'))$('#studioLyrics').textContent=p.lines.length?'Edit lyrics':'+ Lyrics'
   words.textContent=p.lines.length?'Lyrics ('+p.lines.length+')':'+ Lyrics'
   backgrounds.textContent='Backdrop   ·   '+(p.timeline?.some(c=>c.visual)?'Custom scenes':p.fixBackdrop?p.setting:'Auto sequence')+'   ↗'
   for(const b of root.querySelectorAll('[data-mix]')){
@@ -617,7 +614,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    if(item.id&&!await authorize(item.id))return
    if(item.options?.design)await loadFilm(item.id)
    if(item.artist){
-    if(!confirm('Replace the current soundtrack and clear its lyrics and exports? The visual edit will stay.'))return
+    if(!await ask('Replace song?','Switch to “'+item.title+'”? Your visual edit stays. This clears the current lyrics and exports.','Replace song'))return
     const song=await asset(item.src),analysis=await analyze(song)
     if(!root.isConnected||document.querySelector('progress'))return
     assetPlayer.pause()
@@ -706,12 +703,21 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   }
   if(name==='Music'||name==='Uploads')action('Replace song',()=>left.querySelector('[data-go=edit]').click())
   if(name==='Text'){
+   action('Write or find lyrics',()=>addWords())
+   action('Edit song & lyrics',()=>left.querySelector('[data-go=edit]').click())
    action('Edit title',()=>editTitle())
    action('+ Text layer',()=>{library('Layers');$('#layers button').click()})
    action('Lyrics & timing',()=>$('#timing').click())
    action('Headline',()=>{layout.classList.remove('hideRight');open(type);$('#overlay').focus()})
   }
   let filter=''
+  const tier=document.createElement('select')
+  if(name==='Templates'){
+   tier.ariaLabel='Template access'
+   for(const label of ['All plans','Free','Creator'])tier.add(new Option(label))
+   tier.onchange=()=>paint()
+   search.after(tier)
+  }
   const items=libraryItems[name].slice().sort((a,b)=>Number(!!b.options?.arrangement&&b.options.arrangement!=='Sleeve')-Number(!!a.options?.arrangement&&a.options.arrangement!=='Sleeve')||score(b)-score(a))
   const filters=shelf.querySelector('.facets')
   for(const facet of ['',...new Set(items.map(i=>i.facet).filter(Boolean))]){
@@ -720,7 +726,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   }
   function paint(){
    for(const b of filters.children)b.setAttribute('aria-pressed',b.dataset.facet===filter)
-   const list=items.filter(item=>(!filter||item.facet===filter)&&[item.title,item.artist,item.mood,item.genre,item.tags,item.options?.style].join(' ').toLowerCase().includes(search.value.trim().toLowerCase()))
+   const list=items.filter(item=>(tier.selectedIndex<=0||creatorAsset(item.id)===(tier.value==='Creator'))&&(!filter||item.facet===filter)&&[item.title,item.artist,item.mood,item.genre,item.tags,item.options?.style].join(' ').toLowerCase().includes(search.value.trim().toLowerCase()))
    shelf.querySelector('.shelfHint').textContent=list.length?name==='Visuals'?'Click to change the current scene or drag onto the timeline.':list.length+' picks · '+Math.round(p.analysis.bpm)+' BPM · '+(p.mood||'Your track'):'No matching assets'
    gallery.replaceChildren()
    gallery.classList.toggle('songs',name==='Music')
@@ -877,11 +883,11 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  }
  $('#earlier').onclick=()=>moveScene(-1)
  $('#later').onclick=()=>moveScene(1)
- $('#deleteScene').onclick=()=>{
+ $('#deleteScene').onclick=async()=>{
   const i=activeScene(),items=clips()
   if(items.length<2)return
   a.pause()
-  if(!confirm('Delete scene '+(i+1)+'? The adjacent scene will fill its time. You can undo this.'))return
+  if(!await ask('Delete scene?','Delete scene '+(i+1)+'? The adjacent scene will fill its time. You can undo this.','Delete scene'))return
   const [removed]=items.splice(i,1)
   const j=Math.min(i,items.length-1)
   items[j]={...items[j],weight:items[j].weight+removed.weight}
@@ -902,6 +908,10 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  trackButton.id='changeTrack';trackButton.textContent=p.demo?'Use my song':'Replace song'
  trackButton.onclick=()=>left.querySelector('[data-go=edit]').click()
  badge.after(trackButton)
+ const lyricsButton=document.createElement('button')
+ lyricsButton.id='studioLyrics';lyricsButton.onclick=()=>addWords()
+ lyricsButton.textContent=p.lines.length?'Edit lyrics':'+ Lyrics'
+ trackButton.after(lyricsButton)
  const followScene=(time,force=false)=>{
   const shots=plan(p),i=Math.max(0,shots.findLastIndex(s=>time>=s.at)),jumps=track.querySelectorAll('.jump')
   if(!jumps[i])return

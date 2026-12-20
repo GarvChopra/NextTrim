@@ -25,7 +25,7 @@ const tracks=[
   p.setDefaultTimeout(8500)
   const errors=[]
   p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
-  p.on('dialog',d=>d.accept())
+  await require('./decisions.cjs')(p)
   const click=s=>p.locator(s).first().click()
   const base='screenshots/art-'+id
   const format=lyrics?'Lyric':'Release'

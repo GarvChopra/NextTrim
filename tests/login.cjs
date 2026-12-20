@@ -28,4 +28,11 @@ async function login(p,email=crypto.randomUUID()+'@example.org',check=false){
  assert.equal((await (await p.request.get(new URL('/account',p.url()).href)).json()).account.remaining,10)
  return {password,submit}
 }
-module.exports={dir,mail,login}
+async function openSongEditor(p){
+ if(!await p.inputValue('#artist'))await p.fill('#artist','Studio Test')
+ await p.click('#quick')
+ await p.click('[data-tool=text]')
+ await p.click('#browserTools button:has-text("Edit song & lyrics")')
+ await p.waitForSelector('#lyrics')
+}
+module.exports={dir,mail,login,openSongEditor}

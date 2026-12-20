@@ -1,3 +1,4 @@
+import {ask} from './decision.js'
 const box=document.createElement('dialog')
 box.id='accountPanel'
 box.setAttribute('aria-labelledby','acTitle')
@@ -153,7 +154,7 @@ box.onsubmit=async e=>{
  try{
   if(mode==='checkout'){await startCheckout(e.target);return}
   if(mode==='admin'){await request('/account/adjust',{email,delta:Number(delta),reason});await refresh();return panel('admin','Adjustment recorded.')}
-  if(mode==='delete'){if(!confirm('Permanently delete your NextTrim account?'))return;await auth('delete-user',{password});sessions.postMessage('end');return location.replace('/')}
+  if(mode==='delete'){if(!await ask('Delete account?','Permanently delete your NextTrim account?','Delete account'))return;await auth('delete-user',{password});sessions.postMessage('end');return location.replace('/')}
   if(mode==='login'){
    await auth('sign-in/email',{email,password})
    await refresh()

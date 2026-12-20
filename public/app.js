@@ -1,12 +1,11 @@
+import {ask} from './decision.js'
 import {prepareFilm,loadFilm} from './cinema.js'
 import {authorize} from './library.js'
 import {creatorAsset} from './creator-assets.js'
 import {allowAI,account,ready,refresh,panel} from './account.js'
 import {vault} from './vault.js'
 import {films,project} from './showcase.js'
-import {editions,editionOptions} from './editions.js'
-import {score,starts} from './storyframe.js'
-import {metadata,parse,lyricsUI,displayName} from './lyrics.js'
+import {embedded,languageOf,metadata,parse,lyricsUI,displayName} from './lyrics.js'
 import {workspace as mountWorkspace} from './workspace.js'
 import {interpret,modes as routes,reels} from './reels.js'
 import {syncLayers,fadeLevel,soundtrack,layerPanel} from './layers.js'
@@ -68,12 +67,8 @@ window.addEventListener('unhandledrejection',event=>{
 })
 function url(b){const u=URL.createObjectURL(b);urls.push(u);return u}
 let flushEdit
-const pendingWrites=new Set()
-window.addEventListener('beforeunload',event=>{
- if(!busy&&!flushEdit&&!pendingWrites.size)return
- event.preventDefault()
- event.returnValue=true
-})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushEdit?.()})
+window.addEventListener('pagehide',()=>flushEdit?.())
 function screen(html,home=false){
  flushEdit?.()
  disposeHome?.();disposeHome=null;
@@ -235,12 +230,12 @@ function bindAssets(){
  }catch{toast('Use a playable video up to 150 MB or raster image up to 15 MB.');e.target.value=''}
  }
 }
-function create(){
- screen(`<section class="page create"><div class=bar><small>QUICK CREATE</small><div class=row><button data-go=market>Browse marketplace ↗</button><button data-go=demo>Try Demo ↗</button></div></div><h2>Quick Create</h2><p class=lede>Choose music, preview a film and add your lyrics. Finish the cut in Studio.</p>
- <div class="pair qcGrid"><div class=panel><h3>Soundtrack</h3><label id=drop><span class=uploadIcon aria-hidden=true>↑</span><strong>Drop your song here</strong><span class=choose>Choose audio</span><input id=audio type=file accept="audio/*,.m4a"><span>MP3, WAV, M4A · Up to 150 MB</span></label><div id=info role=status></div><div id=excerpt hidden><canvas id=wave width=1200 height=60></canvas><label id=cut></label><input type=range id=startAt aria-label="Excerpt start" step=.01 min=0></div><audio controls></audio>
- ${select("format","Video type",formats)}<details><summary>Track details & release</summary><div class=pair>${field('title','Song title')+field('artist','Artist name')+field('genre','Genre')+field('mood','Mood')}</div>
- ${field('date','Release date','date')+field('link','Streaming link','url')}</details></div>
- <div class="panel qcRight"><div id=quickLooks></div></div><div class="panel qcWords"><h3>Lyrics & visuals</h3><details><summary>Find or transcribe lyrics</summary><div class=lyricTools>
+function create(editing=false){
+ const extra=editing?`<div class="pair songOptions"><div>
+ ${select("format","Video type",formats)}
+ <div class=pair>${field('genre','Genre')+field('mood','Mood')}</div>
+ ${field('date','Release date','date')+field('link','Streaming link','url')}
+ </div><div><h3>Lyrics & visuals</h3><details><summary>Find or transcribe lyrics</summary><div class=lyricTools>
  <label><input type=checkbox id=allowLookup checked> Auto-match tagged songs on LRCLIB</label>
  <p>Only title and artist are sent. Duration is checked here. Turn off for private releases.</p>
  <div class=row><button id=findLyrics>Find lyrics</button><button type=button id=voiceLyrics>Extract lyrics from audio</button><select id=voiceLanguage aria-label="Audio language"><option value=en>English</option><option value=hi>Hindi</option></select><button type=button id=cancelLyrics hidden>Stop</button></div>
@@ -250,60 +245,34 @@ function create(){
  <div class=lyricTools><label id=reviewRow hidden><input id=checkWords type=checkbox> I reviewed the uncertain transcript.</label>
  <label id=rightsRow hidden><input id=rights type=checkbox> I own or have permission to use these lyrics in this video.</label></div>
  <label>Import TXT or LRC<input type=file id=lrc accept=".txt,.lrc"></label>${field('language','Language')}
- <details><summary>Replace footage or add artwork</summary>${assetFields()}</details>${field('instructions','Creative notes')}</div></div>
- <div class=bar><p>Audio stays on this device until export.</p><div class=row><button id=next>Creative direction</button><button class=primary id=quick>Preview in Studio →</button></div></div></section>`)
- bind();bindAssets()
- const quickHost=$('#quickLooks')
- import('./quick.js').then(({quickPicker})=>{
-  if(quickHost.isConnected)quickPicker(quickHost,p,options=>{
-   Object.assign(p,{selectedTemplate:true},options)
-   $('#format').value=p.format;mark()
-  },images)
- })
- const picker=document.createElement('div')
- picker.className='songStarts'
- $('#excerpt').append(picker)
- const duration=document.createElement('select')
- duration.ariaLabel='Excerpt duration'
- picker.append(duration)
- for(const [format,title] of starts){
-  const btn=document.createElement('button')
-  btn.dataset.start=format;btn.textContent=title
-  btn.onclick=()=>{
-   Object.assign(p,{design:null,marketTemplate:null},score(format),{selectedTemplate:true})
-   $('#format').value=format;formatOptions.open=false
-   mark()
-   if(format==='Lyric'&&!p.lyrics)$('#lyrics').focus()
-  }
-  picker.append(btn)
- }
- const artChoices=document.createElement('div')
- artChoices.className='artChoices'
- picker.append(artChoices)
- for(const item of editions){
-  const button=document.createElement('button')
-  button.dataset.edition=item.id
-  button.textContent=item.title+' · Creator'
-  button.onclick=async()=>{
-   if(!await authorize('t-art-'+item.id))return
-   Object.assign(p,{design:null,marketTemplate:null},editionOptions(item),{selectedTemplate:true})
-   $('#format').value=p.format
-   formatOptions.open=false;mark()
-   if(item.format==='Lyric'&&!p.lyrics)$('#lyrics').focus()
-  }
-  artChoices.append(button)
- }
- function mark(){
-  quickHost.dispatchEvent(new Event("sync-look"))
-  for(const btn of picker.querySelectorAll('button'))btn.setAttribute('aria-pressed',btn.dataset.edition?p.arrangement===btn.dataset.edition:p.arrangement==='Sleeve'&&p.format===btn.dataset.start)
- }
- const formatOptions=document.createElement('details')
- formatOptions.innerHTML='<summary>Other video formats</summary>'
- const formatLabel=$('#format').parentElement
- formatLabel.before(formatOptions)
- formatOptions.append(formatLabel)
- $('#format').addEventListener('input',()=>{p.arrangement=null;p.design=p.marketTemplate=null;mark()})
- const lyricUI=lyricsUI(p,$(".create"))
+ <details><summary>Replace footage or add artwork</summary>${assetFields()}</details>${field('instructions','Creative notes')}</div></div>`:''
+ screen(`<section class="page create songSetup ${editing?'songEdit':''}">
+ <h2>${editing?'Edit song & lyrics':'Quick Create'}</h2>
+ <p class=lede>${editing?'Update your track, lyrics and release details.':'Choose your song and the part you want to use.'}</p>
+ <label id=drop><span class=uploadIcon aria-hidden=true>↑</span><strong>Drop your song here</strong><span class=choose>Choose audio</span><input id=audio type=file accept="audio/*,.m4a"><span>MP3, WAV, M4A · Up to 150 MB</span></label><div id=info role=status></div>
+ <div id=excerpt hidden>
+ <div class=cutHeader><div>Song section <output id=cut for="startAt duration"></output></div>
+ <label>Length<select id=duration></select></label></div>
+ <canvas id=wave width=1200 height=60></canvas>
+ <input type=range id=startAt aria-label="Excerpt start" step=.01 min=0>
+ <button type=button id=audition>▶ Play selection</button>
+ <audio preload=auto></audio>
+ </div>
+ <div class="pair songNames">${field('title','Song title')+field('artist','Artist name *')}</div>
+ ${extra}
+ <div class=songActions>${editing?'<button id=next>Creative direction</button>':''}
+ <button class=primary id=quick>${editing?'Back to Studio':'Continue to Studio'} →</button></div></section>`)
+ bind()
+ const duration=$('#duration'),submit=$('#quick')
+ submit.disabled=!p.song
+ $('#title').placeholder='From your audio file'
+ $('#artist').placeholder='Artist or band'
+ $('#artist').required=true
+ $('#artist').addEventListener('input',e=>e.target.setCustomValidity(''))
+ if(editing&&p.format==='Lyric'&&!p.lyrics)$('#lyrics').focus({preventScroll:true})
+ const lyricUI=editing?lyricsUI(p,$(".create")):null
+ if(editing){
+ bindAssets()
  for(const [key,choices] of Object.entries({
   genre:['Cinematic','Electronic','Hip-hop','Lo-fi','Ambient','Pop','Rock','Anime'],
   mood:['Romantic','Melancholic','Energetic','Dreamy','Atmospheric','Nocturnal']
@@ -314,7 +283,23 @@ function create(){
   main.append(list)
   $('#'+key).setAttribute('list',list.id)
  }
- audio=$('audio')
+ }
+ const player=audio=$('.songSetup audio')
+ const play=$('#audition')
+ const stamp=t=>Math.floor(Math.round(t*10)/600)+':'+(Math.round(t*10)%600/10).toFixed(1).padStart(4,'0')
+ play.onclick=()=>{
+  if(!player.paused)return player.pause()
+  player.currentTime=p.start
+  player.play().catch(()=>toast('Could not play this file.'))
+ }
+ let stopFrame
+ function checkEnd(){
+  if(!player.isConnected||player.paused)return
+  if(player.currentTime>=p.start+p.length){player.pause();return}
+  stopFrame=requestAnimationFrame(checkEnd)
+ }
+ player.onplay=()=>{play.textContent='Ⅱ Pause';cancelAnimationFrame(stopFrame);checkEnd()}
+ audio.onpause=()=>play.textContent='▶ Play selection'
  function info(){audio.src=url(p.song)
  const a=p.analysis,slider=$('#startAt')
  $('#excerpt').hidden=false
@@ -326,39 +311,46 @@ function create(){
   slider.max=Math.max(0,a.duration-p.length)
   slider.oninput()
  }
- mark()
  slider.max=Math.max(0,a.duration-p.length);slider.value=p.start
  const display=()=>{
- $('#cut').textContent='Start '+p.start.toFixed(2)+'s · Energy '+Math.round((a.intensity||0)*100)+'%'
+ $('#cut').textContent=stamp(p.start)+' – '+stamp(p.start+p.length)
  waveform(a.waveform,audio.currentTime/a.duration,p.start/a.duration,(p.start+p.length)/a.duration)
  }
- slider.oninput=()=>{p.start=+slider.value;audio.currentTime=p.start;display()}
+ slider.oninput=()=>{p.start=Math.min(+slider.value,a.duration-p.length);audio.currentTime=p.start;display()}
  $('#wave').onclick=e=>{slider.value=a.duration*e.offsetX/e.target.clientWidth;slider.oninput()}
- audio.onplay=()=>{if(audio.currentTime<p.start||audio.currentTime>=p.start+p.length)audio.currentTime=p.start}
+ slider.oninput()
  audio.ontimeupdate=()=>{if(slider.isConnected){if(!audio.paused&&audio.currentTime>=p.start+p.length)audio.pause();display()}}
  display()
- $('#drop').classList.add('ready');$('#info').textContent=(p.song.name||'Sample track')+' · '+(p.song.size/1048576).toFixed(1)+' MB · '+p.analysis.duration.toFixed(1)+'s · '+p.analysis.bpm+' BPM (est.)'}
+ $('#drop').classList.add('ready');$('#info').textContent=(p.song.name||'Sample track')+' · '+stamp(a.duration)}
  if(p.song)info()
  let version=0
  async function upload(file){
  if(!file)return
- const panel=$("#info");let n=++version;lyricUI.cancel();$('#next').disabled=true;panel.setAttribute('aria-busy','true');panel.textContent='Finding tempo and highlights…'
+ const panel=$("#info");let n=++version;lyricUI?.cancel();submit.disabled=true;if(editing)$('#next').disabled=true;panel.setAttribute('aria-busy','true');panel.textContent='Finding tempo and highlights…'
  try{
  if(file.size>150*1048576||!file.name.match(/\.(mp3|wav|m4a|ogg|aac|flac)$/i))throw Error()
  const [a,meta]=await Promise.all([analyze(file),metadata(file)])
  if(!panel.isConnected||n!==version)return
  if(a.duration<1)throw Error()
  const replacing=!!p.song
- if(replacing&&!p.demo&&(p.lyrics||p.timeline||Object.keys(p.exports).length)&&!confirm('Replace this song and reset lyrics and exports while keeping the visual edit?')){info();return}
+ if(replacing&&!p.demo&&(p.lyrics||p.timeline||Object.keys(p.exports).length)&&!await ask('Replace song?','Replace this song and reset lyrics and exports while keeping the visual edit?','Replace song')){info();return}
  p.hideTitle=false
- lyricUI.reset()
+ lyricUI?.reset()
  const name=displayName(file.name)
  for(const [key,value] of Object.entries({title:meta.title||name,artist:meta.artist,genre:meta.genre})){
-  if(replacing||!p[key])$('#'+key).value=p[key]=value||''
+  if(replacing||!p[key]){p[key]=value||'';if($('#'+key))$('#'+key).value=p[key]}
  }
- p.beatOffset=0;p.analysis=a;p.pendingExport=null;p.copyDraft=null;p.credit=null;p.pack=null;if(!replacing)p.timeline=null;p.marketSong=null;p.song=file;p.demo=false;p.start=a.start;p.length=Math.min(15,a.duration);p.lines=[];p.exports={};info();await lyricUI.load(meta)
+ p.beatOffset=0;p.analysis=a;p.pendingExport=null;p.copyDraft=null;p.credit=null;p.pack=null;if(!replacing)p.timeline=null;p.marketSong=null;p.song=file;p.demo=false;p.start=a.start;p.length=Math.min(15,a.duration);p.lines=[];p.exports={}
+ info()
+ if(editing)await lyricUI.load(meta)
+ else{
+  const item=embedded(meta,a.duration)
+  p.audioId=meta.id;p.album=meta.album||'';p.lyrics=item?.text||'';p.lyricSource=item?.source
+  p.language=languageOf(p.lyrics,item?.hint||meta.language)
+  p.lyricPermission=false;p.transcriptReviewed=false
+ }
  }catch{if(n===version){toast('Invalid audio. Choose a playable song of at least 1 second, up to 150 MB.');$('#info').textContent='';if(p.song)info()}}
- finally{if(n===version&&panel.isConnected){panel.removeAttribute('aria-busy');$('#next').disabled=false}}
+ finally{if(n===version&&panel.isConnected){panel.removeAttribute('aria-busy');submit.disabled=!p.song;if(editing)$('#next').disabled=false}}
  }
  $('#audio').onchange=e=>{const file=e.target.files[0];e.target.value='';upload(file)}
  const drop=$('#drop')
@@ -369,21 +361,28 @@ function create(){
   drop.classList.remove('dragging')
   upload(e.dataTransfer.files[0])
  }
- $('#lrc').onchange=async e=>{const f=e.target.files[0];if(f&&f.size<500000){lyricUI.cancel();$('#lyrics').value=await f.text();$('#lyrics').dispatchEvent(new Event('input'));}else toast('Select a text file below 500 KB')}
+ if(editing)$('#lrc').onchange=async e=>{const f=e.target.files[0];if(f&&f.size<500000){lyricUI?.cancel();$('#lyrics').value=await f.text();$('#lyrics').dispatchEvent(new Event('input'));}else toast('Select a text file below 500 KB')}
  $('#quick').onclick=()=>prepare(true)
- $('#next').onclick=()=>prepare(false)
+ if(editing)$('#next').onclick=()=>prepare(false)
  function prepare(quick){
- if($('#next').disabled)return toast('Finishing song analysis. You can stop lyric lookup to continue.')
- lyricUI.cancel()
+ if(submit.disabled)return toast('Finishing song analysis. You can stop lyric lookup to continue.')
+ lyricUI?.cancel()
  if(!p.song)return toast('Choose a song first.')
- if(!p.title.trim()){$('#title').closest('details').open=true;return toast('Enter a song title.')}
+ if(!p.title.trim()){$('#title').focus();return toast('Enter a song title.')}
+ p.artist=p.artist.trim()
+ if(!p.artist){
+  const field=$('#artist')
+  field.setCustomValidity('Enter the artist or band name.')
+  field.focus();toast(field.validationMessage)
+  return
+ }
  if(p.original!==p.lyrics||!p.lines.length)p.lines=parse(p.lyrics,p.analysis.duration)
  p.original=p.lyrics;p.pack=null;p.copyDraft=null
  const tone=emotion(p.mood+' '+p.lyrics)
  if(!p.selectedTemplate&&!p.inStudio)p.anime=worlds[tone]||(p.analysis.bpm>135?'Action':p.analysis.bpm<90?'Romantic':'Melancholic')
  let hint=p.genre+' '+p.mood
  if(!p.selectedTemplate&&!p.inStudio)p.style=/anime/i.test(hint)?'Anime Cinematic':/dance|rock|fast|energetic/i.test(hint)?'Energetic':/pop|love|soft|romantic/i.test(hint)?'Dreamy':/electro|techno/i.test(hint)?'Futuristic':/jazz|retro/i.test(hint)?'Vintage film':p.style
- if(quick&&!p.design&&p.format==='Lyric'&&!p.lines.length&&p.arrangement!=='Type'){$('#lyrics').focus();return toast('Add lyrics to preview a lyric teaser.')}
+
  if(p.instructions&&p.appliedInstructions!==p.instructions){Object.assign(p,interpret(p.instructions,p));p.appliedInstructions=p.instructions}
  if(quick)return editor()
  direction()
@@ -438,7 +437,7 @@ async function direction(){
  $('#ai').onclick=async e=>{
  if(!await allowAI())return
  if(p.lyricSource&&!p.lyricPermission)return toast('Confirm lyric rights in Edit song & lyrics before using AI.')
- if(!confirm('Send song details, lyrics, creative notes, asset types and analysis summary to NextTrim AI? External AI services may retain or train on submitted text. No audio or artwork leaves your device.'))return
+ if(!await ask('Share with NextTrim AI?','Send song details, lyrics, creative notes, asset types and analysis summary to NextTrim AI? External AI services may retain or train on submitted text. No audio or artwork leaves your device.','Send details'))return
  const btn=e.target;btn.disabled=true;btn.textContent='Directing…'
  try{
  const pack=await generate(p);if(!btn.isConnected)return;$('#style').value=p.style=pack.style;$('#color').value=p.color=pack.color;$('#worlds').hidden=p.style!=='Anime Cinematic';update()
@@ -452,10 +451,10 @@ function dimensions(px){
 async function save(project=p){
  project.updated=Date.now()
  const write=store('put',project)
- pendingWrites.add(write)
- try{await write}finally{pendingWrites.delete(write)}
+ await write
 }
 async function editor(){
+ if(!p.artist?.trim()){create();$('#artist').focus();return toast('Enter the artist or band name.')}
  if(p.design){
   const draft=p
   try{await loadFilm(p.design)}catch(e){return panel('pricing',e.message)}
@@ -497,7 +496,7 @@ async function editor(){
  ;[cv.width,cv.height]=dimensions(450)
  scrub.max=Math.max(0,p.analysis.duration-p.length);scrub.value=p.start=Math.max(0,Math.min(p.start,+scrub.max));if($('#position'))$('#position').max=p.length
  a.currentTime=reset||position<p.start||position>=p.start+p.length?p.start:position
- document.querySelectorAll('[data-f]').forEach(el=>{el.className=el.dataset.f===p.format?'active':'';el.onclick=()=>{if(el.dataset.f==='Lyric'&&!p.lines.length)return timing();if(p.design){p.design=p.marketTemplate=null;p.format=el.dataset.f;return editor()}p.format=el.dataset.f;sync();scenes();save()}})
+ for(const el of document.querySelectorAll('[data-f]'))el.classList.toggle('active',el.dataset.f===p.format)
  }
  for(const [id,min,max,value] of [['textScale',50,175,p.textScale],['transitionMs',50,1200,p.transitionMs]]){
   const el=$('#'+id)
@@ -516,8 +515,8 @@ async function editor(){
   $('#loadLook').disabled=!presets.size
  }
  listLooks()
- $('#storeLook').onclick=()=>{
-  const name=prompt('Name this template','Look '+(presets.size+1))?.trim()
+ $('#storeLook').onclick=async()=>{
+  const name=await ask('Name this template','Save this look for your next edit.','Save template','Look '+(presets.size+1))
   if(!name)return
   const fields=Object.fromEntries(look.map(k=>[k,p[k]]))
   fields.textLayers=p.layers.filter(layer=>layer.kind==='text')
@@ -776,11 +775,11 @@ async function render(list,force=false){
  if(busy||checking)return
  if((p.lyricSource||!p.demo)&&p.lyrics.trim()){
   if(p.lyricSource==='Local transcript'&&!p.transcriptReviewed){
-   if(!confirm('Local transcription may be inaccurate. Have you reviewed and corrected these lyrics?'))return
+   if(!await ask('Review transcription','Local transcription may be inaccurate. Have you reviewed and corrected these lyrics?','Reviewed'))return
    p.transcriptReviewed=true
   }
   if(!p.lyricPermission){
-   if(!confirm('Lyrics from '+(p.lyricSource||'your draft')+' do not include usage permission. Do you own or have permission to include them in this video? Cancel to skip export.'))return
+   if(!await ask('Lyrics permission','Lyrics from '+(p.lyricSource||'your draft')+' do not include usage permission. Do you own or have permission to include them in this video? Cancel to skip export.','I have permission'))return
    p.lyricPermission=true
   }
  }
@@ -1015,8 +1014,8 @@ async function projects(){
   row.append(retry)
  }
  open.onclick=()=>{p=r;editor()}
- rename.onclick=async()=>{const name=prompt('Song title',r.title)?.trim();if(name){r.title=name;r.pack=null;await store('put',r);if(p?.id===r.id)p=r;projects()}}
- del.onclick=async()=>{if(confirm('Delete this project, its media and local exports?')){await store('delete',r.id);if(p?.id===r.id){p=null;images={}}projects()}}
+ rename.onclick=async()=>{const name=await ask('Song title','Rename this project.','Save',r.title);if(name){r.title=name;r.pack=null;await store('put',r);if(p?.id===r.id)p=r;projects()}}
+ del.onclick=async()=>{if(await ask('Delete project?','Delete this project, its media and local exports?','Delete project')){await store('delete',r.id);if(p?.id===r.id){p=null;images={}}projects()}}
  })
 }
 async function settings(){
@@ -1046,7 +1045,7 @@ function ideas(){
  const out=$('#ideas')
  let pack
  if(remote){
- if(!confirm('Send this topic to NextTrim AI? External AI services may retain submitted text.'))return
+ if(!await ask('Share with NextTrim AI?','Send this topic to NextTrim AI? External AI services may retain submitted text.','Send topic'))return
  form.inert=true;out.textContent='Writing campaign copy…'
  try{pack=await (await post('/idea',JSON.stringify({topic,kind}))).json()}
  catch{toast('NextTrim AI is unavailable. You can still edit your draft.')}
@@ -1164,7 +1163,7 @@ export async function navigate(b){
  case 'settings':settings();break
  case 'projects':projects();break
  case 'home':home();break
- case 'edit':create();break
+ case 'edit':create(true);break
  case 'studio':if(!p?.song)p=await demo();editor();break
  case 'create':p=fresh();images={};create();break
  }

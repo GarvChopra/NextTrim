@@ -89,7 +89,7 @@ async function run(){
    await p.click('#exportSettingsLink')
    await p.selectOption('#resolution','360')
    await shot('editor')
-   await p.once('dialog',d=>d.accept())
+   await require('./decisions.cjs')(p)
    await p.click('#all')
    const links=p.locator('a[download]')
    const interval=setInterval(async()=>console.log('Render',await p.evaluate(()=>[document.querySelector('progress')?.position,document.querySelector('aside')?.textContent,document.body.innerText.slice(-160)]).catch(()=>'')),10000)

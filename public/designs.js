@@ -157,7 +157,20 @@ const directions=[
 ]
 function lyrics(c,p,f,time,w,h,beat){
  const id=+p.design.slice(3),[style,base,nominal,move]=directions[id]
- const line=p.lines?.find(l=>time>=l.start&&time<l.end)
+ // Keep the same film and typography when changing the teaser copy.
+ const teaser=['Audio','Release','Cinematic'].includes(p.format)
+ let line
+ if(teaser){
+  if(p.hideTitle)return
+  const fraction=(time-p.start)/p.length
+  if(p.format==='Cinematic'&&fraction<.7)return
+  const cards=p.format==='Release'?[p.artist,p.title,p.date||p.link]:p.format==='Audio'?[p.title,p.artist]:[p.title]
+  const captions=cards.filter(Boolean)
+  const start=p.start+(p.format==='Cinematic'?.7:0)*p.length
+  const span=(p.start+p.length-start)/(captions.length||1)
+  const index=Math.max(0,Math.min(captions.length-1,Math.floor((time-start)/span)))
+  line={text:captions[index]||f.entry.title,start:start+index*span,end:start+(index+1)*span}
+ }else line=p.lines?.find(l=>time>=l.start&&time<l.end)
  const intro=!line&&(!p.lines?.length||time<p.lines[0].start)
  if(!line&&(!intro||p.hideTitle))return
  const phrase=(line?.text||p.title||f.entry.title).trim()
