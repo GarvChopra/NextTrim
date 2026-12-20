@@ -7,14 +7,14 @@ import {analyze} from './engine.js'
 // Timed excerpt from Airplane Mode by Josh Woodward, CC BY 3.0.
 // https://archive.org/details/jamendo-124697 · https://creativecommons.org/licenses/by/3.0/
 const cues="[00:00]<00:00>Place <00:00.4>where <00:00.66>people <00:01.24>used <00:01.47>to <00:01.67>be\n[00:02.13]<00:02.13>A <00:02.26>land <00:02.52>that’s <00:02.77>called <00:03.0>reality\n[00:04.26]<00:04.26>You’ll <00:04.48>find <00:04.8>me <00:05.12>there\n[00:06.24]\n[00:11.66]<00:11.66>I <00:11.89>won’t <00:12.33>be <00:12.59>catching <00:13.12>up <00:13.39>on <00:13.74>Reddit\n[00:15.12]\n[00:16.45]<00:16.45>I <00:16.62>won’t <00:17.10>be <00:17.36>watching <00:18.04>any <00:18.73>news\n[00:20.07]\n[00:21.13]<00:21.13>I’ll <00:21.46>let <00:21.79>the <00:21.92>planet <00:22.43>spin <00:22.93>without <00:23.61>me\n[00:24.10]<00:24.10>’Cause <00:24.40>everything <00:25.22>has <00:25.52>been\n[00:25.95]<00:25.95>without <00:26.51>me <00:26.97>sometime\n[00:28.48]"
-const films=[
+export const films=[
  ['art-Tide','Liquid horizon','Bass shapes liquid chrome.',1000100,'mist','#dc675b',[]],
  ['art-Type','Type pressure','Timed words drive the type.',1057411,'neon','#ff471f',[]],
  ['art-Press','Record press','Vinyl reveals the cover art.',1035128,'dawn','#ed5833',['dawn','mist','dawn','moon','mist','moon','dawn']],
  ['music-promo','Release promo','Cut between artwork and lyrics.',1057411,'fire','#ff9468',["fire","stage","eclipse","fire","stage","fire","eclipse","stage","fire","stage","fire"]],
  ['music-air','Lyric video','Set synced lines over night scenes.',1057411,'neon','#86f7ff',["moon","neon","moon","rain","neon","moon","rain","neon","moon","rain","neon"]]
 ]
-async function project([slug,, ,id,art,color,scenes],base){
+export async function project([slug,, ,id,art,color,scenes],base){
  const track=catalog.find(t=>t.id==='song'+id)
  const load=async url=>{
   const r=await fetch('/'+url)

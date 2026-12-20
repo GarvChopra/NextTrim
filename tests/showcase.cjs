@@ -1,3 +1,4 @@
+require('./login.cjs')
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const fs=require('fs')
@@ -22,7 +23,7 @@ process.env.FREE_ACCOUNT_CONFIRMED='false'
   await page.waitForFunction(i=>document.querySelectorAll('.launchRack video')[i].currentTime>.2,i)
   assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth))
   if(i===0||i===4)await page.screenshot({path:'screenshots/showcase-'+i+'.jpg'})
-  await card.locator('[data-film="'+id+'"]').click()
+  await page.locator('[data-film="'+id+'"]').click()
   await page.waitForSelector('.edit.scored #preview')
   await page.click('#play')
   await page.waitForFunction(()=>document.querySelector('.stage audio').currentTime>.4)
@@ -35,11 +36,12 @@ process.env.FREE_ACCOUNT_CONFIRMED='false'
   assert.ok(await page.locator('#track .jump').count()>1)
   console.log('Played and opened',id)
  }
- for(const sample of ['Rain','Pulse']){
+ for(const sample of ['Rain','Orbit','Portal','Frequency']){
   await page.goto('http://127.0.0.1:4395/?sample='+sample+'#showcase')
+  await page.click('[data-pick='+sample+']')
   await page.click('[data-sample='+sample+']')
   await page.waitForSelector('.edit #preview')
-  assert.equal(await page.inputValue('#style'),'Anime Cinematic')
+  assert.equal(await page.inputValue('.projectName input'),{Rain:'Half Past June',Orbit:'Solar Return',Portal:'Phase',Frequency:'Signal'}[sample])
   console.log('Opened',sample)
  }
  assert.deepEqual(errors,[])

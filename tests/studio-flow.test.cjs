@@ -33,6 +33,7 @@ function correlate(src,out){
   const shot=async name=>p.screenshot({path:'screenshots/studio-'+name+'.jpg',quality:92})
   await p.goto('http://127.0.0.1:4376')
  await login(p)
+ await p.waitForSelector(".projectIntro")
   if(!custom){
    await click('header [data-go=studio]')
    await p.waitForSelector('.sampleBadge')

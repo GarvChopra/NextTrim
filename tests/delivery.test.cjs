@@ -11,9 +11,10 @@ process.env.PROMOCUT_PORT='4281'
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message))
  await p.goto('http://127.0.0.1:4281')
+ await p.locator('.collection video').first().evaluate(v=>{v.muted=true;return v.play()})
+ await p.waitForFunction(()=>document.querySelector('.collection video').currentTime>.1)
  await login(p)
- await p.locator('.filmRack video').first().evaluate(v=>{v.muted=true;return v.play()})
- await p.waitForFunction(()=>document.querySelector('.filmRack video').currentTime>.1)
+ await p.waitForSelector('.projectIntro')
  await p.click('header [data-go=market]')
  await p.click('[data-use=song1057411]')
  await p.waitForSelector('#excerpt:visible')

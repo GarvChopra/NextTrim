@@ -1,18 +1,18 @@
 import {account,ready,refresh,panel} from './account.js'
 import {vault} from './vault.js'
-import {mountFilms} from './showcase.js'
+import {films,project} from './showcase.js'
 import {editions,editionOptions} from './editions.js'
 import {score,starts} from './storyframe.js'
 import {metadata,parse,lyricsUI,displayName} from './lyrics.js'
 import {workspace as mountWorkspace} from './workspace.js'
 import {interpret,modes as routes,reels} from './reels.js'
 import {syncLayers,fadeLevel,soundtrack,layerPanel} from './layers.js'
-import {waves} from './waves.js'
+import {landing} from './front.js'
 let disposeHome
 import {draw,plan,worlds,preload,emotion} from './motion.js'
 import {analyze} from './engine.js'
 import {seek,inspect,sourceTime} from './footage.js'
-const $=s=>document.querySelector(s),main=$('main'),dialog=$('dialog'),modal=$('dialog div')
+const $=s=>document.querySelector(s),main=$('main'),dialog=$('body > dialog'),modal=dialog.querySelector('div')
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const styles=['Cinematic','Minimal editorial','Dreamy','Energetic','Vintage film','Futuristic','Experimental typography','Anime Cinematic']
 const formats=['Audio','Lyric','Release','Cinematic'], names=['Audio Teaser','Lyric Teaser','Release Announcement','Cinematic Teaser']
@@ -145,18 +145,31 @@ function waveform(arr,pos=0,start=0,end=1){
  c.fillRect(i,30-h/2,3,h)
  }
 }
-async function home(){
+function home(){
  screen($('#landing').innerHTML,true)
- const a=audio=new Audio(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
- 
- mountFilms($('.launchRack'),fresh,async draft=>{p=draft;images={}
-  await editor()
+ disposeHome=landing()
+}
+export async function openFilm(button){
+ if(button.dataset.film){
+  const draft=await project(films.find(x=>x[0]===button.dataset.film),fresh())
+  if(!button.isConnected)return
+  p=draft;images={};await editor()
   if(p===draft&&draft.arrangement==='Sleeve'&&audio?.paused)audio.currentTime=.65
- },toast)
- for(const button of main.querySelectorAll('[data-sample]'))button.onclick=async()=>{
+  return
+ }
   button.disabled=true
   try{
    const draft=await demo()
+   const sample={Orbit:['Solar Return','16:9'],Portal:['Phase','1:1'],Frequency:['Signal','16:9']}[button.dataset.sample]
+   if(sample){
+    const {templates}=await import('./library.js')
+    const preset=templates.find(t=>t.title===button.dataset.sample)
+    if(!button.isConnected)return
+    Object.assign(draft,{arrangement:null,selectedTemplate:true,setting:'automatic',fixBackdrop:false,
+     mode:'Hybrid montage',intro:'Automatic',pace:'Balanced'},preset.options,
+     {title:sample[0],ratio:sample[1],resolution:720})
+    p=draft;images={};await editor();return
+   }
    if(!button.isConnected)return
    Object.assign(draft,{media:{},length:15,start:draft.analysis.start,title:'Half Past June'},
     interpret('Emotional anime lyrics, rainy streets and nostalgic light',draft))
@@ -169,71 +182,6 @@ async function home(){
   }catch{toast('Could not open this sample. Please retry.')}
   finally{button.disabled=false}
  }
- const directShowcase=location.hash==='#showcase'
- if(directShowcase)$('#showcase').scrollIntoView({behavior:'instant'})
- a.preload='none';a.src='/demo.wav'
- for(const film of main.querySelectorAll('#showcase video'))film.onplay=()=>{
-  a.pause()
-  for(const other of main.querySelectorAll('#showcase video'))if(other!==film)other.pause()
- }
- if(reduced){$('#hero video').autoplay=false;$('#hero video').pause()}
- $('#sound').onclick=async()=>{
-  if(!a.paused)return a.pause()
-  main.querySelectorAll('#showcase video').forEach(v=>v.pause())
-  try{await a.play()}catch(error){
-   if(audio===a&&error.name!=='AbortError')toast('Could not play the demo. Check your browser audio settings.')
-  }
- }
- $('#wave').onclick=e=>a.currentTime=e.offsetX/e.target.clientWidth*32
- a.onplay=()=>$('#sound').textContent='Ⅱ';a.onpause=()=>{if($('#sound'))$('#sound').textContent='▶'}
- const peaks=waves['demo.wav'].map(n=>n/100)
- waveform(peaks)
- a.ontimeupdate=()=>{
-  if(audio!==a)return
-  waveform(peaks,a.currentTime/32)
-  $('#timer').textContent='0:'+String(Math.floor(a.currentTime)).padStart(2,'0')+' / 0:32'
- }
- const observer=new IntersectionObserver(entries=>{
-  if(!entries.some(e=>e.isIntersecting)||audio!==a)return
-  observer.disconnect()
-  loadShowcase()
- },{rootMargin:'300px'})
- observer.observe($('#showcase'))
- disposeHome=()=>{
-  observer.disconnect()
-  if(directShowcase&&location.hash==='#showcase')history.replaceState(history.state,'',location.pathname+location.search)
- }
- async function loadShowcase(){
- let d
- const cover=new Image()
- try{
-  await preload()
-  d=await demo()
-  if(audio!==a)return
-  cover.src='/cover.jpg'
-  await cover.decode()
- }catch(error){
-  console.error('NextTrim preview failed',error)
-  if(audio===a)toast('Demo previews could not load. Refresh to retry.')
-  return
- }
- if(audio!==a)return
- $('.grid').innerHTML=formats.map((f,i)=>`<button data-go="demo" data-format="${f}"><canvas width=360 height=500></canvas>▶ &nbsp;${names[i]}</button>`).join('')
- const previews=[...document.querySelectorAll('.grid canvas')]
-
- let last=-500
- function tick(t){
- if(t-last>75){last=t
- previews.forEach((cv,i)=>{
-  if(cv.getBoundingClientRect().bottom<0||cv.getBoundingClientRect().top>=innerHeight+80||(reduced&&cv.dataset.drawn))return
-  draw(cv,{...d,format:formats[i],style:styles[[0,1,4,2][i]]},reduced?2:1+t/1000%13,{cover})
-  if(reduced)cv.dataset.drawn='yes'
- })
- }
- raf=requestAnimationFrame(tick)
- }tick(0)
- }
-}
 const field=(k,name,type='text')=>`<label>${name}<input id="${k}" data-key="${k}" type="${type}" value="${esc(p[k])}"></label>`
 const select=(k,name,list)=>`<label>${name}<select id="${k}" data-key="${k}">${list.map(v=>`<option ${p[k]==v?'selected':''}>${v}</option>`).join('')}</select></label>`
 function treatment(label){
@@ -1028,7 +976,7 @@ function results(){
 async function projects(){
  if(flushEdit&&!await flushEdit())return
  const rows=(await store('getAll')).sort((a,b)=>(b.updated||0)-(a.updated||0))
- screen(`<section class="page projects"><small>ON THIS DEVICE</small><h2>My Projects</h2>${rows.length?'':'<p>Save a song in the studio to find it here.</p>'}${rows.map(r=>`<div class="project bar"><strong>${esc(r.title)} · ${esc(r.artist)}</strong><div class=row><button>Open</button><button>Rename</button><button>Delete</button><button>Duplicate</button></div></div>`).join('')}<button class=primary data-go=create>Create project ↗</button></section>`)
+ screen(`<section class="page projects"><div class="projectIntro"><small>YOUR WORKSPACE</small><h2>My Projects</h2><div class=row><button class=primary data-go=create>New project ↗</button>${account()?'<button data-account=dashboard>'+account().remaining+' credits · Export history</button><button data-account=history>Billing</button>':''}</div></div><h3>Recent drafts · This device</h3>${rows.length?'':'<p>Save a song in the studio to find it here.</p>'}${rows.map(r=>`<div class="project bar"><strong>${esc(r.title)} · ${esc(r.artist)}<br><small>${r.updated?new Date(r.updated).toLocaleString():"Saved draft"}</small></strong><div class=row><button>Open</button><button>Rename</button><button>Delete</button><button>Duplicate</button></div></div>`).join('')}</section>`)
  main.querySelectorAll('.project').forEach((row,i)=>{
  const [open,rename,del,duplicate]=row.querySelectorAll('button'),r=rows[i]
  duplicate.onclick=async()=>{await store("put",{...r,id:crypto.randomUUID(),pendingExport:null,title:r.title+" copy",exports:{},updated:Date.now()});projects()}
@@ -1173,19 +1121,11 @@ function scenes(){
  })
 }
 
-document.onclick=async e=>{
- const b=e.target.closest('[data-go]');if(!b||busy)return
+export async function navigate(b){
+ if(busy)return
  switch(b.dataset.go){
  case 'demo':p=await demo();p.format=b.dataset.format||'Audio';if(b.dataset.format)p.style=styles[[0,1,4,2][formats.indexOf(p.format)]];editor();break
- case 'showcase':{
-  if(!$('#showcase'))home()
-  const film=$('#launchFilm')
-  const watch=!!b.closest('#hero')
-  const target=watch?film:$('#showcase')
-  target.scrollIntoView({block:watch?'center':'start',behavior:'instant'})
-  if(watch)film.play().catch(error=>{if(error.name!=='AbortError'&&film.isConnected)toast('Press play to watch the film.')})
-  break
- }
+ case 'showcase':home();$('#showcase').scrollIntoView();break
  case 'ideas':ideas();break
  case 'market':browse(b.dataset.section);break
  case 'settings':settings();break
@@ -1196,5 +1136,3 @@ document.onclick=async e=>{
  case 'create':p=fresh();images={};create();break
  }
 }
-home()
-
