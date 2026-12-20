@@ -1,6 +1,6 @@
 import {ask} from './decision.js'
 import {studioLyrics} from './studio-lyrics.js'
-import {loadFilm} from './cinema.js'
+import {warmShot} from './cinema.js'
 import {creatorAsset,creatorSongs} from './creator-assets.js'
 import {artControls} from './collection.js'
 import {counters} from './account.js'
@@ -37,15 +37,24 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    btn.className='lookTile'
    btn.setAttribute('aria-pressed',!!option.active)
    host.append(btn)
+   const chooseTemplate=async()=>{
+    const pending=root.querySelector('.lookTile[aria-busy=true]')
+    if(pending===btn)return
+    pending?.removeAttribute('aria-busy')
+    btn.setAttribute('aria-busy','true')
+    try{await choose(option)}finally{btn.removeAttribute('aria-busy')}
+   }
    const draft={...p,...option.patch,layers:[],overlay:'',lines:p.lines.length?p.lines:[{start:p.start,end:p.start+p.length,text:p.title}]}
    const paint=t=>draw(cv,draft,p.start+t%p.length,images)
    if(option.patch.design){
     const trailer=document.createElement('video')
-    trailer.poster='/prints/'+option.patch.design+'.webp';trailer.preload='none'
+    trailer.preload='none'
+    btn.paintStill=()=>{trailer.poster='/prints/'+option.patch.design+'.webp'}
+    observer.observe(btn)
     trailer.muted=true;trailer.loop=true;trailer.playsInline=true
     trailer.src='/trailers/'+option.patch.design+'.mp4'
     cv.replaceWith(trailer)
-    btn.onclick=()=>choose(option)
+    btn.onclick=chooseTemplate
     btn.onpointerenter=()=>{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)trailer.play().catch(()=>{})}
     btn.onpointerleave=()=>trailer.pause()
     continue
@@ -65,12 +74,14 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    }
    btn.onpointerleave=()=>{cancelAnimationFrame(raf);paint(option.time??1)}
    btn.onclick=()=>{
+    if(btn.dataset.template)return chooseTemplate()
     choose(option)
     for(const child of host.children)child.setAttribute('aria-pressed',child===btn)
    }
   }
  }
  function refresh(){
+  for(const tile of root.querySelectorAll('[data-template]'))tile.setAttribute('aria-pressed',tile.dataset.template===(p.design||p.marketTemplate))
   for(const el of root.querySelectorAll('[data-key]'))if(p[el.dataset.key]!=null)el.value=p[el.dataset.key]
   $('#worlds').hidden=p.style!=='Anime Cinematic'
   $('#worlds').dataset.scene=p.anime
@@ -516,7 +527,10 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  for(const item of editions){
   const button=document.createElement('button')
   button.textContent=item.title;button.dataset.styleId=item.id
-  button.onclick=async()=>{if(!await authorize('t-art-'+item.id))return;context.hidden=true;setMix({design:null,marketTemplate:'t-art-'+item.id,...editionOptions(item)})}
+  button.onclick=async()=>{
+   const request=++templateRequest,current=()=>root.isConnected&&request===templateRequest
+   if(!await authorize('t-art-'+item.id,{current})||!current())return
+   context.hidden=true;setMix({design:null,marketTemplate:'t-art-'+item.id,...editionOptions(item)})}
   editionBar.append(button)
  }
  const artDetail=document.createElement('div')
@@ -608,11 +622,17 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   Effects:choices.filter(c=>['particles','texture','spectrum','atmosphere','grade'].includes(c[0])).flatMap(([key,facet,values])=>values.filter(v=>!['Auto','Off','Original'].includes(v)).map(value=>({title:value,facet,options:{[key]:value}}))),
   Transitions:['cut','wipe','flash','dissolve'].map(transition=>({title:transition,options:{transition}}))
  }
- let dragging,visualRequest=0
+ let dragging,visualRequest=0,templateRequest=0
  async function use(item,index){
+  const template=!!item.options&&(item.options.design||item.id?.startsWith('t-')||item.id?.startsWith('route-'))
+  const request=template?++templateRequest:null
+  const current=()=>root.isConnected&&(!template||request===templateRequest)
+  const warm=score=>{
+   if(current()&&!images.footage)warmShot({...p,...item.options},a.currentTime,score)
+  }
   try{
-   if(item.id&&!await authorize(item.id))return
-   if(item.options?.design)await loadFilm(item.id)
+   if(item.id&&!await authorize(item.id,{film:!!item.options?.design,current,warm}))return
+   if(!current()||document.querySelector('progress'))return
    if(item.artist){
     if(!await ask('Replace song?','Switch to “'+item.title+'”? Your visual edit stays. This clears the current lyrics and exports.','Replace song'))return
     const song=await asset(item.src),analysis=await analyze(song)
@@ -623,7 +643,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
     if(!p.design&&p.arrangement!=='Type'&&p.format==='Lyric'&&!p.lines.length)p.format='Audio'
     await editor()
    }else if(item.options){
-    if(item.options.design||item.id?.startsWith('t-')||item.id?.startsWith('route-')){
+    if(template){
      setMix({design:null,marketTemplate:item.id,arrangement:null,selectedTemplate:true,setting:'automatic',fixBackdrop:false,mode:'Hybrid montage',intro:'Automatic',pace:'Balanced',...item.options})
      return
     }
@@ -649,7 +669,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
     if(a.paused||index!=null)a.currentTime=(scene.at+scene.next)/2
     chooseScene(target);updateMix()
    }
-  }catch{toast('Could not import this item. Try another asset.')}
+  }catch{if(current())toast('Could not import this item. Try another asset.')}
  }
  function library(name){
   if(name==='Templates'||name==='Text'||name==='Music')context.hidden=true
@@ -755,6 +775,10 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
     previewButtons(gallery,options,o=>use(o.item))
     for(const [i,b] of [...gallery.children].entries()){
      const item=list[i]
+     if(name==='Templates'){
+      b.dataset.template=item.id
+      b.setAttribute('aria-pressed',item.id===(p.design||p.marketTemplate))
+     }
      if(item.video){
       const v=document.createElement('video')
       v.src='/'+item.src+'#t=0.1';v.muted=true;v.loop=true;v.playsInline=true;v.preload='metadata'

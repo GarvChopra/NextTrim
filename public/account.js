@@ -77,7 +77,7 @@ const input=(name,label,type='text',attrs='')=>`<label>${label}<input type="${ty
 function form(label,fields){return `<form>${fields}<button class="primary" type="submit">${label}</button></form>`}
 export async function panel(target='home',message=''){
  await ready
- if((target==='pricing'||target==='checkout')&&account())await refresh().catch(()=>{})
+ if(target==='checkout'&&account())await refresh().catch(()=>{})
  const a=account()
  mode=target==='home'?(a?'dashboard':'login'):target
  box.dataset.view=mode
@@ -90,12 +90,28 @@ export async function panel(target='home',message=''){
  if(mode==='checkout'&&a?.plan==='creator')mode=box.dataset.view='pricing'
  if(mode==='pricing'){
   const [f,c]=data.plans
-  return screen('Choose your plan',`<div class="acPlans"><section><small>FREE</small><h3>₹0</h3><b>${f.limit} lifetime exports</b><p>First ${f.clean} watermark-free<br>Small watermark after that<br>${f.resolution}p · Basic styles<br>Unlimited previews</p>${button(a?'close':'signup',a?'Keep editing':'Start free','outline')}</section>
-  <section><small>CREATOR</small><h3>₹${c.price}</h3><b>${c.limit} exports</b><p>${c.resolution}p · No watermark<br>All creative styles<br>Advanced motion<br>Custom branding<br>46 premium templates · 12 premium songs<br>NextTrim AI included</p>${a?.plan==='creator'?button('dashboard','Current plan · '+a.remaining+' exports left','primary'):button(a?'checkout':'login',a?'Buy Creator':'Log in to purchase','primary')}</section></div>
+  const creatorLabel=user=>'Current plan · '+user.remaining+' exports left'
+  screen('Choose your plan',`<div class="acPlans"><section><small>FREE</small><h3>₹0</h3><b>${f.limit} lifetime exports</b><p>First ${f.clean} watermark-free<br>Small watermark after that<br>${f.resolution}p · Basic styles<br>Unlimited previews</p>${button(a?'close':'signup',a?'Keep editing':'Start free','outline')}</section>
+  <section><small>CREATOR</small><h3>₹${c.price}</h3><b>${c.limit} exports</b><p>${c.resolution}p · No watermark<br>All creative styles<br>Advanced motion<br>Custom branding<br>46 premium templates · 12 premium songs<br>NextTrim AI included</p>${a?.plan==='creator'?button('dashboard',creatorLabel(a),'primary'):button(a?'checkout':'login',a?'Buy Creator':'Log in to purchase','primary')}</section></div>
   <p>Creator is a one-time purchase · No recurring charges.</p>
   <section class="acPlanAI"><b>NextTrim AI · Creator only</b>
    <ul><li>AI Director for edit suggestions</li><li>Video concepts and scene planning</li><li>Titles, descriptions and hashtags</li><li>Lyric extraction from audio</li></ul>
   </section><h4>Refund policy</h4><p>${refundPolicy}</p><div class="acLinks">${Object.keys(docs).map(k=>button(k,docs[k][0])).join('')}</div>`,message)
+  // Paint the known plans immediately. A late response must never reopen a closed dialog.
+  if(a){
+   const action=box.querySelector('.acPlans section:last-child button')
+   refresh().then(()=>{
+    if(!box.open||!action.isConnected)return
+    const current=account()
+    if(!current)return
+    const paid=current.plan==='creator'
+    action.dataset.account=paid?'dashboard':'checkout'
+    action.textContent=paid?creatorLabel(current):'Buy Creator'
+   }).catch(()=>{
+    if(box.open&&action.isConnected)box.querySelector('[role=status]').textContent='Could not update your balance. Showing the last available plan.'
+   })
+  }
+  return
  }
  if((mode==='history'||mode==='dashboard')&&a){
   const paid=a.plan==='creator',total=a.remaining+a.used+a.reserved

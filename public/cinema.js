@@ -2,22 +2,27 @@ import {seek} from './footage.js'
 import {designs} from './collection.js'
 
 const scores=new Map(),loading=new Map(),faces=new Map(),pool=new Map()
-export async function loadFilm(id){
- if(scores.has(id))return scores.get(id)
+export async function loadFilm(id,{verify=false,warm}={}){
+ if(!verify&&scores.has(id))return scores.get(id)
  if(!loading.has(id)){
   loading.set(id,fetch('/film-score?id='+encodeURIComponent(id)).then(async r=>{
-   if(!r.ok)throw Error(r.status===403||r.status===401?'Sign in with Creator to use this film.':'Could not load film. Try again.')
+   if(!r.ok)throw Object.assign(Error(r.status===403||r.status===401?'Sign in with Creator to use this film.':'Could not load film. Try again.'),{status:r.status})
    const score=await r.json(),name=score.font
    if(!faces.has(name)){
     const face=new FontFace('nt-'+name,'url("/type/'+name+'.ttf")')
     faces.set(name,face.load().then(f=>document.fonts.add(f)).catch(err=>{faces.delete(name);throw err}))
    }
+   // Start decoding the current shot while the typeface downloads.
+   if(warm)warm(score)
    await faces.get(name)
    scores.set(id,score)
    return score
   }).finally(()=>loading.delete(id)))
  }
  return loading.get(id)
+}
+export function warmShot(project,time,score){
+ getClip(cutAt(project,time,score).shot.id)
 }
 function manualCut(p,time,score){
  const list=p.timeline
