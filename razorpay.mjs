@@ -13,7 +13,8 @@ export async function razorpay(store,{env=process.env,fetcher=fetch}={}){
  CREATE TABLE IF NOT EXISTS razorpay_events(id TEXT PRIMARY KEY,order_id TEXT NOT NULL,action TEXT NOT NULL,created BIGINT NOT NULL);`)
  if(store.postgres)await store.exec('ALTER TABLE razorpay_orders ENABLE ROW LEVEL SECURITY; ALTER TABLE razorpay_grants ENABLE ROW LEVEL SECURITY; ALTER TABLE razorpay_events ENABLE ROW LEVEL SECURITY;')
  const mode=()=>env.RAZORPAY_MODE||'test'
- const enabled=()=>['test','live'].includes(mode())&&env.RAZORPAY_KEY_ID?.startsWith('rzp_'+mode()+'_')&&!!env.RAZORPAY_KEY_SECRET&&!!env.RAZORPAY_WEBHOOK_SECRET&&(mode()!=='live'||env.NEXTTRIM_PAYMENTS_LIVE==='1'&&env.NEXTTRIM_PERSISTENCE_VERIFIED==='1'&&env.NEXTTRIM_MERCHANT_VERIFIED==='1')
+ const isolated=()=>!env.RENDER_EXTERNAL_HOSTNAME&&env.NODE_ENV!=='production'&&(!env.SUPABASE_DB_URL||/^postgres(?:ql)?:\/\/[^/]+@127\.0\.0\.1:\d+\/nt_test_[a-z0-9]+$/.test(env.SUPABASE_DB_URL))
+ const enabled=()=>(mode()!=='test'||isolated())&&['test','live'].includes(mode())&&env.RAZORPAY_KEY_ID?.startsWith('rzp_'+mode()+'_')&&!!env.RAZORPAY_KEY_SECRET&&!!env.RAZORPAY_WEBHOOK_SECRET&&(mode()!=='live'||env.NEXTTRIM_PAYMENTS_LIVE==='1'&&env.NEXTTRIM_PERSISTENCE_VERIFIED==='1'&&env.NEXTTRIM_MERCHANT_VERIFIED==='1')
  const signed=user=>ensure(user,'Sign in to continue.',401)
  async function api(path,payload){
   ensure(enabled(),'Payment setup is incomplete. Please try again later.',503)
@@ -24,7 +25,7 @@ export async function razorpay(store,{env=process.env,fetcher=fetch}={}){
  async function create(user,input){
   signed(user);ensure(input?.accepted===true,'Acknowledge the refund policy before payment.')
   // Tests are isolated from the public production ledger.
-  ensure(mode()!=='test'||!env.RENDER_EXTERNAL_HOSTNAME&&env.NODE_ENV!=='production','Test checkout requires an isolated test environment.',503)
+  ensure(mode()!=='test'||isolated(),'Test checkout requires an isolated test environment.',503)
   const order=await api('orders',{amount:19900,currency:'INR',receipt:randomUUID(),notes:{product:'NextTrim Creator 60 exports'}})
   ensure(id(order.id)&&order.amount===19900&&order.currency==='INR','Invalid payment provider order.',502)
   await run('INSERT INTO razorpay_orders(id,user_id,email,amount,currency,mode,created,policy) VALUES(?,?,?,?,?,?,?,?)',order.id,user.id,user.email,19900,'INR',mode(),Date.now(),'refund-v1')
@@ -68,6 +69,12 @@ export async function razorpay(store,{env=process.env,fetcher=fetch}={}){
   await settle(payment.order_id,payment.id,eventId)
   return {received:true}
  }
+ async function cancel(user,input){
+  signed(user)
+  ensure(id(input?.id),'Invalid order.')
+  await run("UPDATE razorpay_orders SET status='cancelled' WHERE id=? AND user_id=? AND status='pending'",input.id,user.id)
+  return {received:true}
+ }
  async function history(user){signed(user);return all('SELECT id,amount/100 AS amount,created AS submitted,status,payment_id AS utr,mode FROM razorpay_orders WHERE user_id=? ORDER BY created DESC LIMIT 100',user.id)}
- return {create,verify,webhook,history,enabled:()=>Boolean(enabled())}
+ return {create,cancel,verify,webhook,history,enabled:()=>Boolean(enabled())}
 }

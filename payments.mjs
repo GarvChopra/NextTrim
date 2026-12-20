@@ -12,7 +12,7 @@ export async function payments(store){
  if(postgres)await store.exec('ALTER TABLE payments ADD COLUMN IF NOT EXISTS checkout_id TEXT')
  else if(!await store.one("SELECT 1 FROM pragma_table_info('payments') WHERE name='checkout_id'"))await store.exec('ALTER TABLE payments ADD COLUMN checkout_id TEXT')
  const gateway=await razorpay(store)
- await store.exec('CREATE VIEW IF NOT EXISTS all_credit_grants AS SELECT payment_id,user_id,credits,created FROM credit_grants UNION ALL SELECT payment_id,user_id,credits,created FROM razorpay_grants')
+ await store.exec((postgres?'CREATE OR REPLACE VIEW':'CREATE VIEW IF NOT EXISTS')+' all_credit_grants AS SELECT payment_id,user_id,credits,created FROM credit_grants UNION ALL SELECT payment_id,user_id,credits,created FROM razorpay_grants')
  async function history(user){
   ensure(user,'Sign in to continue.',401)
   const legacy=await all('SELECT id,utr,amount,submitted,status,decided,reason FROM payments WHERE user_id=? ORDER BY submitted DESC LIMIT 100',user.id)

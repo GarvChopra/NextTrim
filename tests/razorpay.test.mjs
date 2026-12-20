@@ -25,6 +25,10 @@ test('verified captured payment, ownership, tampering, webhook replay and legacy
  await assert.rejects(gateway.create(null,{accepted:true}),/Sign in/)
  await assert.rejects(gateway.create(user,{accepted:false}),/Acknowledge/)
  await gateway.create(user,{accepted:true,amount:1})
+ await gateway.cancel({id:'other'},{id:'order_example'})
+ assert.equal((await gateway.history(user))[0].status,'pending')
+ await gateway.cancel(user,{id:'order_example'})
+ assert.equal((await gateway.history(user))[0].status,'cancelled')
  const input={razorpay_order_id:'order_example',razorpay_payment_id:'pay_example',razorpay_signature:sign('order_example|pay_example')}
  await assert.rejects(gateway.verify({id:'attacker'},input),/unavailable/)
  await assert.rejects(gateway.verify(user,{...input,razorpay_signature:'0'.repeat(64)}),/signature/)
@@ -54,5 +58,7 @@ test('live activation and test isolation gates',async()=>{
  assert.equal(g.enabled(),true)
  env.RAZORPAY_MODE='test';env.RAZORPAY_KEY_ID='rzp_test_example';env.NODE_ENV='production'
  await assert.rejects(g.create({id:'owner'},{accepted:true}),/isolated/)
+ env.NODE_ENV='test';env.SUPABASE_DB_URL='postgresql://remote.invalid/postgres'
+ assert.equal(g.enabled(),false)
  db.close()
 })

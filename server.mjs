@@ -362,12 +362,12 @@ http.createServer(async(req,res)=>{
     requireOK(req.method==='POST' && (!req.headers.origin || req.headers.origin===origin) && req.headers['sec-fetch-site']!=='cross-site','Same-origin requests only',403)
     let result
     if(path==='/begin')limit('attempt:'+client(req),24,60000)
-    if(['/account/payments/order','/account/payments/verify'].includes(path)){
+    if(['/account/payments/order','/account/payments/verify','/account/payments/cancel'].includes(path)){
       requireOK(req.headers.origin===origin,'Same-origin requests only.',403)
       limit('payment:'+req.user.id,15,60000)
       let input
       try{input=JSON.parse(await body(req,4096))}catch(e){if(e.status)throw e;requireOK(false,'Invalid request.')}
-      result=path.endsWith('/order')?await ledger.payment.create(req.user,input):await ledger.payment.verify(req.user,input)
+      result=path.endsWith('/cancel')?await ledger.payment.cancel(req.user,input):path.endsWith('/order')?await ledger.payment.create(req.user,input):await ledger.payment.verify(req.user,input)
     }else if(path==='/account/adjust'){
       requireOK(req.headers.origin===origin&&req.user.admin,'Access denied.',403)
       limit('admin:'+client(req),15,60000)

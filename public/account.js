@@ -76,7 +76,7 @@ export async function panel(target='home',message=''){
   screen('Billing','<p role=status>Loading history…</p>')
   const payments=await request('/account/payments')
   if(!box.open||mode!=='history')return
-  return screen('Payment history',payments.map(p=>`<section class="acPayment"><b>${({pending:'Payment confirmation pending',paid:'Payment successful',approved:'Payment approved',failed:'Payment failed',rejected:'Payment rejected'})[p.status]||'Payment pending'}</b><p>₹${p.amount} · ${esc(p.utr)}<br>Submitted ${new Date(p.submitted).toLocaleString()}${p.decided?'<br>Reviewed '+new Date(p.decided).toLocaleString():''}${p.reason?'<br>'+esc(p.reason):''}</p></section>`).join('')+button('history','Refresh payment status'),message)
+  return screen('Payment history',payments.map(p=>`<section class="acPayment"><b>${({cancelled:'Checkout closed',pending:'Payment confirmation pending',paid:'Payment successful',approved:'Payment approved',failed:'Payment failed',rejected:'Payment rejected'})[p.status]||'Payment pending'}</b><p>₹${p.amount} · ${esc(p.utr||p.id)}<br>Submitted ${new Date(p.submitted).toLocaleString()}${p.decided?'<br>Reviewed '+new Date(p.decided).toLocaleString():''}${p.reason?'<br>'+esc(p.reason):''}</p></section>`).join('')+button('history','Refresh payment status'),message)
  }
  if(mode==='dashboard'&&a){
   return screen(a.plan==='free'?'Free plan':'Creator plan',`<p>${esc(a.email)}</p><h3>${a.remaining} exports left</h3><p>${a.used} used · ${a.reserved} in progress · ${a.marked?'Watermark on':'Watermark off'}<br>${a.ends?'Access ends '+new Date(a.ends).toLocaleDateString():'Lifetime allowance · No renewal'}</p>
@@ -167,16 +167,23 @@ async function startCheckout(form){
  if(!form.elements.accepted.checked)throw Error('Acknowledge the refund policy.')
  await loadRazorpay()
  const order=await request('/account/payments/order',{accepted:true})
+ let verifying=false
  const checkout=new window.Razorpay({key:order.key,order_id:order.id,amount:order.amount,currency:order.currency,name:'NextTrim',description:'Creator · 60 exports',theme:{color:'#ff4b35'},
   handler:async result=>{
+   verifying=true
    try{
     const verified=await request('/account/payments/verify',result)
     await refresh();sessions.postMessage('credits')
     await panel('history',verified.status==='paid'?'Payment confirmed. 60 export credits added.':'Payment confirmation pending. Check payment history shortly.')
    }catch{await panel('history','Confirmation is pending. Check payment history before paying again.')}
   },
-  modal:{ondismiss:()=>panel('history','Checkout closed. Credits are added only after payment confirmation.').catch(error)}
+  modal:{ondismiss:async()=>{
+   if(verifying)return
+   await request('/account/payments/cancel',{id:order.id}).catch(()=>{})
+   await panel('history','Checkout closed. Check payment history before retrying.').catch(error)
+  }}
  })
- checkout.on('payment.failed',()=>panel('history','Payment attempt failed. Check payment history before retrying.').catch(error))
- checkout.open()
+ // Razorpay handles retries inside its own dialog.
+ box.close()
+ try{checkout.open()}catch{await panel('history','Checkout could not open. Check payment history before retrying.')}
 }
