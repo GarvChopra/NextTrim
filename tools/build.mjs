@@ -3,7 +3,7 @@ import {execFileSync} from 'node:child_process'
 import {join} from 'node:path'
 mkdirSync('build',{recursive:true})
 const dest=mkdtempSync('build/review-')
-for(const name of ['package.json','package-lock.json','accounts.mjs','database.mjs','supabase-root-2021.crt','payments.mjs','identity.mjs','migrate.mjs','server.mjs','providers.mjs','public']){
+for(const name of ['package.json','package-lock.json','accounts.mjs','database.mjs','supabase-root-2021.crt','payments.mjs','razorpay.mjs','identity.mjs','migrate.mjs','server.mjs','providers.mjs','public']){
  cpSync(name,join(dest,name),{recursive:true})
 }
 for(const item of readdirSync(dest,{recursive:true})){

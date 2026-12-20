@@ -56,7 +56,8 @@ export async function accounts(root,port){
  const auth=await identity(db,dir,port,async (id,checkOnly)=>{
   ensure(!await one('SELECT 1 FROM exports WHERE "user"=? AND finished IS NULL',id),'Wait for your export.',409)
   ensure(!await one("SELECT 1 FROM payments WHERE user_id=? AND status='pending'",id),'Wait for payment verification before deleting your account.',409)
-  const paid=(await one("SELECT coalesce(sum(credits),0) n FROM credit_grants WHERE user_id=?",id)).n
+  ensure(!await one("SELECT 1 FROM razorpay_orders WHERE user_id=? AND status='pending'",id),'Wait for payment confirmation before deleting your account.',409)
+  const paid=(await one("SELECT coalesce(sum(credits),0) n FROM all_credit_grants WHERE user_id=?",id)).n
   const spent=(await one(`SELECT count(*) n FROM exports WHERE "user"=? AND period='creator-credits'`,id)).n
   ensure(paid<=spent,'Use your Creator credits before deleting your account.',409)
   if(checkOnly)return
@@ -81,7 +82,7 @@ export async function accounts(root,port){
   if(!user)return {...config,account:null}
   const now=Date.now()
   const grant=await one('SELECT * FROM memberships WHERE "user"=? AND starts<=? AND ends>?',user.id,now,now)
-  const credits=(await one('SELECT coalesce(sum(credits),0) n FROM credit_grants WHERE user_id=?',user.id)).n
+  const credits=(await one('SELECT coalesce(sum(credits),0) n FROM all_credit_grants WHERE user_id=?',user.id)).n
   const consumed=(await one(`SELECT count(finished) n FROM exports WHERE "user"=? AND period='creator-credits'`,user.id)).n
   const hasCredits=credits>consumed
   const plan=plans.find(p=>p.id===(hasCredits?'creator':grant?.plan))||plans[0]
@@ -106,7 +107,7 @@ export async function accounts(root,port){
    SELECT count(*) n FROM (
     SELECT "user" FROM memberships WHERE starts<=? AND ends>?
     UNION
-    SELECT user_id FROM credit_grants g GROUP BY user_id
+    SELECT user_id FROM all_credit_grants g GROUP BY user_id
     HAVING sum(credits) > (SELECT count(finished) FROM exports WHERE "user"=g.user_id AND period='creator-credits')
    ) active_creators`,Date.now(),Date.now())).n,exports:(await one('SELECT count(finished) n FROM exports')).n,released:(await one("SELECT count(*) n FROM events WHERE action='release'")).n}
  }
