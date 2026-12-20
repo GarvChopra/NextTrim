@@ -51,6 +51,8 @@ process.env.FREE_ACCOUNT_CONFIRMED='false'
  await p.waitForSelector('dialog.stylePopup canvas')
  await p.keyboard.press('Escape')
  await p.click('#timing')
+   await p.click('#allLines')
+   await p.locator('.oneLine summary').nth(0).click()
  await p.waitForSelector('.wordCues')
  await p.keyboard.press('Escape')
  await p.click('#save')

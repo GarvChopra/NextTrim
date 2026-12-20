@@ -16,6 +16,7 @@ process.env.PROMOCUT_PORT='4481'
   await login(p)
   await p.click('.projectIntro [data-go=create]')
   await p.fill('#artist','Test')
+  await p.fill('#title','Studio track')
   await p.setInputFiles('#audio','public/demo.wav')
   await p.click('#quick')
   await p.click('[data-tool=styles]')

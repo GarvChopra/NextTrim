@@ -63,7 +63,7 @@ const films=[
 export const collection=films.map(([title,genre,premium,color],index)=>{
  const id='nt-'+index
  return {id,title,genre,premium,mood:({Anime:'Dreamy',Cinema:'Cinematic',Street:'Bold',Romance:'Tender',Vintage:'Nostalgic',Noir:'Nocturnal',Editorial:'Graphic'})[genre]||'Energetic',tags:'Original film lyrics '+genre,
- options:{marketTemplate:id,design:id,timeline:null,arrangement:null,format:'Lyric',style:'Cinematic',color:'#'+color,intensity:68,tempoScale:100,artScale:100,textScale:100,font:'Auto',hideTitle:false,setting:'automatic',fixBackdrop:false}}
+ options:{marketTemplate:id,design:id,timeline:null,arrangement:null,format:'Lyric',style:'Cinematic',color:'#'+color,intensity:68,tempoScale:100,artScale:100,textScale:100,font:'Auto',setting:'automatic',fixBackdrop:false}}
 })
 export const designs=new Map(collection.map(a=>[a.id,a]))
 export function artControls(p){

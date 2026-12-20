@@ -72,7 +72,8 @@ async function cached(key,produce){
  try{hit??=JSON.parse(localStorage.getItem(store))}catch{}
  if(hit?.until>Date.now())return hit.value
  const value=await produce()
- const item={until:Date.now()+(value?7*86400000:600000),value}
+ if(!value)return null
+ const item={until:Date.now()+7*86400000,value}
  if(memory.size>24)memory.delete(memory.keys().next().value)
  memory.set(store,item)
  try{
@@ -83,16 +84,84 @@ async function cached(key,produce){
  }catch{}
  return value
 }
-export function lookup(track,signal){
+async function searchRows(params,signal){
+ const res=await fetch('https://lrclib.net/api/search?'+params,{signal:AbortSignal.any([signal,AbortSignal.timeout(7000)]),credentials:'omit',referrerPolicy:'no-referrer'})
+ if(!res.ok)throw Error('Lookup unavailable')
+ return res.json()
+}
+export function lookup(track,signal,suggest=false){
  const {title,artist,album,duration}=track
  if(!title?.trim()||!artist?.trim()||!duration)return Promise.resolve(null)
  const params=new URLSearchParams({track_name:title.trim(),artist_name:artist.trim()})
- return cached('search.'+params+':'+Math.round(duration)+':'+(album||''),async()=>{
-  const res=await fetch('https://lrclib.net/api/search?'+params,{signal:AbortSignal.any([signal,AbortSignal.timeout(7000)]),credentials:'omit',referrerPolicy:'no-referrer'})
-  if(!res.ok)throw Error('Lookup unavailable')
-  return matchRecord(await res.json(),track)
+ return cached((suggest?'studio3.':'search.')+params+':'+duration+':'+(album||''),async()=>{
+  let rows=await searchRows(params,signal)
+  const exact=matchRecord(rows,track)
+  if(!suggest||exact?.text.match(stamp))return exact
+  // Only the explicit Studio search offers alternative recordings.
+  let choices=lyricChoices(rows,track)
+  if(!choices.length){
+   // Search with different subsets so a misspelled word doesn't exclude the recording.
+   const names=tokens(artist),words=tokens(title)
+   const main=words.filter(w=>!['the','of','a','and','in','on'].includes(w))
+   const key=main[0]||words[0]
+   const queries=new Set([
+    [names.at(-1),main[1]||key?.replace(/(.)\1+$/u,'$1')].join(' '),
+    [names[0],key].join(' '),
+    [...names,...words].join(' '),
+    names.join(' ')
+   ])
+   // Stop after a useful response instead of issuing every fallback at once.
+   for(const q of queries){
+    if(!q.trim())continue
+    const matches=await searchRows(new URLSearchParams({q}),signal)
+    choices=lyricChoices(matches,track)
+    if(choices.length)break
+   }
+  }
+  return choices.length?{choices}:exact
  })
 }
+const tokens=s=>clean(s).normalize('NFKD').replace(/\p{M}/gu,'').match(/[\p{L}\p{N}]+/gu)?.slice(0,16)||[]
+function similarWord(a,b){
+ if(a===b)return 1
+ if(a.length<3||Math.abs(a.length-b.length)>2||Math.max(a.length,b.length)>48)return 0
+ let row=Array.from({length:b.length+1},(_,i)=>i)
+ for(let i=0;i<a.length;i++){
+  const next=[i+1]
+  for(let j=0;j<b.length;j++)next.push(Math.min(row[j+1]+1,next[j]+1,row[j]+(a[i]===b[j]?0:1)))
+  row=next
+ }
+ const distance=row[b.length]
+ return distance<=(a.length>=5?2:1)?1-distance/Math.max(a.length,b.length):0
+}
+function similarity(query,result){
+ const words=tokens(query),candidate=tokens(result)
+ if(!words.length||!candidate.length)return 0
+ return words.reduce((sum,w)=>sum+Math.max(...candidate.map(v=>similarWord(w,v))),0)/words.length
+}
+export function lyricChoices(rows,{artist,title,duration}){
+ const seen=new Set(),choices=[]
+ for(const row of rows){
+  if(row.instrumental||!row.trackName||!row.artistName||!Number.isFinite(row.duration))continue
+  const text=row.syncedLyrics?.trim()||row.plainLyrics?.trim()
+  if(!text||text.length>500000)continue
+  const synced=!!text.match(stamp)
+  const delta=Math.abs(row.duration-duration)
+  const artistScore=similarity(artist,row.artistName),titleScore=similarity(title,row.trackName)
+  if(artistScore<.55||titleScore<.55)continue
+  const distinctive=tokens(title).filter(w=>!['the','of','a','and','in','on'].includes(w))
+  if(distinctive.length&&!distinctive.some(w=>tokens(row.trackName).some(v=>similarWord(w,v)>0)))continue
+  const rank=artistScore*60+titleScore*50+(clean(row.trackName)===clean(title)?8:0)+(synced?20:0)+(delta<=2?25:0)-Math.min(delta,60)
+  choices.push({title:row.trackName,artist:row.artistName,duration:row.duration,record:row.id,text,synced,rank})
+ }
+ return choices.sort((a,b)=>b.rank-a.rank).filter(item=>{
+  const key=clean(item.artist+' '+item.title).replace(/[“”"]/g,'')+':'+item.synced
+  if(seen.has(key))return false
+  seen.add(key)
+  return true
+ }).slice(0,5)
+}
+
 export function metadata(file){
  return new Promise(resolve=>{
   const worker=new Worker('/metadata-worker.js',{type:'module'})
@@ -142,36 +211,48 @@ function browserTranscript(samples,language,signal,notice){
  })
 }
 
-async function transcribe(p,signal,language,notice){
+export async function transcribe(p,signal,language,notice,clip=false){
  const song=p.song
+ const start=clip?p.start:0,length=clip?p.length:p.analysis.duration
  const local=['localhost','127.0.0.1'].includes(location.hostname)&&await fetch('/local-transcript',{signal}).then(r=>r.ok?r.json():null).then(data=>data?.ready).catch(()=>false)
  signal.throwIfAborted()
  const run=async()=>{
-  if(p.analysis.duration>300)throw Error('Local transcription supports up to five minutes. Import LRC for longer songs.')
+  if(length>300)throw Error('Local transcription supports up to five minutes. Import LRC for longer songs.')
   const ctx=new OfflineAudioContext(1,1,16000)
   const buffer=await ctx.decodeAudioData(await song.arrayBuffer())
   signal.throwIfAborted()
+  const first=Math.round(start*16000),count=Math.min(buffer.length-first,Math.round(length*16000))
+  if(count<1)throw Error('Select a clip within the track.')
+  const result=(text,hint)=>{
+   if(!text)return null
+   if(clip){
+    const format=t=>'['+Math.floor(t/60)+':'+(t%60).toFixed(3)+']'
+    text=text.replace(stamp,(raw,m,s)=>format(rounded(start+Number(m)*60+Number(s.replace(':','.')))))
+    text+='\n'+format(rounded(start+length))
+   }
+   return {text,source:'Local transcript',hint}
+  }
   if(!local){
-   const samples=new Float32Array(buffer.length)
+   const samples=new Float32Array(count)
    for(let channel=0;channel<buffer.numberOfChannels;channel++){
-    const data=buffer.getChannelData(channel)
+    const data=buffer.getChannelData(channel).subarray(first,first+count)
     for(let i=0;i<samples.length;i++)samples[i]+=data[i]/buffer.numberOfChannels
    }
    if(!samples.some(x=>Math.abs(x)>.003))return null
    const text=await browserTranscript(samples,language,signal,notice)
-   return text?{text,source:'Local transcript',hint:language}:null
+   return result(text,language)
   }
-  const pcm=new Int16Array(buffer.length)
+  const pcm=new Int16Array(count)
   for(let channel=0;channel<buffer.numberOfChannels;channel++){
-   const data=buffer.getChannelData(channel)
+   const data=buffer.getChannelData(channel).subarray(first,first+count)
    for(let i=0;i<pcm.length;i++)pcm[i]+=Math.trunc(Math.max(-1,Math.min(1,data[i]))*32767/buffer.numberOfChannels)
   }
   const res=await fetch('/local-transcript',{method:'POST',body:pcm,signal})
   if(!res.ok)throw Error('Local speech recognition is unavailable or busy. Import LRC or enter lyrics manually.')
   const {text,language:hint}=await res.json()
-  return text?{text,source:'Local transcript',hint}:null
+  return result(text,hint)
  }
- return p.audioId?cached((local?'voice2.':'browser1.'+language+'.')+p.audioId,run):run()
+ return p.audioId?cached([local?'voice3':'browser2',language,p.audioId,clip,start,length].join('.'),run):run()
 }
 
 export function lyricsUI(p,root){

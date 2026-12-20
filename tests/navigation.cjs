@@ -35,6 +35,7 @@ process.env.PROMOCUT_PORT='4497'
  await login(p,'nav@example.org')
  await p.click('.projectIntro [data-go=create]')
  await p.fill('#artist','Navigation test')
+ await p.fill('#title','Studio track')
  await p.setInputFiles('#audio','public/demo.wav')
  await p.click('#quick')
  await p.waitForSelector('#preview')
