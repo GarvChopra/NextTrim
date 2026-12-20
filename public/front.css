@@ -7,7 +7,7 @@
 #profile button{display:block;text-align:left;width:100%;padding:12px;border-radius:8px}
 #profile button:hover{background:#ffffff10}
 #person{border-radius:50%;background:#ff6247;color:#111;width:38px;height:38px}
-html:not(.signed) :is(#person,#profile [data-account=history],#profile [data-account=dashboard],#profile [data-account=logout],#links [data-go=projects],#links [data-go=studio]),.signed :is(#more,.access .primary,#links [data-account],#links [data-go=showcase]){display:none}
+html:not(.signed) :is(#person,#profile [data-account=history],#profile [data-account=dashboard],#profile [data-account=logout],#links [data-go=projects],#links [data-go=studio]),.signed :is(#more,.access .primary,#links [data-account]:not([data-account=pricing]),#links [data-go=showcase]){display:none}
 .shelves button,.projectIntro{border-radius:14px;background-size:cover;background-position:center;box-shadow:inset 0 -125px 100px -60px #000;display:flex;align-items:end;min-height:230px;padding:22px;font-size:20px;text-align:left}
 .projectIntro{display:block;background:linear-gradient(90deg,#17171a 20%,transparent),url(/showcase/horizon.webp) right center/60% auto no-repeat;padding:4vw;margin-bottom:36px}
 #accountPanel:is([data-view=login],[data-view=signup]){width:min(860px,94vw);padding-left:min(420px,46vw);background:linear-gradient(90deg,transparent 25%,#151517 47%),url(/showcase/horizon.webp) left center/55% auto no-repeat,#151517}
