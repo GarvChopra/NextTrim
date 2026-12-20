@@ -23,8 +23,11 @@ export function counters(){
   el.title=a?a.remaining+' exports remaining'+(a.marked?' · NextTrim watermark':''):'Sign in or register'
  }
 }
-let revision=0
-export async function refresh(){
+let revision=0,inflight
+export function refresh(){
+ return inflight??=loadAccount().finally(()=>{inflight=null})
+}
+async function loadAccount(){
  const current=++revision
  const next=await request('/account')
  if(current!==revision)throw Error('Account changed. Please retry.')
@@ -60,7 +63,7 @@ function screen(title,body,message=''){
  box.innerHTML=`<div class="acTop"><strong>NextTrim <span>/ Account</span></strong>${button('close','Close ×')}</div><h2 id="acTitle">${title}</h2><p role="status">${esc(message)}</p>${body}`
  if(!box.open)box.showModal()
  box.scrollTop=0
- box.querySelector('input')?.focus()
+ box.querySelector('input:not([type=checkbox])')?.focus({preventScroll:true})
 }
 const input=(name,label,type='text',attrs='')=>`<label>${label}<input type="${type}" name="${name}" required ${attrs}></label>`
 function form(label,fields){return `<form>${fields}<button class="primary" type="submit">${label}</button></form>`}
@@ -80,21 +83,27 @@ export async function panel(target='home',message=''){
  if(mode==='pricing'){
   const [f,c]=data.plans
   return screen('Choose your plan',`<div class="acPlans"><section><small>FREE</small><h3>₹0</h3><b>${f.limit} lifetime exports</b><p>First ${f.clean} watermark-free<br>Small watermark after that<br>${f.resolution}p · Basic styles<br>Unlimited previews</p>${button(a?'close':'signup',a?'Keep editing':'Start free','outline')}</section>
-  <section><small>CREATOR</small><h3>₹${c.price}</h3><b>${c.limit} exports</b><p>${c.resolution}p · No watermark<br>All creative styles<br>Advanced motion<br>Custom branding<br>8 premium templates · 6 premium songs</p><b>NextTrim AI · Creator only</b><p>AI Director for edit suggestions<br>AI video concepts and scene planning<br>AI titles, descriptions and hashtags<br>AI lyric extraction from audio</p>${a?.plan==='creator'?button('dashboard','Current plan · '+a.remaining+' exports left','primary'):button(a?'checkout':'login',a?'Buy Creator':'Log in to purchase','primary')}</section></div><p>One-time purchase · No recurring charges.</p><h4>Refund policy</h4><p>${refundPolicy}</p><div class="acLinks">${Object.keys(docs).map(k=>button(k,docs[k][0])).join('')}</div>`,message)
+  <section><small>CREATOR</small><h3>₹${c.price}</h3><b>${c.limit} exports</b><p>${c.resolution}p · No watermark<br>All creative styles<br>Advanced motion<br>Custom branding<br>43 premium templates · 12 premium songs</p><b>NextTrim AI · Creator only</b><p>AI Director for edit suggestions<br>AI video concepts and scene planning<br>AI titles, descriptions and hashtags<br>AI lyric extraction from audio</p>${a?.plan==='creator'?button('dashboard','Current plan · '+a.remaining+' exports left','primary'):button(a?'checkout':'login',a?'Buy Creator':'Log in to purchase','primary')}</section></div><p>One-time purchase · No recurring charges.</p><h4>Refund policy</h4><p>${refundPolicy}</p><div class="acLinks">${Object.keys(docs).map(k=>button(k,docs[k][0])).join('')}</div>`,message)
  }
- if(mode==='history'&&a){
-  await refresh()
-  screen('Billing','<p role=status>Loading history…</p>')
-  const payments=await request('/account/payments')
-  if(!box.open||mode!=='history')return
-  return screen('Payment history',payments.map(p=>`<section class="acPayment"><b>${({cancelled:'Checkout closed',pending:'Payment confirmation pending',paid:'Payment successful',approved:'Payment approved',failed:'Payment failed',rejected:'Payment rejected'})[p.status]||'Payment pending'}</b><p>₹${p.amount} · ${esc(p.utr||p.id)}<br>Submitted ${new Date(p.submitted).toLocaleString()}${p.decided?'<br>Reviewed '+new Date(p.decided).toLocaleString():''}${p.reason?'<br>'+esc(p.reason):''}</p></section>`).join('')+button('history','Refresh payment status'),message)
+ if((mode==='history'||mode==='dashboard')&&a){
+  const paid=a.plan==='creator',total=a.remaining+a.used+a.reserved
+  const nav='<nav class="acTabs">'+button('dashboard','Overview',mode==='dashboard'?'acOn':'')+button('history','Purchases',mode==='history'?'acOn':'')+button('projects','My projects ↗')+'</nav>'
+  const balance=`<section class="balance"><div><small>${paid?'CREATOR':'FREE'} PLAN</small><h3>${a.remaining} <span>exports left</span></h3></div>${button('pricing',paid?'View plan':'Upgrade · ₹199 ↗','primary')}
+   <meter min="0" max="${total||1}" value="${a.remaining}" aria-label="Exports left"></meter>
+   <span>${a.used} used · ${a.reserved} in progress</span><span>${a.ends?'Ends '+new Date(a.ends).toLocaleDateString():'No auto-renewal'}</span></section>`
+  const recent=a.recent.map(x=>`<div class="acLine"><div>MP4 · ${x.marked?'Watermarked':'Clean'}<p>${new Date(x.finished).toLocaleString()}</p></div>${Date.now()-x.finished<1200000?button('file/'+x.job,'Download ↓'):'Expired'}</div>`).join('')
+  const settings='<details class="acSettings"><summary>Account settings</summary>'+button('forgot','Reset password')+button('logout','Log out')+button('delete','Delete account')+(a.admin?button('admin','Administration'):'')+'</details>'
+  screen('My account',`<div class="acIdentity"><b>${esc(a.email[0].toUpperCase())}</b><div>${esc(a.email)}<p>${paid?'Creator':'Free'} · ${a.marked?'Watermarked':'Watermark-free'} exports</p></div></div>${nav}${mode==='dashboard'?balance+'<h4>Recent exports</h4>'+(recent||'<p>Your completed videos will appear here.</p>')+settings:'<div class="acLine"><h4>Payment history</h4>'+button('history','Refresh')+'</div>'}<div id="acOrders" aria-live="polite">Loading purchases…</div>`,message)
+  const orders=box.querySelector('#acOrders'),full=mode==='history'
+  try{
+   const payments=await request('/account/payments')
+   if(!orders.isConnected||!box.open)return
+   orders.innerHTML=(full?'':'<div class="acLine"><h4>Latest purchase</h4>'+button('history','Payment history ↗')+'</div>')+(payments.slice(0,full?100:1).map(p=>`<section class="acPayment"><div class="acLine"><b>Creator · ₹${p.amount}</b><strong>${({cancelled:'Checkout closed',pending:'Payment confirmation pending',paid:'Payment successful',approved:'Payment approved',failed:'Payment failed',rejected:'Payment rejected'})[p.status]||'Pending'}</strong></div><p>${new Date(p.submitted).toLocaleString()} · ${esc(p.utr||p.id)}${p.reason?'<br>'+esc(p.reason):''}</p></section>`).join('')||'<p>No purchases yet.</p>')
+
+  }catch{if(orders.isConnected)orders.innerHTML='Could not load purchases. '+button('history','Retry')}
+  return
  }
- if(mode==='dashboard'&&a){
-  return screen(a.plan==='free'?'Free plan':'Creator plan',`<p>${esc(a.email)}</p><h3>${a.remaining} exports left</h3><p>${a.used} used · ${a.reserved} in progress · ${a.marked?'Watermark on':'Watermark off'}<br>${a.ends?'Access ends '+new Date(a.ends).toLocaleDateString():'Lifetime allowance · No renewal'}</p>
-  <div class="acLinks">${button('pricing','View plans','primary')}${button('projects','My projects')}${button('logout','Log out')}</div>
-  <h4>Recent exports</h4>${a.recent.map(x=>`<div class="acTop">${new Date(x.finished).toLocaleString()} · ${x.marked?'Marked':'Clean'} ${Date.now()-x.finished<1200000?button('file/'+x.job,'Download ↓'):'Expired'}</div>`).join('')||'<p>No exports yet.</p>'}
-  <h4>Billing</h4>${button('history','Payment history')}${button('forgot','Reset password')}${button('delete','Delete account')}${a.admin?button('admin','Administration'):''}`,message)
- }
+
  if(mode==='admin'&&a?.admin){
   const m=await request('/account/admin')
   return screen('Administration',`<p>${m.users} registered · ${m.users-m.creator} free · ${m.creator} Creator<br>${m.exports} exported · ${m.released} cancelled or failed<br>${m.running} rendering · ${m.waiting} queued</p>`+form('Adjust lifetime credits',input('email','Verified email','email')+input('delta','Credits (+ or −)','number','min=-100 max=100')+input('reason','Reason','text','minlength=4 maxlength=200'))+button('home','Back'),message)
@@ -118,6 +127,7 @@ document.addEventListener('click',async e=>{
  if(!t)return
  e.preventDefault()
  try{
+  if(t==='history')refresh().catch(()=>{})
   if(t==='retry'){await refresh();return panel()}
   if(t==='projects'){box.close();return document.querySelector('header [data-go=projects]').click()}
   if(t==='logout'){await request('/api/auth/sign-out',{});sessions.postMessage('end');return location.replace('/')}
