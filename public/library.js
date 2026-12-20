@@ -1,3 +1,5 @@
+import {creatorAsset,creatorSongs} from './creator-assets.js'
+import {account,panel} from './account.js'
 import {editions,editionOptions} from './editions.js'
 import {score,starts} from './storyframe.js'
 import {reel,reels,modes} from './reels.js'
@@ -106,14 +108,15 @@ export async function marketplace({main,choose,hasSong,section}){
  const mini=$('#mini'),deck=mini.querySelector('audio')
  let group='All',hover=0
  mini.querySelector('button').onclick=()=>{deck.pause();deck.removeAttribute('src');deck.load();mini.hidden=true}
+ const previewSrc=a=>creatorSongs.includes(a.id)?'track-previews/'+a.src:a.src
  function listen(a){
   mini.hidden=false
   mini.querySelector('img').src='/'+a.art+'.jpg'
   mini.querySelector('strong').textContent=a.title
   mini.querySelector('.mini-artist').textContent=a.artist
-  if(deck.getAttribute('src')!=='/'+a.src)deck.src='/'+a.src
+  if(deck.getAttribute('src')!=='/'+previewSrc(a))deck.src='/'+previewSrc(a)
   deck.play().catch(error=>{
-   if(error.name!=='AbortError'&&deck.getAttribute('src')==='/'+a.src)$('.lib-note').textContent='Unable to play '+a.title+'. Try another track or retry.'
+   if(error.name!=='AbortError'&&deck.getAttribute('src')==='/'+previewSrc(a))$('.lib-note').textContent='Unable to play '+a.title+'. Try another track or retry.'
   })
  }
  const get=id=>data[tab].find(a=>a.id===id)
@@ -132,7 +135,7 @@ export async function marketplace({main,choose,hasSong,section}){
   }
   render()
  }
- const use=a=>`<button class="lib-use" data-use="${a.id}">${a.artist?'Use This Track':a.video||a.src?'Add to Project':'Use in Studio'} ↗</button>`
+ const use=a=>creatorAsset(a.id)&&account()?.plan!=='creator'?`<button class="lib-use" data-use="${a.id}">Unlock Creator ↗</button>`:`<button class="lib-use" data-use="${a.id}">${a.artist?'Use This Track':a.video||a.src?'Add to Project':'Use in Studio'} ↗</button>`
  function render(){
   for(const el of root.querySelectorAll('[data-tab],[data-view]'))el.setAttribute('aria-pressed',el.dataset.tab===tab||el.dataset.view===view)
   const groups={music:['All','Vocals','Instrumental','Beats','Cinematic','Lo-fi','Romantic','Sad','Energetic','Rap','Anime','Ambient'],visuals:['All','Footage','Anime','Animated','Effects','Still images'],templates:['All','Collections','Audio','Lyric','Release','Cinematic','Typography','Transitions']}
@@ -158,7 +161,7 @@ export async function marketplace({main,choose,hasSong,section}){
   list.innerHTML=all.map(a=>`<div class="lib-item">
   <button class="lib-art" data-preview="${a.id}" aria-label="Preview ${a.title}">
   ${a.loop?`<canvas width=360 height=240 data-loop="${a.loop}"></canvas>`:a.fx?`<canvas width=360 height=240 data-effect="${a.fx}"></canvas>`:a.art?`<img loading="lazy" alt="" src="/${a.art}.jpg">`:`<video muted playsinline preload="metadata" src="/${a.src}#t=0.1"></video>`}
-  <span>${a.src&&!a.video&&!a.artist?'⤢':'▶'}</span>
+  ${creatorAsset(a.id)?'<strong class="creatorBadge">Creator</strong>':''}<span>${a.src&&!a.video&&!a.artist?'⤢':'▶'}</span>
   ${a.duration?`<code>0:${a.duration}</code>`:''}</button>
   <button class="lib-fav" data-fav="${a.id}" aria-label="Favorite ${a.title}" aria-pressed="${saved.has(a.id)}">${saved.has(a.id)?'♥':'♡'}</button>
   <div class="lib-meta"><h3>${a.title}</h3>${a.artist?`<div>${a.artist}${a.bpm?' · '+a.bpm+' BPM':a.id==='auld'?' · Vocals':''}</div>`:''}<div>${a.genre} · ${a.mood}</div></div>
@@ -168,7 +171,7 @@ export async function marketplace({main,choose,hasSong,section}){
    const track=get(cv.dataset.wave),ctx=cv.getContext('2d')
    ctx.fillStyle='#a89d99'
    waves[track.src]?.forEach((h,i)=>ctx.fillRect(i*4,27-h*.25,2,h*.5+1))
-   cv.onclick=e=>{listen(track);deck.currentTime=track.duration*e.offsetX/cv.clientWidth}
+   cv.onclick=e=>{listen(track);deck.currentTime=(creatorSongs.includes(track.id)?8:track.duration)*e.offsetX/cv.clientWidth}
   }
   for(const cv of list.querySelectorAll('[data-loop]'))reel(cv.getContext('2d'),cv.dataset.loop,2,360,240)
   for(const canvas of list.querySelectorAll('[data-effect]'))atmosphere(canvas.getContext('2d'),canvas.dataset.effect,2,360,240)
@@ -210,13 +213,13 @@ export async function marketplace({main,choose,hasSong,section}){
    }
    tick(0)
   }else{
-   media.innerHTML=a.video?`<video controls playsinline loop muted src="/${a.src}"></video>`:`<img alt="" src="/${a.art}.jpg">${a.artist?`<audio controls src="/${a.src}"></audio>`:''}`
+   media.innerHTML=a.video?`<video controls playsinline loop muted src="/${a.src}"></video>`:`<img alt="" src="/${a.art}.jpg">${a.artist?`<audio controls src="/${previewSrc(a)}"></audio>`:''}`
    playing=media.querySelector('audio,video')
   }
   if(playing)await playing.play().catch(()=>{})
   if(a.artist&&token===serial){
    const player=playing
-   const file=await asset(a.src)
+   const file=await asset(previewSrc(a))
    const analysis=await analyze(file)
    if(token!==serial)return
    const canvas=document.createElement('canvas')
@@ -283,11 +286,19 @@ export async function marketplace({main,choose,hasSong,section}){
    if(id)return await preview(get(id))
    if(!key)return
    const a=get(key),{artist,title,genre,mood}=a
+   if(creatorAsset(key)){
+    stop();deck.pause()
+    const access=await fetch('/account/creator-asset?id='+encodeURIComponent(key),{method:'POST'})
+    if([401,403].includes(access.status))return panel('pricing','Preview for free. Choose Creator to use '+title+' in your project.')
+    if(!access.ok)throw Error('Access check failed')
+   }
    stop();const token=serial
    for(const b of root.querySelectorAll('button'))b.disabled=true
    $('.lib-note').textContent='Preparing '+title+'…'
    const payload=a.loop?{setting:a.loop,fixBackdrop:true}:a.fx?(['Snow','Embers'].includes(a.fx)?{particles:a.fx}:{atmosphere:a.fx}):artist?{title,artist,credit:a.credit,genre,mood,tempo:a.bpm,lyrics:a.lyrics||'',song:await asset(a.src),cover:await asset(a.art+'.jpg')}:a.options?{...a.options}:{[a.video?'footage':'background']:await asset(a.src)}
    if(!root.isConnected||serial!==token)return
+   if(artist)payload.marketSong=key
+   if(a.options)payload.marketTemplate=key
    await choose(payload)
    recent=[key,...recent.filter(x=>x!==key)].slice(0,20);write('used',recent)
   }catch{stop();$('.lib-note').textContent='Could not load this asset. Try again or choose another.'}

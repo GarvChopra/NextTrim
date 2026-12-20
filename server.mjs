@@ -1,3 +1,4 @@
+import {creatorAsset,creatorSongs} from './public/creator-assets.js'
 import {accounts,accountPlans,number} from './accounts.mjs'
 import {renderIssues} from './identity.mjs'
 import {copyFile,unlink} from 'node:fs/promises'
@@ -39,7 +40,14 @@ async function serve(req,res,path){
   const mime=types[extname(file)]
   requireOK(mime && /^[\w -][\w .\/-]*$/.test(file) && !file.includes('..'),'File unavailable',404)
   const target=join(root,'public',file)
-  if(!['.html','.js','.css'].includes(extname(file)))res.setHeader('Cache-Control','public, max-age=3600')
+  const fullSong=creatorSongs.some(id=>target.toLowerCase()===join(root,'public',id+'.mp3').toLowerCase())
+  if(fullSong){
+    res.setHeader('Cache-Control','private, no-store')
+    requireOK(ledger,'Account service unavailable.',503)
+    const user=await ledger.lookup(req)
+    requireOK(user,'Sign in to use this song.',401)
+    requireOK((await ledger.status(user)).account.plan==='creator','Creator required.',403)
+  }else if(!['.html','.js','.css'].includes(extname(file)))res.setHeader('Cache-Control','public, max-age=3600')
   const info=await stat(target).catch(()=>null)
   requireOK(info?.isFile(),'File unavailable',404)
   let start=0,end=info.size-1
@@ -158,7 +166,7 @@ async function queue(req,q){
   const id=q.get('id')
   if(!id){
     limit('queue:'+client(req),20,60000)
-    const request=q.get('request'),features=q.get('features')
+    const request=q.get('request'),features=q.getAll('assets').some(list=>list.split(',').some(creatorAsset))?'premium':q.get('features')
     const state=await ledger.check(req.user,request,Number(q.get('resolution')),features)
     if(state.replay)return state
     const duplicate=[...waiting].find(([,v])=>v.owner===owner)
@@ -368,6 +376,11 @@ http.createServer(async(req,res)=>{
       let input
       try{input=JSON.parse(await body(req,4096))}catch(e){if(e.status)throw e;requireOK(false,'Invalid request.')}
       result=path.endsWith('/cancel')?await ledger.payment.cancel(req.user,input):path.endsWith('/order')?await ledger.payment.create(req.user,input):await ledger.payment.verify(req.user,input)
+    }else if(path==='/account/creator-asset'){
+      requireOK(req.headers.origin===origin,'Same-origin requests only.',403)
+      requireOK(creatorAsset(q.get('id')),'Unknown asset.',404)
+      requireOK((await ledger.status(req.user)).account.plan==='creator','Creator required.',403)
+      result={allowed:true}
     }else if(path==='/account/adjust'){
       requireOK(req.headers.origin===origin&&req.user.admin,'Access denied.',403)
       limit('admin:'+client(req),15,60000)
