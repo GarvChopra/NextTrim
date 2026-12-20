@@ -84,7 +84,11 @@ export async function panel(target='home',message=''){
  if(mode==='pricing'){
   const [f,c]=data.plans
   return screen('Choose your plan',`<div class="acPlans"><section><small>FREE</small><h3>₹0</h3><b>${f.limit} lifetime exports</b><p>First ${f.clean} watermark-free<br>Small watermark after that<br>${f.resolution}p · Basic styles<br>Unlimited previews</p>${button(a?'close':'signup',a?'Keep editing':'Start free','outline')}</section>
-  <section><small>CREATOR</small><h3>₹${c.price}</h3><b>${c.limit} exports</b><p>${c.resolution}p · No watermark<br>All creative styles<br>Advanced motion<br>Custom branding<br>46 premium templates · 12 premium songs</p><b>NextTrim AI · Creator only</b><p>AI Director for edit suggestions<br>AI video concepts and scene planning<br>AI titles, descriptions and hashtags<br>AI lyric extraction from audio</p>${a?.plan==='creator'?button('dashboard','Current plan · '+a.remaining+' exports left','primary'):button(a?'checkout':'login',a?'Buy Creator':'Log in to purchase','primary')}</section></div><p>One-time purchase · No recurring charges.</p><h4>Refund policy</h4><p>${refundPolicy}</p><div class="acLinks">${Object.keys(docs).map(k=>button(k,docs[k][0])).join('')}</div>`,message)
+  <section><small>CREATOR</small><h3>₹${c.price}</h3><b>${c.limit} exports</b><p>${c.resolution}p · No watermark<br>All creative styles<br>Advanced motion<br>Custom branding<br>46 premium templates · 12 premium songs<br>NextTrim AI included</p>${a?.plan==='creator'?button('dashboard','Current plan · '+a.remaining+' exports left','primary'):button(a?'checkout':'login',a?'Buy Creator':'Log in to purchase','primary')}</section></div>
+  <p>Creator is a one-time purchase · No recurring charges.</p>
+  <section class="acPlanAI"><b>NextTrim AI · Creator only</b>
+   <ul><li>AI Director for edit suggestions</li><li>Video concepts and scene planning</li><li>Titles, descriptions and hashtags</li><li>Lyric extraction from audio</li></ul>
+  </section><h4>Refund policy</h4><p>${refundPolicy}</p><div class="acLinks">${Object.keys(docs).map(k=>button(k,docs[k][0])).join('')}</div>`,message)
  }
  if((mode==='history'||mode==='dashboard')&&a){
   const paid=a.plan==='creator',total=a.remaining+a.used+a.reserved
