@@ -67,7 +67,7 @@ process.env.FREE_ACCOUNT_CONFIRMED='false'
  console.log('PASS legacy overlay recovery')
  await p.click('#exportSettingsLink')
  await p.selectOption('#resolution','360')
- p.on('dialog',d=>d.accept())
+ await require('./decisions.cjs')(p)
  await p.click('#export')
  await p.waitForSelector('.campaign video',{timeout:110000})
  assert.deepEqual(errors,[])

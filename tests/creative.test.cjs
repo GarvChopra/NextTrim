@@ -1,4 +1,4 @@
-const {login}=require('./login.cjs')
+const {login,openSongEditor}=require('./login.cjs')
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
@@ -14,7 +14,7 @@ process.env.PROMOCUT_PORT='4297'
  p.setDefaultTimeout(10000)
  const errors=[]
  p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
- p.on('dialog',d=>d.accept())
+ await require('./decisions.cjs')(p)
  const shot=name=>p.screenshot({path:'screenshots/'+name+'.jpg',quality:89})
  await p.goto('http://127.0.0.1:4297')
  await login(p)
@@ -39,7 +39,7 @@ process.env.PROMOCUT_PORT='4297'
  await p.click('header [data-go=create]')
  await p.setInputFiles('#audio','public/demo.wav')
  await p.waitForSelector('#excerpt:visible')
- await p.click('details:has(#title) summary')
+ await openSongEditor(p)
  await p.fill('#title','Half Past June')
  await p.fill('#artist','Sora Vale')
  await p.fill('#lyrics','We left the city open\nWith all the windows down\nSilver on the water\nAnd no one else around\nStay here in the afterglow\nWhere the hours disappear\nLet the empty roads unfold\nKeep the morning near')

@@ -41,59 +41,46 @@
 @media(prefers-reduced-motion:reduce){#market .lib-art:hover :is(img,video){transform:none}}
 
 #market .creatorBadge{position:absolute;top:12px;left:12px;z-index:1;padding:5px 9px;border-radius:6px;background:#301812f5;color:#ffad94;font:700 11px Arial;letter-spacing:.06em;text-transform:uppercase;pointer-events:none}
-.create .qcGrid{align-items:start;gap:clamp(18px,3vw,46px)}
-.create .qcGrid>.panel{background:transparent;border:0;padding:0;min-width:0}
-.create .qcGrid h3{margin:0 0 14px;font:600 21px/1.3 Arial;letter-spacing:-.04em}
 .create #drop{min-height:212px;background:#18181c;border:1px dashed #626269;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
 .create #drop.ready{border-style:solid;min-height:116px}
 .create #drop:hover{border-color:#ff7457}
 .create details{border-top:1px solid #ffffff20;padding:14px 0;margin:12px 0}
 .create summary{cursor:pointer}
-.qcHead,.qcFilters,.qcStrip,.qcFocus,.qcAdjust,.artDials{display:flex;align-items:center;gap:10px;min-width:0}
-.qcHead{justify-content:space-between}
-.qcHead button{color:#ff8669}
-.qcFilters select,.artDials label,.qcAdjust>*{flex:1;min-width:0}
-.qcFilters button,.qcStrip button{padding:8px;background:#202024;border-radius:8px}
-.qcStrip{margin:12px 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
-.qcStrip button{padding:4px 4px 9px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.qcStrip img{display:block;width:100%;border-radius:5px;margin:0 auto 8px;aspect-ratio:1.5;object-fit:cover}
-.qcStrip [aria-pressed=true]{outline:2px solid #ff6447}
-.qcFocus{gap:18px;background:#19191d;border-radius:12px;overflow:hidden}
-.qcFocus canvas{width:54%;align-self:stretch;object-fit:cover;min-height:165px}
-.qcFocus>div{padding:14px 10px 14px 0}
-.qcFocus button{font-size:13px;padding:10px 12px}
-.qcFocus h3{margin:8px 0 14px!important}
-.qcAdjust .artDials{flex:3}
-.qcAdjust input[type=color]{height:34px;padding:3px}
-#quickLooks{margin-bottom:22px}
 #market #lib-tier{background:#242426;color:white;border:1px solid #ffffff24;border-radius:20px;padding:9px;width:auto;margin:0}
-@media(max-width:720px){.create .qcGrid{display:grid;grid-template-columns:1fr}.qcFocus{gap:10px}.qcFocus canvas{width:48%}.qcStrip{gap:6px}.qcFilters select{padding:10px 5px;font-size:12px}.qcFilters{gap:5px}.qcFocus button{white-space:normal}.qcFocus small{letter-spacing:.05em}}
 #market .freeFlag{position:absolute;top:12px;left:12px;z-index:1;padding:5px 9px;border-radius:6px;background:#111115de;color:#f0ede8;font:bold 11px Arial;letter-spacing:.06em;text-transform:uppercase;pointer-events:none}
-.qcFocus :is(video,canvas){width:46%;aspect-ratio:9/16;max-height:315px;object-fit:contain;background:#0b0b0e}
-.qcFocus [hidden]{display:none}
-.qcStrip small{display:block;margin-top:5px;font:11px Arial;letter-spacing:.02em;color:#d8b3a6}
 .artDials label{font-size:12px}
 .artDials input{display:block;width:100%;accent-color:#ff533b}
 #market .hoverFilm{object-fit:contain;background:#0b0b0d}
-@media(max-width:540px){.qcAdjust{align-items:stretch;flex-direction:column}.qcAdjust label{margin:4px 0}.qcFocus :is(video,canvas){max-height:265px}}
-@media(min-width:861px){
- .page.create .qcGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);row-gap:18px}
- .page.create .qcRight{grid-column:2;grid-row:1/3;position:sticky;top:90px}
- .page.create .qcWords{grid-column:1}
- .page.create>.bar:last-child{position:static;margin-top:24px}
-}
-@media(max-width:860px){
- .page.create .qcGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
- .page.create>.bar:last-child{position:static;margin-top:18px}
- .page.create .qcStrip{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-.create .qcFocus .primary:disabled{cursor:default;opacity:1;background:#292928;color:#ffad96}
-.create .qcFocus .primary:disabled::before,.create .qcFocus .primary:disabled::after{display:none}
-.create .qcFocus>div{min-width:0}
-.create .qcFocus h3{overflow-wrap:anywhere}
-.create .qcFocus video{max-width:46%}
-.create .qcGrid .qcAdjust{margin-top:10px}
-.create .qcGrid .qcHead button{font-size:13px}
-.create .qcGrid .qcHead h3{margin:0}
-.create .qcGrid .qcHead{margin-bottom:12px}
 @media(min-width:1050px){html.signed:has(main :is(.create,#market,.projects)) #mast .access .primary[data-go=create]{display:inline-flex;align-items:center}}
+.artDials{display:flex;gap:10px}
+.artDials label{min-width:0;flex:1}
+.page.create.songSetup{max-width:760px;margin:auto;padding-block:clamp(28px,6vh,66px)}
+.page.create.songEdit{max-width:1080px}
+.songSetup h2{font-size:clamp(40px,5vw,62px);margin:0 0 10px}
+.songSetup .lede{font-size:16px;margin:0 0 26px}
+.songSetup #info{font-size:14px;color:#c4beb9;overflow-wrap:anywhere}
+.songSetup #drop{background:#161618;min-height:198px}
+.songSetup #drop.ready{min-height:62px}
+.songSetup #drop.ready>span:last-child{display:none}
+.songSetup .pair.songNames{margin:20px 0;gap:16px}
+.songSetup .songNames label{margin:0;min-width:0}
+.songSetup .songNames input{padding:14px 15px;font-size:16px}
+.songSetup .cutHeader,.songActions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.songSetup .cutHeader label{display:flex;gap:9px;align-items:center;margin:0}
+.songSetup #cut{display:block;color:#ff987b;font:15px monospace;margin-top:5px}
+.songSetup #duration{width:auto;margin:0;padding:10px}
+.songSetup #wave{cursor:pointer;margin-top:14px;display:block;width:100%;height:48px}
+.songSetup #startAt{width:100%;accent-color:#ff593b;margin:4px 0 12px}
+.songSetup #audition{background:#232326;padding:10px 16px;border-radius:20px;font-size:14px}
+.songSetup #quick{margin-left:auto;padding:15px 24px}
+.songSetup #quick:disabled:before{display:none}
+.songSetup #quick:disabled{opacity:.55;cursor:default}
+.songSetup .songOptions{margin:28px 0}
+#browserTools select[aria-label="Template access"]{margin:6px 0;padding:8px;font-size:13px;width:100%}
+@media(max-width:620px){
+ .songSetup .pair.songNames,.songSetup .songOptions{display:grid;grid-template-columns:1fr}
+ .songSetup .songActions{flex-wrap:wrap}
+ .songSetup #quick{width:100%}
+ .songSetup .cutHeader{font-size:14px}
+ .songSetup .cutHeader label{font-size:12px}
+}

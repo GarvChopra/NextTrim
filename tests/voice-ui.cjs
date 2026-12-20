@@ -10,7 +10,7 @@ process.env.FREE_ACCOUNT_CONFIRMED='false'
  const {timedTranscript}=await import('../public/lyrics.js')
  assert.equal(timedTranscript([{timestamp:[0,4],text:' ♪ Test line ♪'}],20),'[0:0.000]Test line\n[0:4.000]')
  p.on('pageerror',e=>errors.push(e.message))
- p.on('dialog',d=>d.accept())
+ await require('./decisions.cjs')(p)
  await p.goto('http://127.0.0.1:4396')
  await p.click('header [data-go=create]')
  await p.click('#voiceLyrics')

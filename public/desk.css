@@ -447,3 +447,20 @@ dialog .timing,dialog .wordCues{padding-inline:7px}
 .launchFilm video{display:block;width:100%;aspect-ratio:16/9;background:#0c0c0e;border-radius:10px}
 .launchFilm figcaption{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 16px;margin-top:14px;color:#c1b9b5;font:14px/1.45 Arial}
 .launchFilm strong{color:#fff4ec;font-size:20px;letter-spacing:-.5px}
+.edit #studioLyrics{font:600 12px Arial;padding:6px 10px;background:#38221f;color:#ffb49e;border-radius:5px}
+dialog.lyricSheet{width:min(540px,94vw);padding:clamp(16px,4vw,26px);background:#161618;color:#fff6ed;border:1px solid #38383d;border-radius:18px;overflow:auto}
+.lyricSheet [hidden]{display:none!important}
+.lyricSheet h3{font-size:26px;margin:0 0 6px}
+.lyricSheet p,.lyricSheet small{font:14px/1.4 Arial;color:#b7b4b1;overflow-wrap:anywhere}
+.lyricSheet small{font-size:12px}
+.lyricSheet .lyricSong{margin:0 0 16px}
+.lyricSheet .lyricLinks,.lyricSheet .lyricScope,.lyricSheet .tapTools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+.lyricSheet .lyricScope{justify-content:space-between;color:#d3ccc6;font-size:13px}
+.lyricSheet select{width:auto;margin:0;padding:8px;font-size:13px}
+.lyricSheet textarea{line-height:1.55;font-size:16px;resize:vertical;padding:12px;min-height:100px}
+.lyricSheet button{background:#2a2a2e;border-radius:8px;padding:10px 13px;font-size:14px}
+.lyricSheet #tapLine,.lyricSheet #useLines{width:100%;margin-top:10px}
+.lyricSheet #tapLine{white-space:normal;overflow-wrap:anywhere;background:#48261f;color:#ffc5ad}
+.lyricSheet [role=status]{color:#ffb69c}
+.lyricSheet button:disabled{opacity:.55}
+@media(max-width:620px){.edit #studioLyrics{font-size:11px;padding:5px}.lyricSheet button{font-size:13px;padding:10px}.lyricSheet textarea{height:116px}}

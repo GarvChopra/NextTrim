@@ -1,3 +1,4 @@
+import {ask} from './decision.js'
 const stamp=/\[(\d{1,3}):([0-5]?\d(?:[.:]\d{1,3})?)\]/g
 const wordStamp=/<(\d{1,3}):([0-5]?\d(?:\.\d{1,3})?)>/g
 const seconds=m=>Number(m[1])*60+Number(m[2].replace(':','.'))
@@ -205,7 +206,7 @@ export function lyricsUI(p,root){
    status.textContent='Add title and artist to search, or choose Extract lyrics from audio.'
    return
   }
-  if(box.value.trim()&&!automatic&&!confirm('Replace your lyrics and timing if a match is found?'))return
+  if(box.value.trim()&&!automatic&&!await ask('Find new lyrics?','Replace your lyrics and timing if a match is found?','Find lyrics'))return
   cancel()
   const token=revision
   request=new AbortController()

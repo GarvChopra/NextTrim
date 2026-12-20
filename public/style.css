@@ -7,3 +7,16 @@
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 input,select,textarea,audio{color-scheme:dark}input[type=file]{font-size:13px;padding:8px}input::file-selector-button{border:1px solid #ffffff30;color:#fff;background:#2a292b;padding:8px 13px;border-radius:18px;margin-right:12px;cursor:pointer}#drop input::file-selector-button{background:#ef3d28}#drop input{max-width:280px;margin:12px auto}#drop{font-size:15px}label:focus-within{color:white}#concept small{margin-bottom:10px}#ai+p{margin-top:12px;font-size:13px}.stage canvas:first-child{border-radius:5px}.editor .row button.active{background:#391d18;color:#ff806c;box-shadow:inset 0 0 0 1px #f6493580}.editor .row button:hover{background:#363232}.edit .panel{padding-top:18px}.edit .stage canvas:first-child{max-height:min(52vh,calc(100svh - 385px))}.edit .stage{background:#111112;padding:18px;border-radius:7px}.edit .stage .row{margin:6px 0}.edit .stage audio{margin:7px 0}#scrub{padding:5px 0}#all{width:100%}.grid:has(video){grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr))}.grid video{background:#100f10}.grid:has(video)>div{max-width:460px}.row:has(a){justify-content:space-between}h2{overflow-wrap:anywhere}article p{text-wrap:pretty}#showcase .grid button{font-size:16px}#showcase canvas{height:auto;object-fit:cover}#showcase .thirds{margin-top:40px}header .outline{background:#09080855}@media(max-width:850px){.edit .stage canvas:first-child{max-height:50vh}.edit .stage{padding:10px}.editor .panel{min-width:0}#showcase .grid button{font-size:13px}.edit .bar{gap:10px}}
 .legal-footer{padding:1rem;text-align:center;color:#aaa;background:#100e10;font:0.75rem Arial,sans-serif}
+
+dialog.ntDecision{width:min(420px,calc(100% - 32px));max-height:90dvh;margin:auto;padding:0;background:#19191c;color:#faf6ee;border:1px solid #ffffff24;border-radius:20px;box-shadow:0 24px 80px #0009;text-align:left}
+dialog.ntDecision::backdrop{background:#070708ad;backdrop-filter:blur(4px)}
+.ntDecision form{text-align:left;display:grid;gap:14px;padding:clamp(18px,5vw,28px)}
+.ntDecision h2{font:600 24px/1.2 Arial,sans-serif;letter-spacing:-.035em;margin:0}
+.ntDecision p{font:15px/1.55 Arial,sans-serif;color:#c9c4c0;overflow-wrap:anywhere}
+.ntDecision input:not([hidden]){width:100%;background:#101012;border:1px solid #ffffff33;padding:12px;border-radius:10px}
+.ntDecision input[hidden]{display:none}
+.ntDecision form>div{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:10px}
+.ntDecision button{font:600 14px Arial,sans-serif;border-radius:99px;background:#303033;color:white;min-height:44px;padding:10px 18px}
+.ntDecision button[type=submit]{background:#ff634d;color:#170b08}
+.ntDecision button:hover{filter:brightness(1.12)}
+.ntDecision :focus-visible{outline:2px solid #ffe2cf;outline-offset:3px}
