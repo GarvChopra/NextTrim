@@ -29,6 +29,7 @@ async function login(p,email=crypto.randomUUID()+'@example.org',check=false){
  return {password,submit}
 }
 async function openSongEditor(p){
+ if(!await p.inputValue('#title'))await p.fill('#title','Test track')
  if(!await p.inputValue('#artist'))await p.fill('#artist','Studio Test')
  await p.click('#quick')
  await p.click('[data-tool=text]')

@@ -1,3 +1,5 @@
+import {verseDemo} from './verse.js'
+import {lyricLane} from './lyric-lane.js'
 import {ask} from './decision.js'
 import {studioLyrics} from './studio-lyrics.js'
 import {warmShot} from './cinema.js'
@@ -45,6 +47,9 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
     try{await choose(option)}finally{btn.removeAttribute('aria-busy')}
    }
    const draft={...p,...option.patch,layers:[],overlay:'',lines:p.lines.length?p.lines:[{start:p.start,end:p.start+p.length,text:p.title}]}
+   if(option.item?.genre==='Lyrics only'&&!p.lines.some(l=>l.end>p.start&&l.start<p.start+p.length)){
+    draft.lines=verseDemo(p.length).map(l=>({...l,start:l.start+p.start,end:l.end+p.start}))
+   }
    const paint=t=>draw(cv,draft,p.start+t%p.length,images)
    if(option.patch.design){
     const trailer=document.createElement('video')
@@ -617,7 +622,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  const libraryItems={
   Music:data.music.map(t=>({...t,facet:t.kind})),
   Visuals:data.visuals.filter(v=>!v.fx).map(v=>({...v,facet:v.loop?'Motion':v.video?'Footage':'Images'})),
-  Templates:templates.map(t=>({...t,facet:t.options.format})),
+  Templates:templates.map(t=>({...t,facet:t.genre==='Lyrics only'?t.genre:t.options.format})),
   Text:['Editorial','Kinetic','Atmospheric'].map(lyricStyle=>({title:lyricStyle,options:{lyricStyle,format:'Lyric'}})),
   Effects:choices.filter(c=>['particles','texture','spectrum','atmosphere','grade'].includes(c[0])).flatMap(([key,facet,values])=>values.filter(v=>!['Auto','Off','Original'].includes(v)).map(value=>({title:value,facet,options:{[key]:value}}))),
   Transitions:['cut','wipe','flash','dissolve'].map(transition=>({title:transition,options:{transition}}))
@@ -740,7 +745,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   }
   const items=libraryItems[name].slice().sort((a,b)=>Number(!!b.options?.arrangement&&b.options.arrangement!=='Sleeve')-Number(!!a.options?.arrangement&&a.options.arrangement!=='Sleeve')||score(b)-score(a))
   const filters=shelf.querySelector('.facets')
-  for(const facet of ['',...new Set(items.map(i=>i.facet).filter(Boolean))]){
+  for(const facet of ['',...new Set([...(name==='Templates'?['Lyrics only']:[]),...items.map(i=>i.facet).filter(Boolean)])]){
    const b=document.createElement('button');b.textContent=facet||'All';b.dataset.facet=facet
    b.onclick=()=>{filter=facet;paint()};filters.append(b)
   }
@@ -769,7 +774,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    }else{
     const options=list.map(item=>({
      title:(creatorAsset(item.id)?'Creator · ':'')+item.title.replace(/ · Creator$/, ''),item,
-     patch:name==='Templates'?{design:null,arrangement:null,timeline:null,setting:'automatic',fixBackdrop:false,...item.options}:item.options||{fixBackdrop:true,setting:item.loop||item.art,timeline:null},
+     patch:name==='Templates'?{marketTemplate:item.id,design:null,arrangement:null,timeline:null,setting:'automatic',fixBackdrop:false,...item.options}:item.options||{fixBackdrop:true,setting:item.loop||item.art,timeline:null},
      time:name==='Transitions'?(plan(p)[1]?.at??p.start)-p.start+.1:1
     }))
     previewButtons(gallery,options,o=>use(o.item))
@@ -827,6 +832,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  scroll.append(lanes)
  timeline.append(scroll)
  lanes.append(track,$('#lanes'),cues,sound)
+ lyricLane(cues,heading,p,a,scenes,save,toast)
  const cards=$('#scenes')
  cards.previousElementSibling.remove()
  left.prepend(cards)
@@ -959,7 +965,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  bar.prepend(logo)
  const titleBox=document.createElement('div')
  titleBox.className='projectName'
- titleBox.innerHTML='<input aria-label="Song title" maxlength=180 placeholder="Song title" title="Edit song title"><button title="Hide or show the song title in the video"></button>'
+ titleBox.innerHTML='<input aria-label="Song name" maxlength=180 placeholder="Song name" title="Edit song name"><button title="Hide or show the song title in the video"></button>'
  const title=titleBox.firstChild,visibility=titleBox.lastChild
  title.value=p.title
  const updateVisibility=()=>{

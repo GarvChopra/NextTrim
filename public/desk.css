@@ -467,3 +467,47 @@ dialog.lyricSheet{width:min(540px,94vw);padding:clamp(16px,4vw,26px);background:
 
 .edit .lookTile[aria-busy=true]{position:relative;cursor:progress;outline:2px solid #ff795c}
 .edit .lookTile[aria-busy=true]::after{content:'Loading…';position:absolute;inset:0;display:grid;place-items:center;background:#101013aa;color:#fff;border-radius:inherit;font-weight:600}
+
+.lyricSheet .lyricsQuery{margin:10px 0}
+.lyricSheet .lyricsQuery summary{cursor:pointer;color:#ffd1bd;font-size:13px}
+.lyricSheet #songMatches{max-height:185px;overflow:auto;display:grid;gap:6px}
+.lyricSheet #songMatches button{text-align:left;white-space:normal;overflow-wrap:anywhere}
+.lyricSheet #songMatches button:hover{background:#4b3029}
+.lyricSheet #songMatches span{display:block;margin-top:4px;color:#c8c3c3;font-size:12px}
+.lyricSheet #extractClip{color:#ffb193}
+
+#timeline .bar[hidden],#timeline .cueEdit[hidden]{display:none}
+#timeline .cueEdit{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+#timeline .cueEdit input{flex:1 1 180px;min-width:0;margin:0;padding:8px 10px;font-size:15px;border:1px solid #9872c8;border-radius:7px;background:#211c2d}
+#timeline .cueEdit output{font:12px monospace;color:#e6cdfc}
+#timeline .cueEdit button{min-height:34px;font-size:12px;padding:6px 10px;border-radius:7px;background:#303036}
+#timeline .cueEdit [data-action=done]{background:#ffc9ad;color:#17121a}
+#timeline .cueEdit [data-action=delete]{color:#ff9e8a}
+#timeline #lyricLane:not(:empty){height:36px}
+#timeline #lyricLane button{display:flex;align-items:center;gap:4px;height:100%;padding:0;cursor:grab;touch-action:pan-y;user-select:none}
+#timeline #lyricLane span{overflow:hidden;text-overflow:ellipsis;flex:1;text-align:left;pointer-events:none}
+#timeline #lyricLane i{flex:0 0 min(16px,25%);height:100%;cursor:ew-resize;display:grid;place-items:center;background:#ffffff0c}
+#timeline #lyricLane i:after{content:"";width:3px;height:14px;border-radius:3px;background:#d3baff96}
+#timeline #lyricLane [aria-pressed=true]{background:#654392;box-shadow:inset 0 0 0 2px #d6b1ff;color:white;z-index:1}
+#timeline #lyricLane [aria-pressed=true] i{background:#d6b1ff}
+#timeline #lyricLane [aria-pressed=true] i:after{background:#493161}
+@media(max-width:620px){#timeline .cueEdit{gap:4px}#timeline .cueEdit input{flex-basis:55%;font-size:16px}#timeline .cueEdit button{flex:1;padding:5px 4px}#timeline #lyricLane:not(:empty){height:42px}}
+
+dialog.lineSheet{width:min(540px,94vw);max-height:86dvh;overflow:auto;border-radius:18px;padding:20px;background:#17171a}
+.lineSheet h3{margin:0 0 14px;font-size:24px}
+.lineSheet p{font-size:14px;color:#c4c1c9;line-height:1.5}
+.linePlayback{display:flex;gap:12px;align-items:center}
+.linePlayback input{flex:1;min-width:0}
+.lineSheet #allLines{color:#ffad91;font-size:13px;padding:10px 0}
+.lineSheet .oneLine[hidden]{display:none}
+.lineSheet .oneLine{padding:0;border-top:1px solid #ffffff18;margin:0}
+.lineSheet .oneLine summary{cursor:pointer;padding:14px 6px;overflow-wrap:anywhere;font-size:16px}
+.lineSheet .playing summary{color:#ff927d}
+.lineSheet .timing{display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:10px}
+.lineSheet .timing>input{grid-column:1/-1;font-size:16px}
+.lineSheet .timing label{font-size:12px;color:#bbb}
+.lineSheet .timing input{min-width:0;width:100%;margin:0}
+.lineSheet .timing button{font-size:13px;padding:9px}
+.lineSheet .wordCues button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+
+#lyricLane:not(:empty)::after{content:'';position:absolute;inset:0 auto 0 var(--cursor,0%);width:2px;background:#fff4df;pointer-events:none;z-index:2}

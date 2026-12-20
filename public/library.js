@@ -1,3 +1,4 @@
+import {verseTemplates,verseDemo} from './verse.js'
 import {loadFilm} from './cinema.js'
 import {collection} from './collection.js'
 import {creatorAsset,creatorSongs} from './creator-assets.js'
@@ -74,7 +75,7 @@ for(const [format,label] of [...starts,['Cinematic','Cinematic teaser']]){
  templates.push({id:'t-sleeve-'+format,title:'Sleeve · '+label,genre:'Collections',mood:'Editorial',art:'dawn',options:score(format)})
 }
 for(const item of editions)templates.push({id:'t-art-'+item.id,title:item.title+' · Creator',art:item.art,genre:item.genre,mood:'Art direction',options:editionOptions(item)})
-templates.push(...collection)
+templates.push(...collection,...verseTemplates)
 export async function authorize(key,{film=false,current=()=>true,warm}={}){
  // A film score is itself a server-authorized resource, including on repeat selections.
  if(film){
@@ -162,7 +163,7 @@ export async function marketplace({main,choose,hasSong,section}){
  const use=a=>creatorAsset(a.id)&&account()?.plan!=='creator'?`<button class="lib-use" data-use="${a.id}">Unlock Creator ↗</button>`:`<button class="lib-use" data-use="${a.id}">${a.artist?'Use This Track':a.video||a.src?'Add to Project':'Use in Studio'} ↗</button>`
  function render(){
   for(const el of root.querySelectorAll('[data-tab],[data-view]'))el.setAttribute('aria-pressed',el.dataset.tab===tab||el.dataset.view===view)
-  const groups={music:['All','Vocals','Instrumental','Beats','Cinematic','Lo-fi','Romantic','Sad','Energetic','Rap','Anime','Ambient'],visuals:['All','Footage','Anime','Animated','Effects','Still images'],templates:['All','Collections','Audio','Lyric','Release','Cinematic','Typography','Transitions']}
+  const groups={music:['All','Vocals','Instrumental','Beats','Cinematic','Lo-fi','Romantic','Sad','Energetic','Rap','Anime','Ambient'],visuals:['All','Footage','Anime','Animated','Effects','Still images'],templates:['All','Lyrics only','Collections','Audio','Lyric','Release','Cinematic','Typography','Transitions']}
   $('.collections').innerHTML=groups[tab].map(g=>'<button data-group="'+g+'" aria-pressed="'+(group===g)+'">'+g+'</button>').join('')
   const tier=$('#lib-tier')
   tier.hidden=tab==='visuals'
@@ -174,7 +175,7 @@ export async function marketplace({main,choose,hasSong,section}){
    return group==='Typography'?a.options.lyricStyle==='Kinetic'||a.options.font:group==='Transitions'?a.options.transition:group===a.genre||a.options.format===group
   })
   if(view==='Featured')all=all.slice(0,4)
-  if(view==='New')all=tab==='templates'?all.filter(a=>a.options.design):all.slice(-4).reverse()
+  if(view==='New')all=tab==='templates'?all.filter(a=>a.options.design||a.genre==='Lyrics only'):all.slice(-4).reverse()
   if(view==='Saved')all=all.filter(a=>saved.has(a.id))
   if(view==='Recent')all=recent.map(get).filter(a=>all.includes(a))
   all=all.filter(a=>(!cat.value||a.genre===cat.value||a.tags?.split(' ').includes(cat.value))&&(!mood.value||mood.value===a.mood)&&[a.title,a.genre,a.tags,a.artist,a.mood,a.options?.style].join(' ').toLowerCase().includes(query.value.trim().toLowerCase()))
@@ -187,7 +188,7 @@ export async function marketplace({main,choose,hasSong,section}){
   list.className=tab
   list.innerHTML=all.map(a=>`<div class="lib-item">
   <button class="lib-art" data-preview="${a.id}" aria-label="Preview ${a.title}">
-  ${a.options?.design?`<img loading="lazy" alt="" src="/prints/${a.id}.webp">`:a.loop?`<canvas width=360 height=240 data-loop="${a.loop}"></canvas>`:a.fx?`<canvas width=360 height=240 data-effect="${a.fx}"></canvas>`:a.art?`<img loading="lazy" alt="" src="/${a.art}.jpg">`:`<video muted playsinline preload="metadata" src="/${a.src}#t=0.1"></video>`}
+  ${(a.options?.design||a.genre==='Lyrics only')?`<img loading="lazy" alt="" src="/prints/${a.id}.webp">`:a.loop?`<canvas width=360 height=240 data-loop="${a.loop}"></canvas>`:a.fx?`<canvas width=360 height=240 data-effect="${a.fx}"></canvas>`:a.art?`<img loading="lazy" alt="" src="/${a.art}.jpg">`:`<video muted playsinline preload="metadata" src="/${a.src}#t=0.1"></video>`}
   ${creatorAsset(a.id)?'<strong class="creatorBadge">Creator</strong>':a.artist||a.options?'<strong class="freeFlag">Free</strong>':''}<span>${a.src&&!a.video&&!a.artist?'⤢':'▶'}</span>
   ${a.duration?`<code>0:${a.duration}</code>`:''}</button>
   <button class="lib-fav" data-fav="${a.id}" aria-label="Favorite ${a.title}" aria-pressed="${saved.has(a.id)}">${saved.has(a.id)?'♥':'♡'}</button>
@@ -233,6 +234,7 @@ export async function marketplace({main,choose,hasSong,section}){
    media.innerHTML='<canvas width="360" height="640"></canvas><audio controls src="/demo.wav"></audio>'
    playing=media.querySelector('audio')
    const cv=media.querySelector('canvas'),projectData={...project,...a.options}
+   if(a.genre==='Lyrics only')projectData.lines=verseDemo(15)
    if(a.options.ratio==='16:9'){cv.width=640;cv.height=360}
    else if(a.options.ratio==='1:1')cv.height=cv.width
    let prev=-100
@@ -301,7 +303,7 @@ export async function marketplace({main,choose,hasSong,section}){
     last=now
     if(a.loop)reel(c,a.loop,t,360,266)
     if(a.fx){c.fillStyle='#181521';c.fillRect(0,0,360,266);atmosphere(c,a.fx,t,360,266)}
-    if(sample)draw(cv,{...sample.project,...a.options},t,{cover:sample.cover})
+    if(sample)draw(cv,{...sample.project,...a.options,...(a.genre==='Lyrics only'?{lines:verseDemo(15)}:{})},t,{cover:sample.cover})
    }
    hover=requestAnimationFrame(animate)
   }

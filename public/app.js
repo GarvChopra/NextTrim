@@ -5,7 +5,7 @@ import {creatorAsset} from './creator-assets.js'
 import {allowAI,account,ready,refresh,panel} from './account.js'
 import {vault} from './vault.js'
 import {films,project} from './showcase.js'
-import {embedded,languageOf,metadata,parse,lyricsUI,displayName} from './lyrics.js'
+import {embedded,languageOf,metadata,parse,lyricsUI} from './lyrics.js'
 import {workspace as mountWorkspace} from './workspace.js'
 import {interpret,modes as routes,reels} from './reels.js'
 import {syncLayers,fadeLevel,soundtrack,layerPanel} from './layers.js'
@@ -99,7 +99,7 @@ function screen(html,home=false,section,anchor){
  scrollTo(0,0)
  trackPage(state)
 }
-const fresh=()=>({id:crypto.randomUUID(),title:'',artist:'',genre:'',mood:'',date:'',link:'',instructions:'',language:'',lyrics:'',lines:[],media:{},exports:{},anime:'Melancholic',style:styles[0],format:'Audio',lyricStyle:'Editorial',font:'Auto',color:'#ff553b',intensity:65,start:0,length:15,ratio:'9:16',resolution:720,cta:'New single'})
+const fresh=()=>({id:crypto.randomUUID(),hideTitle:true,title:'',artist:'',genre:'',mood:'',date:'',link:'',instructions:'',language:'',lyrics:'',lines:[],media:{},exports:{},anime:'Melancholic',style:styles[0],format:'Audio',lyricStyle:'Editorial',font:'Auto',color:'#ff553b',intensity:65,start:0,length:15,ratio:'9:16',resolution:720,cta:'New single'})
 async function media(k,b){
  if(k==='audio'){
   const track=new Audio()
@@ -145,7 +145,7 @@ let sample
 async function demo(){
  if(!sample)sample=(async()=>{
  const song=await (await fetch('/demo.wav')).blob(),cover=await (await fetch('/cover.jpg')).blob()
- return {...fresh(),demo:true,title:'Afterglow',artist:'Sora Vale',genre:'Dream pop',mood:'Nocturnal',date:'2026-11-20',cta:'Out now',lyrics,lines:parse(lyrics,32),song,media:{cover},analysis:await analyze(song)}
+ return {...fresh(),hideTitle:false,demo:true,title:'Afterglow',artist:'Sora Vale',genre:'Dream pop',mood:'Nocturnal',date:'2026-11-20',cta:'Out now',lyrics,lines:parse(lyrics,32),song,media:{cover},analysis:await analyze(song)}
  })().catch(error=>{sample=null;throw error})
  return {...structuredClone(await sample),id:crypto.randomUUID()}
 }
@@ -272,14 +272,15 @@ function create(editing=false){
  <button type=button id=audition>▶ Play selection</button>
  <audio preload=auto></audio>
  </div>
- <div class="pair songNames">${field('title','Song title')+field('artist','Artist name *')}</div>
+ <div class="pair songNames">${field('title','Song name *')+field('artist','Artist name *')}</div>
  ${extra}
  <div class=songActions>${editing?'<button id=next>Creative direction</button>':''}
  <button class=primary id=quick>${editing?'Back to Studio':'Continue to Studio'} →</button></div></section>`)
  bind()
  const duration=$('#duration'),submit=$('#quick')
  submit.disabled=!p.song
- $('#title').placeholder='From your audio file'
+ $('#title').placeholder='Enter song name'
+ $('#title').required=true
  $('#artist').placeholder='Artist or band'
  $('#artist').required=true
  $('#artist').addEventListener('input',e=>e.target.setCustomValidity(''))
@@ -348,10 +349,11 @@ function create(editing=false){
  if(a.duration<1)throw Error()
  const replacing=!!p.song
  if(replacing&&!p.demo&&(p.lyrics||p.timeline||Object.keys(p.exports).length)&&!await ask('Replace song?','Replace this song and reset lyrics and exports while keeping the visual edit?','Replace song')){info();return}
- p.hideTitle=false
+ p.hideTitle=true
  lyricUI?.reset()
- const name=displayName(file.name)
- for(const [key,value] of Object.entries({title:meta.title||name,artist:meta.artist,genre:meta.genre})){
+ const name=meta.title?.trim()
+ const taggedName=name&&name!==file.name&&!/\.(mp[34]|wav|ogg|m4a|aac|flac)$/i.test(name)?name:undefined
+ for(const [key,value] of Object.entries({title:taggedName,artist:meta.artist,genre:meta.genre})){
   if(replacing||!p[key]){p[key]=value||'';if($('#'+key))$('#'+key).value=p[key]}
  }
  p.beatOffset=0;p.analysis=a;p.pendingExport=null;p.copyDraft=null;p.credit=null;p.pack=null;if(!replacing)p.timeline=null;p.marketSong=null;p.song=file;p.demo=false;p.start=a.start;p.length=Math.min(15,a.duration);p.lines=[];p.exports={}
@@ -382,7 +384,8 @@ function create(editing=false){
  if(submit.disabled)return toast('Finishing song analysis. You can stop lyric lookup to continue.')
  lyricUI?.cancel()
  if(!p.song)return toast('Choose a song first.')
- if(!p.title.trim()){$('#title').focus();return toast('Enter a song title.')}
+ p.title=p.title.trim()
+ if(!p.title){$('#title').focus();return toast('Enter the song name.')}
  p.artist=p.artist.trim()
  if(!p.artist){
   const field=$('#artist')
@@ -677,7 +680,9 @@ async function editor(){
  syncClip(p,t)
  syncLayers(p,images,t-p.start,!a.paused)
  draw(cv,p,t,images)
- $('#track').style.setProperty('--cursor',Math.max(0,Math.min(100,(t-p.start)/p.length*100))+'%')
+ const cursor=Math.max(0,Math.min(100,(t-p.start)/p.length*100))+'%'
+ $('#track').style.setProperty('--cursor',cursor)
+ $('#lyricLane').style.setProperty('--cursor',cursor)
  const wave=p.analysis.waveform
  waveform(wave.slice(Math.floor(p.start*wave.length/p.analysis.duration),Math.ceil((p.start+p.length)*wave.length/p.analysis.duration)),(t-p.start)/p.length)
  if(p.arrangement){
@@ -704,20 +709,47 @@ function timing(){
  const returnTime=audio.currentTime
  audio.pause()
  if(!p.lines.length){$('#timing').dispatchEvent(new Event('addwords'));return}
- modal.innerHTML=`<h3>Edit lyrics · seconds</h3><p>${/\[\d+:/.test(p.lyrics)?'LRC timestamps':'Approximate timing'} · Set starts the line at the playhead. Tap a word to highlight it.</p>
- <div class=row><button id=toggle>Play / pause</button><code id=stamp></code></div><input type=range min=0 max=${p.analysis.duration} value=${audio.currentTime} step=.01 id=seek aria-label="Seek song">
- <div class=timing>Line <div>Start</div><div>End</div></div>${p.lines.map((r,i)=>`<div class=timing><input value="${esc(r.text)}"><input type=number min=0 step=.01 value=${r.start}><input type=number min=0 step=.01 value=${r.end}><button>Set</button></div>`).join('')}`
- $('#toggle').onclick=()=>audio.paused?audio.play():audio.pause();$('#seek').oninput=e=>audio.currentTime=e.target.value
- const rows=[...modal.querySelectorAll('.timing')].slice(1)
- const selectLine=i=>rows.forEach((r,n)=>r.classList.toggle('currentLine',i===n))
- const selected=p.lines.findLastIndex(l=>returnTime>=l.start&&returnTime<l.end)
- selectLine(selected)
+ dialog.classList.add('lineSheet')
+ modal.innerHTML=`<h3>Edit lyrics</h3>
+ <div class="linePlayback"><button id=toggle>▶ Play</button><input type=range min=0 max=${p.analysis.duration} value=${audio.currentTime} step=.01 id=seek aria-label="Seek song"><code id=stamp></code></div>
+ <p>Tap a line to edit it. Drag the purple blocks on the timeline to adjust timing.</p>
+ <button id=allLines>Show full song</button>
+ ${p.lines.map((r,i)=>`<details class="oneLine" name="lyricRow"><summary>${esc(r.text)}</summary><div class=timing><input value="${esc(r.text)}"><input type=number min=0 step=.01 value=${r.start}><input type=number min=0 step=.01 value=${r.end}><button>Start here</button></div></details>`).join('')}`
+ const player=audio
+ const onTime=()=>{
+  const time=player.currentTime
+  $('#seek').value=time
+  $('#toggle').textContent=player.paused?'▶ Play':'Ⅱ Pause'
+  const active=p.lines.findIndex(l=>time>=l.start&&time<l.end)
+  if(active!==playing){rows[playing]?.parentElement.classList.remove('playing');rows[active]?.parentElement.classList.add('playing');playing=active}
+  if(!full&&time>=p.start+p.length&&!player.paused)player.pause()
+ }
+ const rows=[...modal.querySelectorAll('.timing')]
+ let full=false,playing=-1
+ function filterLines(){
+  rows.forEach((row,i)=>row.parentElement.hidden=!full&&(p.lines[i].end<=p.start||p.lines[i].start>=p.start+p.length))
+  $('#allLines').textContent=full?'Selected clip':'Show full song'
+  $('#seek').min=full?0:p.start
+  $('#seek').max=full?p.analysis.duration:p.start+p.length
+ }
+ $('#allLines').onclick=()=>{full=!full;filterLines();if(!full)player.currentTime=p.start}
+ $('#toggle').onclick=()=>{
+  if(!player.paused)return player.pause()
+  if(!full&&(player.currentTime<p.start||player.currentTime>=p.start+p.length))player.currentTime=p.start
+  player.play().catch(()=>toast('Unable to play track.'))
+ }
+ $('#seek').oninput=e=>player.currentTime=Number(e.target.value)
+ filterLines()
+ for(const event of ['timeupdate','play','pause'])player.addEventListener(event,onTime)
+ onTime()
  rows.forEach((row,i)=>{
   const n=i+1
-  row.onfocusin=()=>selectLine(i)
   row.querySelectorAll('input').forEach((input,k)=>input.setAttribute('aria-label',['Line','Start','End'][k]+' '+n))
- if(!n)return
  const [text,start,end,btn]=row.children,r=p.lines[n-1]
+ for(const [el,label] of [[start,'Start (s)'],[end,'End (s)']]){
+  const wrap=document.createElement('label')
+  wrap.textContent=label;el.before(wrap);wrap.append(el)
+ }
  const cues=document.createElement('div')
  cues.className='wordCues'
  row.after(cues)
@@ -751,8 +783,8 @@ function timing(){
   }
   cues.append(mark)
  }
- words()
- text.oninput=()=>{r.text=text.value;delete r.accents;delete r.wordTimes;selected=0;words()}
+ row.parentElement.ontoggle=()=>{if(row.parentElement.open)words()}
+ text.oninput=()=>{row.parentElement.querySelector('summary').textContent=r.text=text.value;delete r.accents;delete r.wordTimes;selected=0;words()}
  function setTime(){
   r.start=Math.min(p.analysis.duration-.01,Math.max(0,+start.value))
   r.end=Math.min(p.analysis.duration,Math.max(r.start+.01,+end.value))
@@ -762,9 +794,12 @@ function timing(){
  start.onchange=end.onchange=()=>{start.value=r.start;end.value=r.end}
  btn.onclick=()=>{start.value=+audio.currentTime.toFixed(2);setTime();start.value=r.start;end.value=r.end}
  })
- dialog.onclose=()=>{const prior=parse(p.lyrics,p.analysis.duration);if(p.lines.some((l,i)=>l.text!==prior[i]?.text)){p.lyrics=p.lines.map(l=>l.text).join('\n');p.original=p.lyrics;p.lyricSource??='Your draft';p.lyricPermission=false;p.transcriptReviewed=false;p.pack=null}p.lines=[...p.lines];modal.innerHTML='';audio.pause();audio.currentTime=returnTime;dialog.onclose=null;scenes();save()}
+ dialog.onclose=()=>{
+  for(const event of ['timeupdate','play','pause'])player.removeEventListener(event,onTime)
+  dialog.classList.remove('lineSheet')
+  const prior=parse(p.lyrics,p.analysis.duration);if(p.lines.some((l,i)=>l.text!==prior[i]?.text)){p.lyrics=p.lines.map(l=>l.text).join('\n');p.original=p.lyrics;p.lyricSource??='Your draft';p.lyricPermission=false;p.transcriptReviewed=false;p.pack=null}p.lines=[...p.lines];modal.innerHTML='';audio.pause();audio.currentTime=returnTime;dialog.onclose=null;scenes();save()}
  dialog.showModal()
- rows[selected]?.scrollIntoView({block:'nearest'})
+ dialog.scrollTop=0
 }
 async function post(path,body){
  const res=await fetch(path,{method:'POST',body,signal:AbortSignal.timeout(150000)})
@@ -1028,7 +1063,7 @@ async function projects(){
   row.append(retry)
  }
  open.onclick=()=>{p=r;editor()}
- rename.onclick=async()=>{const name=await ask('Song title','Rename this project.','Save',r.title);if(name){r.title=name;r.pack=null;await store('put',r);if(p?.id===r.id)p=r;projects()}}
+ rename.onclick=async()=>{const name=await ask('Song name','Rename this project.','Save',r.title);if(name){r.title=name;r.pack=null;await store('put',r);if(p?.id===r.id)p=r;projects()}}
  del.onclick=async()=>{if(await ask('Delete project?','Delete this project, its media and local exports?','Delete project')){await store('delete',r.id);if(p?.id===r.id){p=null;images={}}projects()}}
  })
 }
@@ -1086,7 +1121,7 @@ async function browse(section){
   a.beats=Array.from({length:Math.ceil(a.duration*a.bpm/60)},(_,i)=>60*i/a.bpm)
  }
  libraryCache.set(item.song.name,a)
- const film=p?.design?{design:p.design,marketTemplate:p.design,selectedTemplate:true,format:'Lyric',color:p.color,font:p.font,textScale:p.textScale,artScale:p.artScale,tempoScale:p.tempoScale}:{}
+ const film=p?.marketTemplate?.startsWith('t-verse-')?{marketTemplate:p.marketTemplate,format:'Lyric',selectedTemplate:true,color:p.color,font:p.font,textScale:p.textScale}:p?.design?{design:p.design,marketTemplate:p.design,selectedTemplate:true,format:'Lyric',color:p.color,font:p.font,textScale:p.textScale,artScale:p.artScale,tempoScale:p.tempoScale}:{}
  p={...fresh(),...item,...film,media:item.cover?{cover:item.cover}:{},analysis:a,start:a.start,length:Math.min(15,a.duration)}
  delete p.cover
  if(p.lyrics)p.lines=parse(p.lyrics,a.duration)
@@ -1110,16 +1145,7 @@ function scenes(){
  const track=$('#track')
  if($('.laneStack'))$('.laneStack').style.minWidth=(shots.length*106)+'px'
  track.replaceChildren()
- $('#lyricLane')?.replaceChildren()
- for(const line of p.lines){
-  if(!$('#lyricLane')||line.end<=p.start||line.start>=p.start+p.length)continue
-  const cue=document.createElement('button'),at=Math.max(0,line.start-p.start)
-  cue.style.left=100*at/p.length+'%'
-  cue.style.width=100*(Math.min(line.end-p.start,p.length)-at)/p.length+'%'
-  cue.textContent=line.text;cue.title=line.text
-  cue.onclick=()=>{audio.currentTime=p.start+at;timing()}
-  $('#lyricLane').append(cue)
- }
+ $('#lyricLane')?.render?.()
  shots.forEach((scene,i)=>{
  const block=document.createElement('div')
  block.style.flexGrow=scene.next-scene.at

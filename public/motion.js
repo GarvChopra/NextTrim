@@ -1,3 +1,4 @@
+import {verseFrame} from './verse.js'
 import {filmPlan} from './cinema.js'
 import {renderDesign} from './designs.js'
 import {editionFrame} from './editions.js'
@@ -112,6 +113,11 @@ export function draw(canvas,p,time,images={}){
  const c=canvas.getContext('2d'),unit=Math.min(canvas.width,canvas.height)
  const W=canvas.width/unit,H=canvas.height/unit,X=W/2,Y=H/2
  const a=p.analysis,t=Math.max(0,time-p.start),anime=p.style==='Anime Cinematic',style=modes.indexOf(p.style)
+ if(p.marketTemplate?.startsWith('t-verse-')&&p.format==='Lyric'){
+  verseFrame(c,p,time)
+  paintLayers(c,p,t,images,0)
+  return
+ }
  if(p.design){
   const pulse=renderDesign(canvas,p,time,images)
   if(pulse!==undefined){paintLayers(c,p,t,images,pulse);return}
