@@ -464,3 +464,6 @@ dialog.lyricSheet{width:min(540px,94vw);padding:clamp(16px,4vw,26px);background:
 .lyricSheet [role=status]{color:#ffb69c}
 .lyricSheet button:disabled{opacity:.55}
 @media(max-width:620px){.edit #studioLyrics{font-size:11px;padding:5px}.lyricSheet button{font-size:13px;padding:10px}.lyricSheet textarea{height:116px}}
+
+.edit .lookTile[aria-busy=true]{position:relative;cursor:progress;outline:2px solid #ff795c}
+.edit .lookTile[aria-busy=true]::after{content:'Loading…';position:absolute;inset:0;display:grid;place-items:center;background:#101013aa;color:#fff;border-radius:inherit;font-weight:600}

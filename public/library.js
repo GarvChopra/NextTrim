@@ -1,3 +1,4 @@
+import {loadFilm} from './cinema.js'
 import {collection} from './collection.js'
 import {creatorAsset,creatorSongs} from './creator-assets.js'
 import {account,panel} from './account.js'
@@ -74,12 +75,23 @@ for(const [format,label] of [...starts,['Cinematic','Cinematic teaser']]){
 }
 for(const item of editions)templates.push({id:'t-art-'+item.id,title:item.title+' · Creator',art:item.art,genre:item.genre,mood:'Art direction',options:editionOptions(item)})
 templates.push(...collection)
-export async function authorize(key){
+export async function authorize(key,{film=false,current=()=>true,warm}={}){
+ // A film score is itself a server-authorized resource, including on repeat selections.
+ if(film){
+  try{
+   await loadFilm(key,{verify:creatorAsset(key),warm})
+   return current()
+  }catch(e){
+   if(![401,403].includes(e.status))throw e
+   if(current())await panel('pricing',e.message)
+   return false
+  }
+ }
  if(!creatorAsset(key))return true
  const access=await fetch('/account/creator-asset?id='+encodeURIComponent(key),{method:'POST'})
  if(access.ok)return true
  if(access.status===401||access.status===403){
-  await panel('pricing','Preview for free. Choose Creator to use this in your project.')
+  if(current())await panel('pricing','Preview for free. Choose Creator to use this in your project.')
   return false
  }
  throw Error('Could not check Creator access.')
@@ -309,15 +321,13 @@ export async function marketplace({main,choose,hasSong,section}){
    if(id)return await preview(get(id))
    if(!key)return
    const a=get(key),{artist,title,genre,mood}=a
-   if(creatorAsset(key)){
-    stop();deck.pause()
-    const access=await fetch('/account/creator-asset?id='+encodeURIComponent(key),{method:'POST'})
-    if([401,403].includes(access.status))return panel('pricing','Preview for free. Choose Creator to use '+title+' in your project.')
-    if(!access.ok)throw Error('Access check failed')
-   }
    stop();const token=serial
    for(const b of root.querySelectorAll('button'))b.disabled=true
    $('.lib-note').textContent='Preparing '+title+'…'
+   if(!await authorize(key,{film:!!a.options?.design,current:()=>root.isConnected&&serial===token})){
+    if(root.isConnected&&serial===token)$('.lib-note').textContent=''
+    return
+   }
    const payload=a.loop?{setting:a.loop,fixBackdrop:true}:a.fx?(['Snow','Embers'].includes(a.fx)?{particles:a.fx}:{atmosphere:a.fx}):artist?{title,artist,credit:a.credit,genre,mood,tempo:a.bpm,lyrics:a.lyrics||'',song:await asset(a.src),cover:await asset(a.art+'.jpg')}:a.options?{...a.options}:{[a.video?'footage':'background']:await asset(a.src)}
    if(!root.isConnected||serial!==token)return
    if(artist)payload.marketSong=key
