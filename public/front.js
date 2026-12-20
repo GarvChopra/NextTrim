@@ -1,5 +1,5 @@
 import {sculpture} from './sculpture.js'
-import {account,ready} from './account.js'
+import {account,ready,panel} from './account.js'
 const $=s=>document.querySelector(s),menu=$('#profile')
 let pending=false
 function toggle(show){
@@ -73,16 +73,26 @@ export function landing(){
 document.body.className='home'
 $('main').innerHTML=$('#landing').innerHTML
 const dispose=landing()
+let visible={nt:'home',draft:null}
+export function trackPage(state){
+ visible=state
+ if(state.nt==='home')document.getElementById(state.anchor||'opening')?.scrollIntoView()
+}
+function jump(anchor){
+ const state={nt:'home',draft:null,anchor}
+ if(visible.anchor!==anchor)history.pushState(state,'',location.pathname)
+ trackPage(state)
+}
 document.addEventListener('click',async e=>{
  if(e.target.closest('#person,#more'))return toggle(menu.hidden)
  toggle(false)
  const section=e.target.closest('[data-section]')?.dataset.section
- if(section&&$('#exhibit'))return document.getElementById(section)?.scrollIntoView()
+ if(section&&$('#exhibit'))return jump(section)
  const b=e.target.closest('[data-go],[data-film],[data-sample]')
  if(!b||pending)return
- if(b.dataset.go==='templates'&&$('#templates'))return $('#templates').scrollIntoView()
- if(b.dataset.go==='showcase'&&$('#showcase'))return $('#showcase').scrollIntoView()
- if(b.dataset.go==='home'&&$('#opening'))return scrollTo(0,0)
+ if(b.dataset.go==='templates'&&$('#templates'))return jump('templates')
+ if(b.dataset.go==='showcase'&&$('#showcase'))return jump('showcase')
+ if(b.dataset.go==='home'&&$('#opening'))return jump()
  pending=true
  const timer=setTimeout(()=>{$('aside').textContent='Opening…'},180)
  try{
@@ -102,4 +112,31 @@ function syncHeader(){
 }
 ready.then(syncHeader)
 window.addEventListener('nt-login',()=>{syncHeader();dashboard()})
-if(location.hash==='#projects')ready.then(dashboard)
+// Keep the landing page lightweight until an editor route needs restoring.
+const initial=history.state
+if(!initial?.nt){
+ if(['#showcase','#templates','#about','#contact'].includes(location.hash))visible.anchor=location.hash.slice(1)
+ history.replaceState(visible,'')
+}
+let traversal=Promise.resolve()
+function revisit(state){
+ traversal=traversal.then(async()=>{
+  await ready
+  toggle(false)
+  const accountBox=$('#accountPanel')
+  if(accountBox.open&&!state.panel)accountBox.close()
+  if(state.nt==='home'&&visible.nt==='home')trackPage(state)
+  else if(state.nt!==visible.nt||state.draft!==visible.draft||state.section!==visible.section){
+   const app=await import('./app.js')
+   if($('#opening')&&state.nt!=='home')dispose()
+   await app.restoreView(state)
+  }
+  if(state.panel)await panel(state.panel)
+ }).catch(error=>{
+  console.error(error)
+  $('aside').textContent='Could not reopen this page. Try My Projects.'
+ })
+}
+window.addEventListener('popstate',e=>{if(e.state?.nt)revisit(e.state)})
+if(initial?.nt)revisit(initial)
+else if(location.hash==='#projects')ready.then(dashboard)
