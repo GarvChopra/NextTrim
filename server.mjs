@@ -327,6 +327,11 @@ http.createServer(async(req,res)=>{
         ['/account','/queue','/begin','/frame','/finish','/cancel','/recover'].includes(path)
       requireOK(!protectedRoute,'Studio preview only. Accounts, payments and exports are temporarily unavailable.',503)
     }
+    if(path==='/webhooks/razorpay'){
+      requireOK(!previewOnly&&req.method==='POST','Webhook unavailable.',503)
+      const raw=await body(req,262144)
+      return res.end(JSON.stringify(await ledger.payment.webhook(raw,req.headers['x-razorpay-signature'],req.headers['x-razorpay-event-id'])))
+    }
     if(path.startsWith('/api/auth/')){
       requireOK(ledger.auth.local||origin===ledger.auth.baseURL,'Use the account origin.',403)
       requireOK(['GET','POST'].includes(req.method)&& (req.method==='GET'||req.headers.origin===origin),'Open NextTrim to sign in.',403)
@@ -349,17 +354,7 @@ http.createServer(async(req,res)=>{
       if(path==='/account/admin'&&req.method==='GET')return res.end(JSON.stringify({...await ledger.admin(req.user),running:jobs.size,waiting:waiting.size}))
       requireOK(req.user,'Sign in to export.',401)
       if(path==='/account/payments'&&req.method==='GET')return res.end(JSON.stringify(await ledger.payment.history(req.user)))
-      if(path==='/account/payments/admin'&&req.method==='GET')return res.end(JSON.stringify(await ledger.payment.list(req.user)))
-      if(path==='/account/payments/screenshot'&&req.method==='GET'){
-        const image=await ledger.payment.screenshot(req.user,q.get('id'))
-        res.setHeader('Content-Type',image.mime);res.setHeader('Content-Disposition','attachment; filename="payment-evidence"')
-        return res.end(image.screenshot)
-      }
-      if(path==='/account/payments/qr'&&req.method==='GET'){
-        requireOK(ledger.payment.live(),'Payment collection is disabled.',503)
-        const qr=await ledger.payment.qr(req.user,q.get('checkout'))
-        res.setHeader('Content-Type','image/png');return res.end(qr)
-      }
+
     }
     if(path==='/local-transcript'&&req.method==='GET')return res.end(JSON.stringify({ready:voiceReady}))
     if(path==='/health' && ['HEAD','GET'].includes(req.method))return res.end(JSON.stringify({available:!health().offline,previewOnly,revision}))
@@ -367,12 +362,12 @@ http.createServer(async(req,res)=>{
     requireOK(req.method==='POST' && (!req.headers.origin || req.headers.origin===origin) && req.headers['sec-fetch-site']!=='cross-site','Same-origin requests only',403)
     let result
     if(path==='/begin')limit('attempt:'+client(req),24,60000)
-    if(['/account/payments/submit','/account/payments/decide','/account/payments/acknowledge'].includes(path)){
+    if(['/account/payments/order','/account/payments/verify','/account/payments/cancel'].includes(path)){
       requireOK(req.headers.origin===origin,'Same-origin requests only.',403)
       limit('payment:'+req.user.id,15,60000)
       let input
-      try{input=JSON.parse(await body(req,2900000))}catch(e){if(e.status)throw e;requireOK(false,'Invalid request.')}
-      result=path.endsWith('/submit')?await ledger.payment.submit(req.user,input):path.endsWith('/acknowledge')?await ledger.payment.acknowledge(req.user,input):await ledger.payment.decide(req.user,input)
+      try{input=JSON.parse(await body(req,4096))}catch(e){if(e.status)throw e;requireOK(false,'Invalid request.')}
+      result=path.endsWith('/cancel')?await ledger.payment.cancel(req.user,input):path.endsWith('/order')?await ledger.payment.create(req.user,input):await ledger.payment.verify(req.user,input)
     }else if(path==='/account/adjust'){
       requireOK(req.headers.origin===origin&&req.user.admin,'Access denied.',403)
       limit('admin:'+client(req),15,60000)

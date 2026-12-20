@@ -6,7 +6,7 @@ const sessions=new BroadcastChannel('nexttrim-session')
 sessions.onmessage=()=>refresh().catch(()=>{})
 window.addEventListener('pageshow',e=>{if(e.persisted)refresh().catch(()=>{})})
 const params=new URLSearchParams(location.search)
-let reset=params.get('token'),data,mode,checkoutId
+let reset=params.get('token'),data,mode
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const button=(target,text,cls='')=>`<button type="button" class="${cls}" data-account="${target}">${text}</button>`
 async function request(url,payload){
@@ -41,9 +41,9 @@ export async function refresh(){
 export const ready=refresh().catch(()=>{})
 const refundPolicy='Successful purchases of export credits are final and non-refundable, whether used or unused, including accidental purchases and changes of mind, except where legally required. If payment is deducted but the transaction fails and purchased credits cannot be delivered, an eligible refund will be initiated within 5–7 business days after verification. Statutory consumer rights remain unaffected. Contact garvchopra0810@gmail.com.'
 const docs={
- privacy:['Privacy','We use account and sign-in details to operate NextTrim, and payment references and screenshots to review payments. Signed-in projects are encrypted in this browser; guest drafts are shared on this device. Exports send frames and audio to the server. Completed downloads are available for 20 minutes. Payment history, transaction IDs, screenshots and review records are retained after account deletion. A pseudonymous email fingerprint and lifetime usage count remain to prevent repeat free allowances. Clear local site data to erase drafts. For privacy questions or requests, contact garvchopra0810@gmail.com. Retention periods and other legal details are pending review.'],
+ privacy:['Privacy','We use account and sign-in details to operate NextTrim, and payment references to confirm purchases through Razorpay. Historical manual payment screenshots remain private. Signed-in projects are encrypted in this browser; guest drafts are shared on this device. Exports send frames and audio to the server. Completed downloads are available for 20 minutes. Payment history, transaction IDs, screenshots and review records are retained after account deletion. A pseudonymous email fingerprint and lifetime usage count remain to prevent repeat free allowances. Clear local site data to erase drafts. For privacy questions or requests, contact garvchopra0810@gmail.com. Retention periods and other legal details are pending review.'],
  terms:['Terms','Use only media you have permission to edit and publish. Check attribution requirements before sharing. Back up your own files before clearing browser data.'],
- cancellation:['Subscriptions & cancellation','Subscriptions are unavailable. No renewals are scheduled. Cancellation terms require confirmation before release.'],
+ cancellation:['Cancellations','Creator is a one-time credit pack. There is no automatic renewal to cancel.'],
  refunds:['Refund Policy',refundPolicy],
  support:['Support','For a failed download, check Recent exports. For login trouble, use Reset password. Contact garvchopra0810@gmail.com for payment, refund, privacy and other support.']
 }
@@ -69,35 +69,28 @@ export async function panel(target='home',message=''){
  if(mode==='pricing'){
   const [f,c]=data.plans
   return screen('Choose your plan',`<div class="acPlans"><section><small>FREE</small><h3>₹0</h3><b>${f.limit} lifetime exports</b><p>First ${f.clean} watermark-free<br>Small watermark after that<br>${f.resolution}p · Basic styles<br>Unlimited previews</p>${button(a?'close':'signup',a?'Keep editing':'Start free','outline')}</section>
-  <section><small>CREATOR</small><h3>₹${c.price}</h3><b>${c.limit} exports</b><p>${c.resolution}p · No watermark<br>All creative styles<br>Advanced motion<br>Custom branding</p>${data.paymentLive?button(a?'checkout':'login',a?'Upgrade':'Log in to upgrade','primary'):'<button disabled>Checkout unavailable</button>'}</section></div><p>${data.paymentLive?'One payment for 60 export credits.':'Payments are unavailable while merchant verification is pending.'}</p><h4>Refund policy</h4><p>${refundPolicy}</p><div class="acLinks">${Object.keys(docs).map(k=>button(k,docs[k][0])).join('')}</div>`,message)
- }
- if(mode==='checkout'){
-  if(!a)return panel('login','Log in before upgrading.')
-  if(!data.paymentLive)return screen('Checkout unavailable','<p>Payment collection is disabled while merchant verification is pending.</p>'+button('pricing','Back to plans'))
-  return screen('Upgrade to Creator',`<p>Pay exactly <strong>₹199</strong> with UPI. Your 60 exports are added after manual verification.</p><h4>Refund policy</h4><p>${refundPolicy}</p>${form('Continue to payment','<label class="acConsent"><input type="checkbox" name="policy" required> I have read and acknowledge the refund policy.</label>')}${button('history','Payment history')}${button('pricing','Back')}`,message)
- }
- if(mode==='pay'&&a&&checkoutId&&data.paymentLive){
-  return screen('Pay ₹199',`<p>Pay exactly ₹199. Your 60 exports are added after manual verification.</p><h4>Refund policy</h4><p>${refundPolicy}</p><img class="acQr" src="/account/payments/qr?checkout=${encodeURIComponent(checkoutId)}" alt="Merchant UPI QR code"><p>After paying, enter your transaction ID and attach the payment screenshot. Do not submit the same transaction twice.</p>${form('Submit for verification',input('utr','UTR / transaction ID','text','minlength="6" maxlength="40"')+input('screenshot','Payment screenshot (PNG or JPEG, up to 2 MB)','file','accept="image/png,image/jpeg"'))}${button('history','Payment history')}${button('pricing','Back')}`,message)
+  <section><small>CREATOR</small><h3>₹${c.price}</h3><b>${c.limit} exports</b><p>${c.resolution}p · No watermark<br>All creative styles<br>Advanced motion<br>Custom branding</p>${button(a?'checkout':'login',a?'Buy Creator':'Log in to purchase','primary')}</section></div><p>One-time purchase · No recurring charges.</p><h4>Refund policy</h4><p>${refundPolicy}</p><div class="acLinks">${Object.keys(docs).map(k=>button(k,docs[k][0])).join('')}</div>`,message)
  }
  if(mode==='history'&&a){
+  await refresh()
+  screen('Billing','<p role=status>Loading history…</p>')
   const payments=await request('/account/payments')
-  return screen('Payment history',payments.map(p=>`<section class="acPayment"><b>${p.status==='pending'?'Payment verification pending':p.status==='approved'?'Payment approved':'Payment rejected'}</b><p>₹${p.amount} · ${esc(p.utr)}<br>Submitted ${new Date(p.submitted).toLocaleString()}${p.decided?'<br>Reviewed '+new Date(p.decided).toLocaleString():''}${p.reason?'<br>'+esc(p.reason):''}</p></section>`).join('')||'<p>No payments submitted.</p>',message)
+  if(!box.open||mode!=='history')return
+  return screen('Payment history',payments.map(p=>`<section class="acPayment"><b>${({cancelled:'Checkout closed',pending:'Payment confirmation pending',paid:'Payment successful',approved:'Payment approved',failed:'Payment failed',rejected:'Payment rejected'})[p.status]||'Payment pending'}</b><p>₹${p.amount} · ${esc(p.utr||p.id)}<br>Submitted ${new Date(p.submitted).toLocaleString()}${p.decided?'<br>Reviewed '+new Date(p.decided).toLocaleString():''}${p.reason?'<br>'+esc(p.reason):''}</p></section>`).join('')+button('history','Refresh payment status'),message)
  }
  if(mode==='dashboard'&&a){
-  const paymentHistory=await request('/account/payments')
-  const latest=paymentHistory[0]
   return screen(a.plan==='free'?'Free plan':'Creator plan',`<p>${esc(a.email)}</p><h3>${a.remaining} exports left</h3><p>${a.used} used · ${a.reserved} in progress · ${a.marked?'Watermark on':'Watermark off'}<br>${a.ends?'Access ends '+new Date(a.ends).toLocaleDateString():'Lifetime allowance · No renewal'}</p>
   <div class="acLinks">${button('pricing','View plans','primary')}${button('projects','My projects')}${button('logout','Log out')}</div>
   <h4>Recent exports</h4>${a.recent.map(x=>`<div class="acTop">${new Date(x.finished).toLocaleString()} · ${x.marked?'Marked':'Clean'} ${Date.now()-x.finished<1200000?button('file/'+x.job,'Download ↓'):'Expired'}</div>`).join('')||'<p>No exports yet.</p>'}
-  <h4>Billing</h4>${latest?`<p role="status">${latest.status==='pending'?'Payment verification pending':latest.status==='approved'?'Your payment was approved.':'Your payment was rejected.'}</p>`:''}${button('history','Payment history')}${button('forgot','Reset password')}${button('delete','Delete account')}${a.admin?button('admin','Administration'):''}`,message)
+  <h4>Billing</h4>${button('history','Payment history')}${button('forgot','Reset password')}${button('delete','Delete account')}${a.admin?button('admin','Administration'):''}`,message)
  }
  if(mode==='admin'&&a?.admin){
   const m=await request('/account/admin')
-  return screen('Administration',`<p>${m.users} registered · ${m.users-m.creator} free · ${m.creator} Creator<br>${m.exports} exported · ${m.released} cancelled or failed<br>${m.running} rendering · ${m.waiting} queued</p>`+button('payments-admin','Payment verification')+form('Adjust lifetime credits',input('email','Verified email','email')+input('delta','Credits (+ or −)','number','min=-100 max=100')+input('reason','Reason','text','minlength=4 maxlength=200'))+button('home','Back'),message)
+  return screen('Administration',`<p>${m.users} registered · ${m.users-m.creator} free · ${m.creator} Creator<br>${m.exports} exported · ${m.released} cancelled or failed<br>${m.running} rendering · ${m.waiting} queued</p>`+form('Adjust lifetime credits',input('email','Verified email','email')+input('delta','Credits (+ or −)','number','min=-100 max=100')+input('reason','Reason','text','minlength=4 maxlength=200'))+button('home','Back'),message)
  }
- if(mode==='payments-admin'&&a?.admin){
-  const payments=await request('/account/payments/admin')
-  return screen('Payment verification','<p>Verify the actual bank receipt independently before approving. A screenshot or transaction ID alone is not proof of payment.</p>'+payments.map(p=>`<section class="acPayment"><b>${esc(p.email)} · ₹${p.amount} · ${esc(p.status)}</b><p>UTR: ${esc(p.utr)}<br>Submitted ${new Date(p.submitted).toLocaleString()}${p.reason?'<br>'+esc(p.reason):''}</p><a href="/account/payments/screenshot?id=${encodeURIComponent(p.id)}">Download screenshot</a>${p.status==='pending'?button('approve/'+p.id,'Approve')+button('reject/'+p.id,'Reject'):''}</section>`).join('')+button('admin','Back'),message)
+ if(mode==='checkout'){
+  if(!a)return panel('login','Sign in before purchasing.')
+  return screen('Creator · ₹199', '<p>60 exports · One-time purchase</p><p>'+refundPolicy+'</p>'+form('Pay ₹199 securely','<label><input type="checkbox" name="accepted" required> I acknowledge the refund policy.</label>')+button('history','Payment history'),message)
  }
  const title={login:'Log in',signup:'Create account',forgot:'Reset password',resend:'Resend verification',reset:'Set new password',delete:'Delete account'}[mode]
  if(!title)return
@@ -117,19 +110,14 @@ document.addEventListener('click',async e=>{
   if(t==='retry'){await refresh();return panel()}
   if(t==='projects'){box.close();return document.querySelector('header [data-go=projects]').click()}
   if(t==='logout'){await request('/api/auth/sign-out',{});sessions.postMessage('end');return location.replace('/')}
-  if(t==='google'){const r=await request('/api/auth/sign-in/social',{provider:'google',callbackURL:location.origin});return location.assign(r.url)}
-  if(t.startsWith('approve/')||t.startsWith('reject/')){
-   const [action,id]=t.split('/'),reason=prompt('Enter a reason visible to the customer (at least 4 characters):')
-   if(reason===null)return
-   await request('/account/payments/decide',{action,id,reason});return panel('payments-admin','Decision recorded.')
-  }
+  if(t==='google'){const r=await request('/api/auth/sign-in/social',{provider:'google',callbackURL:location.origin+'/#projects'});return location.assign(r.url)}
   if(t.startsWith('file/')){
    const r=await fetch('/recover?id='+t.slice(5),{method:'POST'})
    if(!r.ok)throw Error('Download unavailable. Check My projects on the original device.')
    const link=document.createElement('a')
    link.href=URL.createObjectURL(await r.blob());link.download='NextTrim.mp4';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);return
   }
-  if(t==='home'||t==='pricing')await refresh().catch(()=>{})
+  if(!data)screen('Loading…','')
   await panel(t)
  }catch(err){if(box.open)error(err);else screen('Account unavailable',button('retry','Try again'))}
 })
@@ -142,19 +130,7 @@ box.onsubmit=async e=>{
  const auth=(path,obj)=>request('/api/auth/'+path,obj)
  const callbackURL=location.origin+'/?verified=1'
  try{
-  if(mode==='checkout'){
-   if(!e.target.elements.policy.checked)throw Error('Acknowledge the refund policy before payment.')
-   checkoutId=(await request('/account/payments/acknowledge',{accepted:true})).id
-   return panel('pay')
-  }
-  if(mode==='pay'){
-   const file=e.target.elements.screenshot.files[0]
-   if(!file||file.size>2*1024*1024)throw Error('Choose a screenshot under 2 MB.')
-   const screenshot=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Could not read screenshot.'));reader.readAsDataURL(file)})
-   await request('/account/payments/submit',{utr:e.target.elements.utr.value,screenshot,checkout:checkoutId})
-   checkoutId=null
-   return panel('history','Payment verification pending.')
-  }
+  if(mode==='checkout'){await startCheckout(e.target);return}
   if(mode==='admin'){await request('/account/adjust',{email,delta:Number(delta),reason});await refresh();return panel('admin','Adjustment recorded.')}
   if(mode==='delete'){if(!confirm('Permanently delete your NextTrim account?'))return;await auth('delete-user',{password});sessions.postMessage('end');return location.replace('/')}
   if(mode==='login'){
@@ -175,3 +151,39 @@ if(params.has('reset')||params.has('verified')||params.has('error')){
  history.replaceState(null,'','/')
  panel(reset?'reset':'login',params.has('error')?'Link unavailable. Request a new link.':params.has('verified')?'Log in to continue.':'')
 }else if(location.hash==='#pricing')panel('pricing')
+
+let razorpayLoader
+function loadRazorpay(){
+ if(window.Razorpay)return Promise.resolve()
+ if(!razorpayLoader)razorpayLoader=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src='https://checkout.razorpay.com/v1/checkout.js'
+  script.onload=()=>window.Razorpay?resolve():reject(Error('Checkout could not load.'))
+  script.onerror=()=>{script.remove();razorpayLoader=null;reject(Error('Checkout could not load. Please try again.'))}
+  document.head.append(script)
+ })
+ return razorpayLoader
+}
+async function startCheckout(form){
+ if(!form.elements.accepted.checked)throw Error('Acknowledge the refund policy.')
+ await loadRazorpay()
+ const order=await request('/account/payments/order',{accepted:true})
+ let verifying=false
+ const checkout=new window.Razorpay({key:order.key,order_id:order.id,amount:order.amount,currency:order.currency,name:'NextTrim',description:'Creator · 60 exports',theme:{color:'#ff4b35'},
+  handler:async result=>{
+   verifying=true
+   try{
+    const verified=await request('/account/payments/verify',result)
+    await refresh();sessions.postMessage('credits')
+    await panel('history',verified.status==='paid'?'Payment confirmed. 60 export credits added.':'Payment confirmation pending. Check payment history shortly.')
+   }catch{await panel('history','Confirmation is pending. Check payment history before paying again.')}
+  },
+  modal:{ondismiss:async()=>{
+   if(verifying)return
+   await request('/account/payments/cancel',{id:order.id}).catch(()=>{})
+   await panel('history','Checkout closed. Check payment history before retrying.').catch(error)
+  }}
+ })
+ // Razorpay handles retries inside its own dialog.
+ box.close()
+ try{checkout.open()}catch{await panel('history','Checkout could not open. Check payment history before retrying.')}
+}

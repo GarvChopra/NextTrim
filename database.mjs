@@ -68,6 +68,7 @@ export async function openDatabase(file) {
 }
 
 export function sqliteStore(db){
+ let queue=Promise.resolve()
  return {
   db,postgres:false,
   exec:sql=>db.exec(sql),
@@ -76,12 +77,18 @@ export function sqliteStore(db){
   run:(sql,...args)=>db.prepare(sql).run(...args),
   close:()=>db.close(),
   async transaction(fn){
+   const previous=queue
+   let release
+   queue=new Promise(resolve=>{release=resolve})
+   await previous
+   try{
    db.exec('BEGIN IMMEDIATE')
    try{
     const result=await fn()
     db.exec('COMMIT')
     return result
    }catch(error){db.exec('ROLLBACK');throw error}
+   }finally{release()}
   }
  }
 }
