@@ -1,3 +1,4 @@
+import {collection} from './collection.js'
 import {creatorAsset,creatorSongs} from './creator-assets.js'
 import {account,panel} from './account.js'
 import {editions,editionOptions} from './editions.js'
@@ -72,12 +73,23 @@ for(const [format,label] of [...starts,['Cinematic','Cinematic teaser']]){
  templates.push({id:'t-sleeve-'+format,title:'Sleeve · '+label,genre:'Collections',mood:'Editorial',art:'dawn',options:score(format)})
 }
 for(const item of editions)templates.push({id:'t-art-'+item.id,title:item.title+' · Creator',art:item.art,genre:item.genre,mood:'Art direction',options:editionOptions(item)})
+templates.push(...collection)
+export async function authorize(key){
+ if(!creatorAsset(key))return true
+ const access=await fetch('/account/creator-asset?id='+encodeURIComponent(key),{method:'POST'})
+ if(access.ok)return true
+ if(access.status===401||access.status===403){
+  await panel('pricing','Preview for free. Choose Creator to use this in your project.')
+  return false
+ }
+ throw Error('Could not check Creator access.')
+}
 export const data={music:tracks,visuals,templates}
 const read=k=>{try{return JSON.parse(localStorage.getItem('promocut.'+k))||[]}catch{return []}}
 const write=(k,v)=>{try{localStorage.setItem('promocut.'+k,JSON.stringify(v))}catch{}}
 const assetCache=new Map()
 export async function asset(src){
- if(assetCache.has(src))return assetCache.get(src)
+ if(!creatorSongs.some(id=>src.endsWith(id+'.mp3'))&&assetCache.has(src))return assetCache.get(src)
  const r=await fetch('/'+src)
  if(!r.ok)throw Error('Asset unavailable')
  const file=new File([await r.blob()],src,{type:r.headers.get('content-type')})
@@ -96,19 +108,19 @@ async function example(){
 }
 export async function marketplace({main,choose,hasSong,section}){
  main.innerHTML=`<section id="market">
- <div class="lib-top"><div><small>NEXTTRIM &nbsp; / &nbsp; FREE LIBRARY</small><h2>Marketplace</h2></div>
+ <div class="lib-top"><div><small>NEXTTRIM &nbsp; / &nbsp; LIBRARY</small><h2>Marketplace</h2></div>
  <div class="lib-nav">${Object.keys(data).map(k=>`<button data-tab="${k}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div></div>
  <div class=collections></div><div class="lib-tools"><input type=search id=lib-search aria-label="Search assets" placeholder="Search the collection…"><select id=lib-category aria-label="Category"></select><select id=lib-mood aria-label="Mood"></select></div>
  <div class="lib-filters"><button data-view="All">All</button><button data-view="Featured">Featured</button><button data-view="New">Recently added</button><button data-view="Saved">♥ Favorites</button><button data-view="Recent">Recently used</button>
- <select id="lib-sort" aria-label="Sort library"><option value="">Recommended</option><option value="title">Title A–Z</option><option value="duration">Longest first</option></select></div>
+ <select id="lib-tier" aria-label="Access"><option>All plans</option><option>Free</option><option>Creator</option></select><select id="lib-sort" aria-label="Sort library"><option value="">Recommended</option><option value="title">Title A–Z</option><option value="duration">Longest first</option></select></div>
  <div class="lib-note"></div><div id="lib-list"></div>
  <div id=mini hidden><img alt=""><div><strong></strong><div class="mini-artist"></div></div><audio controls></audio><button aria-label="Stop playback">×</button></div><dialog class="lib-modal"><button class="lib-close" aria-label="Close preview">×</button><div class="lib-body"></div></dialog></section>`
  const root=main.firstElementChild,$=q=>root.querySelector(q),list=$('#lib-list'),modal=$('dialog'),body=$('.lib-body'),query=$('#lib-search'),cat=$('#lib-category'),mood=$('#lib-mood')
- let tab='music',view='All',recent=read('used'),saved=new Set(read('favorites')),raf,playing,serial=0
+ let tab=section==='templates'?'templates':'music',view='All',recent=read('used'),saved=new Set(read('favorites')),raf,playing,serial=0
  const mini=$('#mini'),deck=mini.querySelector('audio')
  let group='All',hover=0
  mini.querySelector('button').onclick=()=>{deck.pause();deck.removeAttribute('src');deck.load();mini.hidden=true}
- const previewSrc=a=>creatorSongs.includes(a.id)?'track-previews/'+a.src:a.src
+ const previewSrc=a=>creatorSongs.includes(a.id)?'track-previews/'+a.id+'.mp3':a.src
  function listen(a){
   mini.hidden=false
   mini.querySelector('img').src='/'+a.art+'.jpg'
@@ -128,7 +140,7 @@ export async function marketplace({main,choose,hasSong,section}){
  observer.observe(main,{childList:true})
  modal.oncancel=stop;$('.lib-close').onclick=stop
  function switchTab(k){
-  tab=k;query.value='';group='All'
+  tab=k;$('#lib-tier').selectedIndex=0;query.value='';group='All'
   for(const [el,name,label] of [[cat,'genre','All categories'],[mood,'mood','All moods']]){
    const names=data[tab].flatMap(a=>name==='genre'&&a.artist?[a.genre]:[a[name]])
    el.innerHTML='<option value="">'+label+'</option>'+[...new Set(names)].sort().map(x=>'<option>'+x+'</option>').join('')
@@ -140,14 +152,17 @@ export async function marketplace({main,choose,hasSong,section}){
   for(const el of root.querySelectorAll('[data-tab],[data-view]'))el.setAttribute('aria-pressed',el.dataset.tab===tab||el.dataset.view===view)
   const groups={music:['All','Vocals','Instrumental','Beats','Cinematic','Lo-fi','Romantic','Sad','Energetic','Rap','Anime','Ambient'],visuals:['All','Footage','Anime','Animated','Effects','Still images'],templates:['All','Collections','Audio','Lyric','Release','Cinematic','Typography','Transitions']}
   $('.collections').innerHTML=groups[tab].map(g=>'<button data-group="'+g+'" aria-pressed="'+(group===g)+'">'+g+'</button>').join('')
+  const tier=$('#lib-tier')
+  tier.hidden=tab==='visuals'
   let all=data[tab].filter(a=>{
+   if(!tier.hidden&&tier.selectedIndex&&creatorAsset(a.id)!==(tier.value==='Creator'))return false
    if(group==='All')return true
    if(tab==='music')return ['Vocals','Instrumental','Beats'].includes(group)?a.kind===group:[a.genre,a.tags,a.mood].join(' ').toLowerCase().includes(group.toLowerCase())
    if(tab==='visuals')return group==='Footage'?a.video:group==='Animated'?a.loop:group==='Effects'?a.fx:group==='Anime'?a.genre.includes('Anime')||['moon','neon','mist'].includes(a.art):!a.fx&&!a.loop&&!a.video
    return group==='Typography'?a.options.lyricStyle==='Kinetic'||a.options.font:group==='Transitions'?a.options.transition:group===a.genre||a.options.format===group
   })
   if(view==='Featured')all=all.slice(0,4)
-  if(view==='New')all=all.slice(-4).reverse()
+  if(view==='New')all=tab==='templates'?all.filter(a=>a.options.design):all.slice(-4).reverse()
   if(view==='Saved')all=all.filter(a=>saved.has(a.id))
   if(view==='Recent')all=recent.map(get).filter(a=>all.includes(a))
   all=all.filter(a=>(!cat.value||a.genre===cat.value||a.tags?.split(' ').includes(cat.value))&&(!mood.value||mood.value===a.mood)&&[a.title,a.genre,a.tags,a.artist,a.mood,a.options?.style].join(' ').toLowerCase().includes(query.value.trim().toLowerCase()))
@@ -160,13 +175,13 @@ export async function marketplace({main,choose,hasSong,section}){
   list.className=tab
   list.innerHTML=all.map(a=>`<div class="lib-item">
   <button class="lib-art" data-preview="${a.id}" aria-label="Preview ${a.title}">
-  ${a.loop?`<canvas width=360 height=240 data-loop="${a.loop}"></canvas>`:a.fx?`<canvas width=360 height=240 data-effect="${a.fx}"></canvas>`:a.art?`<img loading="lazy" alt="" src="/${a.art}.jpg">`:`<video muted playsinline preload="metadata" src="/${a.src}#t=0.1"></video>`}
-  ${creatorAsset(a.id)?'<strong class="creatorBadge">Creator</strong>':''}<span>${a.src&&!a.video&&!a.artist?'⤢':'▶'}</span>
+  ${a.options?.design?`<img loading="lazy" alt="" src="/prints/${a.id}.webp">`:a.loop?`<canvas width=360 height=240 data-loop="${a.loop}"></canvas>`:a.fx?`<canvas width=360 height=240 data-effect="${a.fx}"></canvas>`:a.art?`<img loading="lazy" alt="" src="/${a.art}.jpg">`:`<video muted playsinline preload="metadata" src="/${a.src}#t=0.1"></video>`}
+  ${creatorAsset(a.id)?'<strong class="creatorBadge">Creator</strong>':a.artist||a.options?'<strong class="freeFlag">Free</strong>':''}<span>${a.src&&!a.video&&!a.artist?'⤢':'▶'}</span>
   ${a.duration?`<code>0:${a.duration}</code>`:''}</button>
   <button class="lib-fav" data-fav="${a.id}" aria-label="Favorite ${a.title}" aria-pressed="${saved.has(a.id)}">${saved.has(a.id)?'♥':'♡'}</button>
   <div class="lib-meta"><h3>${a.title}</h3>${a.artist?`<div>${a.artist}${a.bpm?' · '+a.bpm+' BPM':a.id==='auld'?' · Vocals':''}</div>`:''}<div>${a.genre} · ${a.mood}</div></div>
   ${a.artist?`<div class=trackLine><button data-listen="${a.id}" aria-label="Play ${a.title}">▶</button><canvas width=360 height=54 data-wave="${a.id}"></canvas><span>${a.kind} · ${a.lyrics?'Lyrics included':'No lyric sheet'} · 0:${a.duration}</span></div>`:''}
-  <div class="lib-action"><span>${a.license||'Evaluation only'}</span>${use(a)}</div></div>`).join('')||'<p>No matches here. Try another tab or <button data-reset>clear filters</button>.</p>'
+  <div class="lib-action"><span>${a.license||(a.options?.design?'NextTrim Originals':'Evaluation only')}</span>${use(a)}</div></div>`).join('')||'<p>No matches here. Try another tab or <button data-reset>clear filters</button>.</p>'
   for(const cv of list.querySelectorAll('[data-wave]')){
    const track=get(cv.dataset.wave),ctx=cv.getContext('2d')
    ctx.fillStyle='#a89d99'
@@ -178,11 +193,14 @@ export async function marketplace({main,choose,hasSong,section}){
  }
  async function preview(a){
   const token=++serial
-  body.innerHTML=`<h3>${a.title}</h3><div class="lib-media"></div><p>${a.artist||'NextTrim Originals'} · ${a.genre} · ${a.mood}</p><p>${a.source?'CC BY 3.0 · Edited excerpt · <a target="_blank" rel="noopener" href="'+a.source+'">Recording credits</a>':a.license?'Recording by Bautsch · CC0 1.0 · MP3 conversion. <a href="https://commons.wikimedia.org/wiki/File:AuldLangSyne.ogg" target="_blank" rel="noopener">Source</a>':'Free for project evaluation. No commercial reuse or redistribution.'}</p>${use(a)}`
+  body.innerHTML=`<h3>${a.title}</h3><div class="lib-media"></div><p>${a.artist||'NextTrim Originals'} · ${a.genre} · ${a.mood}</p><p>${a.options?.design?'Lyric film · Replace the footage, sync lyrics and adjust the type in Studio.':a.source?'CC BY 3.0 · Edited excerpt · <a target="_blank" rel="noopener" href="'+a.source+'">Recording credits</a>':a.license?'Recording by Bautsch · CC0 1.0 · MP3 conversion. <a href="https://commons.wikimedia.org/wiki/File:AuldLangSyne.ogg" target="_blank" rel="noopener">Source</a>':'Free for project evaluation. No commercial reuse or redistribution.'}</p>${use(a)}`
   const media=$('.lib-media')
   modal.showModal()
   deck.pause()
-  if(a.fx||a.loop){
+  if(a.options?.design){
+   media.innerHTML='<video controls playsinline loop poster="/prints/'+a.id+'.webp" src="/trailers/'+a.id+'.mp4"></video>'
+   playing=media.querySelector('video')
+  }else if(a.fx||a.loop){
    const cv=document.createElement('canvas')
    cv.width=420;cv.height=570
    media.append(cv)
@@ -247,7 +265,12 @@ export async function marketplace({main,choose,hasSong,section}){
   const a=get(el.dataset.preview)
   if(a.artist)return
   let active=true
-  const video=el.querySelector('video')
+  let video=el.querySelector('video')
+  if(a.options?.design){
+   video=document.createElement('video')
+   video.className='hoverFilm';video.muted=true;video.loop=true;video.playsInline=true
+   video.src='/trailers/'+a.id+'.mp4';el.append(video)
+  }
   el.onpointerleave=()=>{active=false;cancelAnimationFrame(hover);video?.pause();el.querySelector('.hoverFilm')?.remove()}
   if(video)return video.play().catch(()=>{})
   if(!a.loop&&!a.options&&!a.fx)return
@@ -304,7 +327,7 @@ export async function marketplace({main,choose,hasSong,section}){
   }catch{stop();$('.lib-note').textContent='Could not load this asset. Try again or choose another.'}
   finally{if(key)for(const b of root.querySelectorAll('button'))b.disabled=false}
  }
- $('#lib-sort').onchange=query.oninput=cat.onchange=mood.onchange=render
+ $('#lib-tier').onchange=$('#lib-sort').onchange=query.oninput=cat.onchange=mood.onchange=render
  switchTab(tab)
 }
 

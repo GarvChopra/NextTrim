@@ -1,6 +1,9 @@
+import {loadFilm} from './cinema.js'
+import {creatorAsset,creatorSongs} from './creator-assets.js'
+import {artControls} from './collection.js'
 import {counters} from './account.js'
 import {editions,editionOptions} from './editions.js'
-import {templates,data,asset} from './library.js'
+import {templates,data,asset,authorize} from './library.js'
 import {draw,plan} from './motion.js'
 import {reels,modes,interpret} from './reels.js'
 
@@ -17,10 +20,14 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  $('#collapse').onclick=()=>layout.classList.toggle('compact')
  right.insertAdjacentHTML('afterbegin','<div id=context hidden></div>')
  left.insertAdjacentHTML('afterbegin','<div id=toolbox></div>')
+ const dials=document.createElement('div');dials.innerHTML=artControls(p);dials.hidden=!p.design;right.prepend(dials)
+ dials.oninput=e=>{p[e.target.dataset.key]=+e.target.value;if(e.target.dataset.key==='tempoScale'&&!p.timeline)scenes();save()}
  const context=$('#context')
  const open=panel=>{panel.open=true;panel.scrollIntoView({block:'nearest'})}
  function previewButtons(host,options,choose){
+  host._observer?.disconnect()
   host.replaceChildren()
+  const observer=host._observer=new IntersectionObserver(rows=>{for(const row of rows)if(row.isIntersecting){row.target.paintStill();observer.unobserve(row.target)}})
   for(const option of options){
    const btn=document.createElement('button'),cv=document.createElement('canvas')
    cv.width=216;cv.height=150
@@ -30,7 +37,18 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    host.append(btn)
    const draft={...p,...option.patch,layers:[],overlay:'',lines:p.lines.length?p.lines:[{start:p.start,end:p.start+p.length,text:p.title}]}
    const paint=t=>draw(cv,draft,p.start+t%p.length,images)
-   paint(option.time??1)
+   if(option.patch.design){
+    const trailer=document.createElement('video')
+    trailer.poster='/prints/'+option.patch.design+'.webp';trailer.preload='none'
+    trailer.muted=true;trailer.loop=true;trailer.playsInline=true
+    trailer.src='/trailers/'+option.patch.design+'.mp4'
+    cv.replaceWith(trailer)
+    btn.onclick=()=>choose(option)
+    btn.onpointerenter=()=>{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)trailer.play().catch(()=>{})}
+    btn.onpointerleave=()=>trailer.pause()
+    continue
+   }
+   btn.paintStill=()=>paint(option.time??1);observer.observe(btn)
    let raf
    btn.onpointerenter=()=>{
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
@@ -62,8 +80,9 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   scenes();save()
  }
  function apply(patch){
-  if(patch.arrangement!=='Type'&&patch.format==='Lyric'&&!p.lines.length)return addWords(patch)
+  if(!patch.design&&patch.arrangement!=='Type'&&patch.format==='Lyric'&&!p.lines.length)return addWords(patch)
   Object.assign(p,patch)
+  dials.hidden=!p.design;dials.innerHTML=artControls(p)
   if(patch.ratio)sync()
   refresh()
  }
@@ -115,7 +134,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
     b.onclick=()=>update({[key]:value==='auto'?'':value});group.append(b)
    }
   }
-  if(p.arrangement){
+  if(p.arrangement||p.design){
    const button=document.createElement('button')
    button.textContent='Replace clip'
    button.onclick=()=>{
@@ -176,6 +195,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    context.querySelector('.sceneMotion').append(controls)
   }
   const details=context.querySelector('details')
+  if(p.design)details.hidden=true
   details.ontoggle=()=>{
    if(!details.open||details.querySelector('canvas'))return
    const visuals=['rain','city','moon','neon','dawn','fire','ridge','mist','concert','eclipse',...reels.map(r=>r[0])]
@@ -406,7 +426,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   if(patch.lyricStyle&&!patch.format&&!p.lines.length){return addWords(patch)}
   if(patch.atmosphere==='Rain'&&p.particles==='Rain')patch.particles='Off'
   if(patch.particles==='Rain'&&p.atmosphere==='Rain')patch.atmosphere='Off'
-  if(patch.arrangement!=='Type'&&patch.format==='Lyric'&&!p.lines.length){return addWords(patch)}
+  if(!patch.design&&patch.arrangement!=='Type'&&patch.format==='Lyric'&&!p.lines.length){return addWords(patch)}
   const previous=Object.fromEntries(Object.keys(patch).map(k=>[k,p[k]]))
   lookBack.push({patch,previous});lookForward.length=0
   if(lookBack.length>30)lookBack.shift()
@@ -438,7 +458,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  exportSettings.innerHTML='<summary>Advanced · export settings</summary>'
  exportSettings.id='exportSettings'
  right.append(exportSettings)
- for(const child of [...right.children])if(![assist,context,mixer,exportSettings].includes(child))exportSettings.append(child)
+ for(const child of [...right.children])if(![assist,context,mixer,exportSettings,dials].includes(child))exportSettings.append(child)
  const extra=document.createElement('details')
  extra.innerHTML='<summary>Duration & environment</summary>'
  for(const id of ['camera','transition','atmosphere','grade']){
@@ -499,7 +519,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  for(const item of editions){
   const button=document.createElement('button')
   button.textContent=item.title;button.dataset.styleId=item.id
-  button.onclick=()=>{context.hidden=true;setMix(editionOptions(item))}
+  button.onclick=async()=>{if(!await authorize('t-art-'+item.id))return;context.hidden=true;setMix({design:null,marketTemplate:'t-art-'+item.id,...editionOptions(item)})}
   editionBar.append(button)
  }
  const artDetail=document.createElement('div')
@@ -528,7 +548,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   artDetail.hidden=p.arrangement!=='Tide'
   for(const el of artDetail.querySelectorAll('input'))el.value=p[el.id]??(el.id==='depth'?100:65)
   for(const el of editionBar.children)el.setAttribute('aria-pressed',el.dataset.styleId===p.arrangement)
-  $('#all').hidden=art
+  $('#all').hidden=art||!!p.design
   $('#editText').textContent=art?'Type & color':'Edit text'
   for(const id of ['align','textY'])$('#'+id).parentElement.hidden=art
   $('#overlay').parentElement.hidden=p.arrangement==='Tide'
@@ -594,18 +614,20 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  let dragging,visualRequest=0
  async function use(item,index){
   try{
+   if(item.id&&!await authorize(item.id))return
+   if(item.options?.design)await loadFilm(item.id)
    if(item.artist){
     if(!confirm('Replace the current soundtrack and clear its lyrics and exports? The visual edit will stay.'))return
     const song=await asset(item.src),analysis=await analyze(song)
     if(!root.isConnected||document.querySelector('progress'))return
     assetPlayer.pause()
     const length=Math.min(p.length,analysis.duration),start=Math.min(analysis.start,analysis.duration-length)
-    Object.assign(p,{beatOffset:0,song,analysis,start,length,title:item.title,artist:item.artist,genre:item.genre,mood:item.mood,lyrics:item.lyrics||'',original:item.lyrics||'',lines:item.lyrics?parse(item.lyrics,analysis.duration):[],pack:null,copyDraft:null,audioId:null,lyricSource:null,lyricPermission:false,transcriptReviewed:false,album:null,credit:item.credit,exports:{},demo:false})
-    if(p.arrangement!=='Type'&&p.format==='Lyric'&&!p.lines.length)p.format='Audio'
+    Object.assign(p,{marketSong:item.id,beatOffset:0,song,analysis,start,length,title:item.title,artist:item.artist,genre:item.genre,mood:item.mood,lyrics:item.lyrics||'',original:item.lyrics||'',lines:item.lyrics?parse(item.lyrics,analysis.duration):[],pack:null,copyDraft:null,audioId:null,lyricSource:null,lyricPermission:false,transcriptReviewed:false,album:null,credit:item.credit,exports:{},demo:false})
+    if(!p.design&&p.arrangement!=='Type'&&p.format==='Lyric'&&!p.lines.length)p.format='Audio'
     await editor()
    }else if(item.options){
-    if(item.id?.startsWith('t-')||item.id?.startsWith('route-')){
-     setMix({arrangement:null,selectedTemplate:true,setting:'automatic',fixBackdrop:false,mode:'Hybrid montage',intro:'Automatic',pace:'Balanced',...item.options})
+    if(item.options.design||item.id?.startsWith('t-')||item.id?.startsWith('route-')){
+     setMix({design:null,marketTemplate:item.id,arrangement:null,selectedTemplate:true,setting:'automatic',fixBackdrop:false,mode:'Hybrid montage',intro:'Automatic',pace:'Balanced',...item.options})
      return
     }
     if(index!=null&&item.options.transition)change(clips().map((c,i)=>i===index?{...c,transition:item.options.transition}:c))
@@ -707,11 +729,12 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
      const row=document.createElement('div')
      row.className='songRow';row.draggable=true
      row.innerHTML='<button><img alt="" src="/'+track.art+'.jpg"><span></span></button><button aria-label="Use track">+</button>'
-     row.querySelector('span').textContent=track.title+' · '+track.artist
+     const src=creatorSongs.includes(track.id)?'track-previews/'+track.id+'.mp3':track.src
+     row.querySelector('span').textContent=(creatorAsset(track.id)?'Creator · ':'')+track.title+' · '+track.artist
      row.title=track.kind+' · '+track.duration+'s · '+(track.license||'Evaluation only')
      row.firstChild.onclick=()=>{
-      if(assetPlayer.getAttribute('src')==='/'+track.src&&!assetPlayer.paused)return assetPlayer.pause()
-      a.pause();assetPlayer.hidden=false;assetPlayer.src='/'+track.src;assetPlayer.play().catch(()=>{})
+      if(assetPlayer.getAttribute('src')==='/'+src&&!assetPlayer.paused)return assetPlayer.pause()
+      a.pause();assetPlayer.hidden=false;assetPlayer.src='/'+src;assetPlayer.play().catch(()=>{})
      }
      row.lastChild.onclick=()=>use(track)
      row.ondragstart=e=>{dragging=track;e.dataTransfer.setData('text/plain',track.title)}
@@ -719,8 +742,8 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
     }
    }else{
     const options=list.map(item=>({
-     title:item.title,item,
-     patch:name==='Templates'?{arrangement:null,timeline:null,setting:'automatic',fixBackdrop:false,...item.options}:item.options||{fixBackdrop:true,setting:item.loop||item.art,timeline:null},
+     title:(creatorAsset(item.id)?'Creator · ':'')+item.title.replace(/ · Creator$/, ''),item,
+     patch:name==='Templates'?{design:null,arrangement:null,timeline:null,setting:'automatic',fixBackdrop:false,...item.options}:item.options||{fixBackdrop:true,setting:item.loop||item.art,timeline:null},
      time:name==='Transitions'?(plan(p)[1]?.at??p.start)-p.start+.1:1
     }))
     previewButtons(gallery,options,o=>use(o.item))

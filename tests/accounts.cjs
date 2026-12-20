@@ -11,7 +11,10 @@ const root='http://127.0.0.1:4266'
  await p.goto(root)
  const shot=async title=>p.screenshot({path:'screenshots/nt-'+title+'.jpg',quality:88})
  const box=p.locator('#accountPanel')
- const click=key=>box.locator('[data-account="'+key+'"]').click()
+ const click=async key=>{
+  if(['admin','logout','delete','forgot'].includes(key)&&await box.locator('.acSettings:not([open])').count())await box.locator('.acSettings summary').click()
+  return box.locator('[data-account="'+key+'"]').click()
+ }
  const field=name=>box.locator('[name="'+name+'"]')
  const submit=()=>box.locator('[type=submit]').click()
  const get=async()=> (await (await p.request.get(root+'/account')).json()).account
