@@ -13,15 +13,19 @@
 .acTop,.acLinks{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
 .acTop{justify-content:space-between;border-bottom:1px solid #303033;padding:4px 0}
 .acPlans{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.acPlans section{padding:22px;background:#202023;border-radius:12px}
+.acPlans section{display:flex;flex-direction:column;min-width:0;border:1px solid #ffffff0d;padding:22px;background:#202023;border-radius:12px}
 .acPlans section+section{background:linear-gradient(130deg,#43241f,#221c1c);border:1px solid #8e4434}
-.acPlans p{line-height:1.9}
+#accountPanel .acPlans p{line-height:1.7;margin:6px 0 20px}
+#accountPanel .acPlanAI{border-block:1px solid #ffffff1c;padding:16px 0}
+.acPlanAI b{color:#ff9777}
+.acPlanAI ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:6px 24px;margin:10px 0 0;padding:0;list-style:none;color:#ccc8c6}
+.acPlanAI li::before{content:"✓";color:#ff9777;margin-right:8px}
 #timeline [data-account]{font-size:12px;padding:5px 10px;color:#ffae96;background:#32211f;border-radius:5px}
 header nav{overflow-x:auto;scrollbar-width:none;min-width:0}
 @media(max-width:620px){.acPlans{grid-template-columns:1fr}.acPlans section{padding:16px}#timeline [data-account]{padding:4px}}
 
 
-#accountPanel .acPlans+p{margin:18px 0}#accountPanel .acPlans button{min-height:46px;border-radius:24px;padding-inline:18px}
+#accountPanel .acPlans+p{margin:18px 0}#accountPanel .acPlans button{margin-top:auto;width:100%;min-height:48px;border-radius:24px;padding-inline:18px}
 #accountPanel .acQr{display:block;width:min(100%,320px);height:auto;margin:16px auto;border-radius:12px}
 #accountPanel .acConsent{display:flex;align-items:flex-start;gap:10px}
 #accountPanel .acConsent input{width:auto;flex:none;margin:4px 0 0}
