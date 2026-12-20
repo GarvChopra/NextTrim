@@ -9,7 +9,7 @@ import {embedded,languageOf,metadata,parse,lyricsUI,displayName} from './lyrics.
 import {workspace as mountWorkspace} from './workspace.js'
 import {interpret,modes as routes,reels} from './reels.js'
 import {syncLayers,fadeLevel,soundtrack,layerPanel} from './layers.js'
-import {landing} from './front.js'
+import {landing,trackPage} from './front.js'
 let disposeHome
 import {draw,plan,worlds,preload,emotion} from './motion.js'
 import {analyze} from './engine.js'
@@ -40,6 +40,11 @@ function store(action,arg){
   if(account()?.id!==user?.id)throw Error('Account changed. Retry your save.')
   const tx=database.transaction('songs','readwrite')
   const songs=tx.objectStore('songs')
+  if(action==='get'){
+   const row=await new Promise((ok,no)=>{const req=songs.get(value);req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error)})
+   if(!row||row.owner!==user?.id)return null
+   return user?cipher.open(row):row
+  }
   if(action!=='getAll'){
    const check=songs.get(action==='put'?value.id:value)
    await new Promise((resolve,reject)=>{
@@ -69,7 +74,7 @@ function url(b){const u=URL.createObjectURL(b);urls.push(u);return u}
 let flushEdit
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushEdit?.()})
 window.addEventListener('pagehide',()=>flushEdit?.())
-function screen(html,home=false){
+function screen(html,home=false,section,anchor){
  flushEdit?.()
  disposeHome?.();disposeHome=null;
  main.querySelectorAll("audio,video").forEach(m=>m.pause());$('aside').textContent='';
@@ -77,6 +82,14 @@ function screen(html,home=false){
  audio?.pause();audio=null;cancelAnimationFrame(raf);urls.forEach(URL.revokeObjectURL);urls=[]
  document.body.className=home?'home':''
  main.innerHTML=html
+ const page=home?'home':!html?'market':main.querySelector('.songEdit')?'songEdit':main.querySelector('.page')?.classList[1]
+ const draft=['create','songEdit','edit','direction','campaign'].includes(page)?p?.id:null
+ const previous=history.state
+ const state={nt:page,draft,section,anchor}
+ if(previous?.nt!==page||previous.draft!==draft||previous.section!==section||previous.anchor!==anchor){
+  if(restoring||previous?.panel)history.replaceState(state,'',location.pathname)
+  else history.pushState(state,'',location.pathname)
+ }
  const current=main.querySelector('.ideas')?'ideas':main.querySelector('.create')?'create':
   main.querySelector('#health')?'settings':main.querySelector('.projects')?'projects':html===''?'market':''
  for(const button of document.querySelectorAll('header nav button')){
@@ -84,6 +97,7 @@ function screen(html,home=false){
   else button.removeAttribute('aria-current')
  }
  scrollTo(0,0)
+ trackPage(state)
 }
 const fresh=()=>({id:crypto.randomUUID(),title:'',artist:'',genre:'',mood:'',date:'',link:'',instructions:'',language:'',lyrics:'',lines:[],media:{},exports:{},anime:'Melancholic',style:styles[0],format:'Audio',lyricStyle:'Editorial',font:'Auto',color:'#ff553b',intensity:65,start:0,length:15,ratio:'9:16',resolution:720,cta:'New single'})
 async function media(k,b){
@@ -143,8 +157,8 @@ function waveform(arr,pos=0,start=0,end=1){
  c.fillRect(i,30-h/2,3,h)
  }
 }
-function home(){
- screen($('#landing').innerHTML,true)
+function home(anchor){
+ screen($('#landing').innerHTML,true,undefined,anchor)
  disposeHome=landing()
 }
 export async function openFilm(button){
@@ -1063,7 +1077,7 @@ function ideas(){
 const libraryCache=new Map()
 async function browse(section){
  const {marketplace}=await import('./library.js')
- screen('')
+ screen('',false,section)
  await marketplace({main,section,hasSong:!!p?.song,choose:async item=>{
  if(item.song){
  const a=libraryCache.get(item.song.name)||await analyze(item.song)
@@ -1157,7 +1171,7 @@ export async function navigate(b){
  if(busy)return
  switch(b.dataset.go){
  case 'demo':p=await demo();p.format=b.dataset.format||'Audio';if(b.dataset.format)p.style=styles[[0,1,4,2][formats.indexOf(p.format)]];editor();break
- case 'showcase':home();$('#showcase').scrollIntoView();break
+ case 'showcase':home('showcase');break
  case 'ideas':ideas();break
  case 'market':browse(b.dataset.section);break
  case 'settings':settings();break
@@ -1167,4 +1181,45 @@ export async function navigate(b){
  case 'studio':if(!p?.song)p=await demo();editor();break
  case 'create':p=fresh();images={};create();break
  }
+}
+
+// Only store a route and opaque project ID. Media stays in the local project store.
+let restoring=false
+export async function restoreView(state){
+ if(busy){
+  history.pushState({nt:'edit',draft:p.id},'',location.pathname)
+  return toast('Finish or cancel the export before leaving Studio.')
+ }
+ restoring=true
+ try{
+  for(const box of document.querySelectorAll('dialog[open]')){
+   if(!box.open)continue
+   await new Promise(done=>{
+    box.addEventListener('close',done,{once:true})
+    box.close()
+   })
+  }
+  if(flushEdit)await flushEdit()
+  if(state.draft&&p?.id!==state.draft){
+   const saved=await store('get',state.draft)
+   if(!saved){
+    if(state.nt==='create'){p=fresh();images={};return create()}
+    await projects()
+    return toast('This draft is unavailable on this device or account.')
+   }
+   p=saved;images={}
+  }
+  switch(state.nt){
+   case 'create':return create()
+   case 'songEdit':return create(true)
+   case 'edit':return await editor()
+   case 'direction':return await direction()
+   case 'campaign':return results()
+   case 'projects':return await projects()
+   case 'market':return await browse(state.section)
+   case 'settings':return await settings()
+   case 'ideas':return ideas()
+   default:return home(state.anchor)
+  }
+ }finally{restoring=false}
 }

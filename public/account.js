@@ -60,7 +60,14 @@ const docs={
  refunds:['Refund Policy',refundPolicy],
  support:['Support','For a failed download, check Recent exports. For login trouble, use Reset password. Contact garvchopra0810@gmail.com for payment, refund, privacy and other support.']
 }
+// Back dismisses account overlays. Forward never repeats a checkout or form submission.
+box.addEventListener('close',()=>{
+ if(!box.open&&history.state?.panel)history.back()
+})
 function screen(title,body,message=''){
+ if(!box.open&&history.state?.nt&&!history.state.panel&&['pricing','dashboard','login','history'].includes(mode)){
+  history.pushState({...history.state,panel:mode},'')
+ }
  box.innerHTML=`<div class="acTop"><strong>NextTrim <span>/ Account</span></strong>${button('close','Close ×')}</div><h2 id="acTitle">${title}</h2><p role="status">${esc(message)}</p>${body}`
  if(!box.open)box.showModal()
  box.scrollTop=0
