@@ -27,3 +27,25 @@ header nav{overflow-x:auto;scrollbar-width:none;min-width:0}
 #accountPanel .acConsent input{width:auto;flex:none;margin:4px 0 0}
 #accountPanel .acPayment{padding:16px;margin:12px 0;background:#222024;border:1px solid #454044;border-radius:12px;overflow-wrap:anywhere}
 #accountPanel .acPayment a{color:#ffae96;margin-right:12px}
+#accountPanel:is([data-view=dashboard],[data-view=history]){width:min(680px,94vw);background:#111114}
+#accountPanel [role=status]:empty{display:none}
+#accountPanel .acIdentity,#accountPanel .acLine,.acTabs{display:flex;align-items:center;gap:14px}
+#accountPanel .acIdentity{font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.acIdentity b{background:#ff583c;color:#1d0a04;flex:0 0 46px;line-height:46px;text-align:center;border-radius:50%;font-size:21px}
+#accountPanel :is(.acIdentity,.acLine,.acPayment) p{margin:3px 0;font-size:13px}
+#accountPanel .acLine{justify-content:space-between;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid #ffffff14}
+#accountPanel .acLine button,.acPayment strong{color:#ff9b81}
+#accountPanel .acTabs{gap:4px;border-bottom:1px solid #ffffff20;margin:18px 0;flex-wrap:wrap}
+#accountPanel .acTabs button{border-radius:0;color:#b4b3b7;padding:10px 8px}
+#accountPanel .acTabs .acOn{color:white;border-bottom:2px solid #ff583c}
+#accountPanel .balance{display:grid;grid-template-columns:1fr auto;align-items:center;background:#222225;border-radius:13px;padding:22px;gap:10px}
+#accountPanel .balance h3{font-size:42px;margin:0;line-height:1.2}
+#accountPanel .balance meter{grid-column:1/-1;width:100%;height:13px}
+.balance meter::-webkit-meter-bar{background:#414145;border:none}
+.balance meter::-webkit-meter-optimum-value{background:#ff6645}
+#accountPanel .balance>span:last-child{text-align:right}
+#accountPanel h4{font-size:16px;margin:18px 0 8px}
+.acSettings{margin:20px 0;cursor:pointer}
+#accountPanel input[type=checkbox]{width:auto;accent-color:#ff583c}
+#accountPanel button:focus-visible{outline:2px solid #ffad96}
+@media(max-width:480px){#accountPanel .balance{padding:14px;grid-template-columns:1fr}#accountPanel .balance>span:last-child{text-align:left}#accountPanel .acTabs button{font-size:12px;padding:8px 5px}}

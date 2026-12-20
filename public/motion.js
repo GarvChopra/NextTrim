@@ -1,3 +1,5 @@
+import {filmPlan} from './cinema.js'
+import {renderDesign} from './designs.js'
 import {editionFrame} from './editions.js'
 import {beatGrid,musicFrame} from './storyframe.js'
 import {reels,reel} from './reels.js'
@@ -29,6 +31,7 @@ export function emotion(text){
  return -1
 }
 export function plan(p){
+ if(p.design){const film=filmPlan(p);if(film?.length)return film}
  const grid=beatGrid(p),a=p.analysis,start=p.start,end=start+p.length
  const edges=[start]
  for(let i=1;i<4;i++){
@@ -109,6 +112,10 @@ export function draw(canvas,p,time,images={}){
  const c=canvas.getContext('2d'),unit=Math.min(canvas.width,canvas.height)
  const W=canvas.width/unit,H=canvas.height/unit,X=W/2,Y=H/2
  const a=p.analysis,t=Math.max(0,time-p.start),anime=p.style==='Anime Cinematic',style=modes.indexOf(p.style)
+ if(p.design){
+  const pulse=renderDesign(canvas,p,time,images)
+  if(pulse!==undefined){paintLayers(c,p,t,images,pulse);return}
+ }
  const cache=[p.beatOffset,p.arrangement,p.instructions,p.grade,p.setting,p.mode,p.pace,p.fixBackdrop,p.atmosphere,a,p.timeline,p.start,p.length,p.lines,p.anime,p.pack,p.lines.length,p.lyrics,p.format,p.style,p.genre,p.mood,p.variations?.join()]
  if(!key||cache.some((v,i)=>key[i]!==v)){key=cache;cached=plan(p)}
  const index=Math.max(0,cached.findLastIndex(s=>s.at<=time)),s=cached[index],ai=s.ai

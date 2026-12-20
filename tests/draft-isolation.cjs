@@ -11,7 +11,7 @@ const origin='http://127.0.0.1:4275'
  const p=await context.newPage(),editor=await context.newPage()
  await p.goto(origin)
  await editor.goto(origin)
- await editor.click('header [data-go=studio]')
+ await editor.locator('main [data-go=studio]:visible').first().click()
  await editor.waitForSelector('#credits')
  const save=async()=>{
   await editor.click('#save')
@@ -36,7 +36,8 @@ const origin='http://127.0.0.1:4275'
  await p.click('header [data-go=projects]')
  await p.waitForSelector('.project')
  await p.click('header [data-account=home]')
- await p.click('[data-account=logout]')
+ await p.click('.acSettings summary')
+ await p.click('#accountPanel [data-account=logout]')
  await editor.waitForSelector('header [data-account=home]:has-text("Log in")')
  assert.equal(await editor.locator('#preview').count(),0)
  await p.waitForSelector('header [data-account=home]:has-text("Log in")')

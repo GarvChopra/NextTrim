@@ -1,3 +1,4 @@
+import {scores} from './film-scores.mjs'
 import {creatorAsset,creatorSongs} from './public/creator-assets.js'
 import {accounts,accountPlans,number} from './accounts.mjs'
 import {renderIssues} from './identity.mjs'
@@ -46,7 +47,7 @@ async function serve(req,res,path){
   const mime=types[extname(file)]
   requireOK(mime && /^[\w -][\w .\/-]*$/.test(file) && !file.includes('..'),'File unavailable',404)
   const target=join(root,'public',file)
-  const fullSong=creatorSongs.some(id=>target.toLowerCase()===join(root,'public',id+'.mp3').toLowerCase())
+  const fullSong=creatorSongs.some(id=>target.toLowerCase()===join(root,'public',id.startsWith('song')?'music':'',id+'.mp3').toLowerCase())
   if(target.toLowerCase()===join(root,'public','voice-worker.js').toLowerCase()){
     res.setHeader('Cache-Control','private, no-store')
     await requireCreatorAI(req)
@@ -343,6 +344,16 @@ http.createServer(async(req,res)=>{
       const protectedRoute=path.startsWith('/api/auth/') || path.startsWith('/account/') ||
         ['/account','/queue','/begin','/frame','/finish','/cancel','/recover'].includes(path)
       requireOK(!protectedRoute,'Studio preview only. Accounts, payments and exports are temporarily unavailable.',503)
+    }
+    if(path==='/film-score'&&req.method==='GET'){
+      const id=q.get('id')
+      requireOK(scores.has(id),'Unknown film.',404)
+      if(creatorAsset(id)){
+        const user=!previewOnly&&await ledger.lookup(req)
+        requireOK(user,'Sign in to use this film.',401)
+        requireOK((await ledger.status(user)).account.plan==='creator','Creator required.',403)
+      }
+      return res.end(JSON.stringify(scores.get(id)))
     }
     if(path==='/webhooks/razorpay'){
       requireOK(!previewOnly&&req.method==='POST','Webhook unavailable.',503)

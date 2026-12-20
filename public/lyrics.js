@@ -241,7 +241,7 @@ export function lyricsUI(p,root){
  }
  rights.onchange=()=>p.lyricPermission=rights.checked
  review.onchange=()=>p.transcriptReviewed=review.checked
- if(['localhost','127.0.0.1'].includes(location.hostname))fetch('/local-transcript').then(r=>r.ok?r.json():null).then(data=>{if(data?.ready)$('voiceLanguage').hidden=true}).catch(()=>{})
+ if(['localhost','127.0.0.1'].includes(location.hostname))import('./account.js').then(m=>m.account()?.plan==='creator'?fetch('/local-transcript'):null).then(r=>r?.ok?r.json():null).then(data=>{if(data?.ready)$('voiceLanguage').hidden=true}).catch(()=>{})
  display()
  return {
   cancel,

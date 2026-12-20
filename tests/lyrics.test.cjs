@@ -43,10 +43,15 @@ function tagged(text='',sync=false){
  await p.goto('http://127.0.0.1:4290/')
  await login(p)
  const upload=async data=>{
+  if(!await p.locator('header [data-go=create]').isVisible())await p.click('#links [data-go=projects]')
+  const previous=await p.$('#audio')
   await p.click('header [data-go=create]')
+  if(previous)await p.waitForFunction(el=>!el.isConnected,previous)
+  await p.waitForSelector('#audio',{state:'attached'})
   await p.setInputFiles('#audio',data)
-  await p.waitForSelector('#excerpt:visible')
-  await p.waitForFunction(()=>!document.querySelector('#next').disabled)
+  await p.waitForSelector('#info:has-text(\"BPM\")')
+  await p.waitForFunction(()=>!document.querySelector('#next').disabled && !document.querySelector('#info').hasAttribute('aria-busy'))
+
  }
  await upload(tagged('मेरा गीत\nनई सुबह'))
  assert.equal(await p.inputValue('#lyrics'),'मेरा गीत\nनई सुबह')

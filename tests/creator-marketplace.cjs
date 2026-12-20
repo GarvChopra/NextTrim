@@ -19,11 +19,16 @@ Object.assign(process.env,{PROMOCUT_PORT:'4397',RAZORPAY_MODE:'off',SMTP_URL:'',
  await market()
  await p.setViewportSize({width:390,height:844})
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
- assert.equal(await p.locator('.creatorBadge').count(),6)
+ assert.equal(await p.locator('.creatorBadge').count(),12)
  for(const id of ['rush','paper','veil','sable','arc','tide']){
  assert.equal(await status('/track-previews/'+id+'.mp3'),200)
  assert.equal(await status('/'+id+'.mp3'),403)
  assert.equal(await post('/account/creator-asset?id='+id),403)
+ }
+ for(const id of ['song1035128','song1057411','song1069008','song1143112','song1150739','song1627102']){
+  assert.equal(await status('/track-previews/'+id+'.mp3'),200)
+  assert.equal(await status('/music/'+id+'.mp3'),403)
+  assert.equal(await post('/account/creator-asset?id='+id),403)
  }
  assert.equal(await status('/dawn.mp3'),200)
  assert.equal(await post('/queue?request='+crypto.randomUUID()+'&features=basic&assets=t-7&resolution=720'),403)
@@ -31,16 +36,16 @@ Object.assign(process.env,{PROMOCUT_PORT:'4397',RAZORPAY_MODE:'off',SMTP_URL:'',
  await p.waitForFunction(()=>document.querySelector('.lib-modal audio')?.currentTime>0)
  await p.click('.lib-modal [data-use=rush]')
  await p.waitForSelector('#accountPanel[open]')
- assert.match(await p.locator('#accountPanel').innerText(),/8 premium templates · 6 premium songs/)
+ assert.match(await p.locator('#accountPanel').innerText(),/46 premium templates · 12 premium songs/)
  await p.click('[data-account=close]')
  await p.click('[data-tab=templates]')
- assert.equal(await p.locator('.creatorBadge').count(),8)
+ assert.equal(await p.locator('.creatorBadge').count(),46)
  await p.click('[data-preview=t-7]')
  await p.waitForSelector('.lib-modal canvas')
  await p.click('.lib-modal [data-use=t-7]')
  await p.waitForSelector('#accountPanel[open]')
  await p.click('[data-account=close]')
- console.log('Free previews, pricing, 8+6 badges, server locks passed')
+ console.log('Free previews, pricing, 46+12 badges, server locks passed')
  await p.setViewportSize({width:1360,height:850})
  const db=new DatabaseSync(dir+'/accounts.sqlite'),id=(await (await p.request.get(origin+'/account')).json()).account.id
  db.prepare("INSERT INTO memberships VALUES(?,'creator',?,?)").run(id,Date.now()-1000,Date.now()+900000)

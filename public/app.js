@@ -1,3 +1,5 @@
+import {prepareFilm,loadFilm} from './cinema.js'
+import {authorize} from './library.js'
 import {creatorAsset} from './creator-assets.js'
 import {allowAI,account,ready,refresh,panel} from './account.js'
 import {vault} from './vault.js'
@@ -108,7 +110,7 @@ async function media(k,b){
  return el
 }
 function syncClip(project,time,rendering=false){
- if(!project.timeline?.some(clip=>clip.visual&&images['clip:'+clip.visual]))return
+ if(project.design||!project.timeline?.some(clip=>clip.visual&&images['clip:'+clip.visual]))return
  const scene=plan(project).findLast(s=>time>=s.at)
  if(!scene||time>=scene.next)return
  const video=images['clip:'+scene.visual]
@@ -227,30 +229,37 @@ function bindAssets(){
  p.color='#'+rgb.map(n=>Math.round(50+n*205/Math.max(1,...rgb)).toString(16).padStart(2,'0')).join('')
  if($('#color'))$('#color').value=p.color
  }
- if(k==='footage'&&$('#scenes')&&!p.arrangement){p.format='Cinematic';document.querySelectorAll('[data-f]').forEach(b=>b.classList.toggle('active',b.dataset.f===p.format))}
+ if(k==='footage'&&$('#scenes')&&!p.design&&!p.arrangement){p.format='Cinematic';document.querySelectorAll('[data-f]').forEach(b=>b.classList.toggle('active',b.dataset.f===p.format))}
  e.target.title=assets[k]+' ready'
  if($('#scenes')){scenes();save();toast(assets[k]+' added')}
  }catch{toast('Use a playable video up to 150 MB or raster image up to 15 MB.');e.target.value=''}
  }
 }
 function create(){
- screen(`<section class="page create"><div class=bar><small>CREATE STUDIO</small><div class=row><button data-go=market>Browse marketplace ↗</button><button data-go=demo>Try Demo ↗</button></div></div><h2>Quick Create</h2><p class=lede>Choose a song. Describe your idea or go straight to a first cut.</p>
- <div class=pair><div class=panel><label id=drop><span class=uploadIcon aria-hidden=true>↑</span><strong>Drop your song here</strong><span class=choose>Choose audio</span><input id=audio type=file accept="audio/*,.m4a"><span>MP3, WAV, M4A · Up to 150 MB</span></label><div id=info role=status></div><div id=excerpt hidden><canvas id=wave width=1200 height=60></canvas><label id=cut></label><input type=range id=startAt aria-label="Excerpt start" step=.01 min=0></div><audio controls></audio>
+ screen(`<section class="page create"><div class=bar><small>QUICK CREATE</small><div class=row><button data-go=market>Browse marketplace ↗</button><button data-go=demo>Try Demo ↗</button></div></div><h2>Quick Create</h2><p class=lede>Choose music, preview a film and add your lyrics. Finish the cut in Studio.</p>
+ <div class="pair qcGrid"><div class=panel><h3>Soundtrack</h3><label id=drop><span class=uploadIcon aria-hidden=true>↑</span><strong>Drop your song here</strong><span class=choose>Choose audio</span><input id=audio type=file accept="audio/*,.m4a"><span>MP3, WAV, M4A · Up to 150 MB</span></label><div id=info role=status></div><div id=excerpt hidden><canvas id=wave width=1200 height=60></canvas><label id=cut></label><input type=range id=startAt aria-label="Excerpt start" step=.01 min=0></div><audio controls></audio>
  ${select("format","Video type",formats)}<details><summary>Track details & release</summary><div class=pair>${field('title','Song title')+field('artist','Artist name')+field('genre','Genre')+field('mood','Mood')}</div>
  ${field('date','Release date','date')+field('link','Streaming link','url')}</details></div>
- <div class=panel><h3>Lyrics & visuals</h3><div class=lyricTools>
+ <div class="panel qcRight"><div id=quickLooks></div></div><div class="panel qcWords"><h3>Lyrics & visuals</h3><details><summary>Find or transcribe lyrics</summary><div class=lyricTools>
  <label><input type=checkbox id=allowLookup checked> Auto-match tagged songs on LRCLIB</label>
  <p>Only title and artist are sent. Duration is checked here. Turn off for private releases.</p>
  <div class=row><button id=findLyrics>Find lyrics</button><button type=button id=voiceLyrics>Extract lyrics from audio</button><select id=voiceLanguage aria-label="Audio language"><option value=en>English</option><option value=hi>Hindi</option></select><button type=button id=cancelLyrics hidden>Stop</button></div>
  <p>On device · Up to 5 minutes. First use downloads a speech model. Check the words before export.</p>
- <p id=lyricNotice role=status></p></div>
- <label>Lyrics · Optional<textarea rows=7 id=lyrics data-key=lyrics placeholder="Paste lyrics, one line at a time">${esc(p.lyrics)}</textarea></label>
+ <p id=lyricNotice role=status></p></div></details>
+ <label>Lyrics · Optional<textarea rows=3 id=lyrics data-key=lyrics placeholder="Paste one line per row, or import timed LRC">${esc(p.lyrics)}</textarea></label>
  <div class=lyricTools><label id=reviewRow hidden><input id=checkWords type=checkbox> I reviewed the uncertain transcript.</label>
  <label id=rightsRow hidden><input id=rights type=checkbox> I own or have permission to use these lyrics in this video.</label></div>
  <label>Import TXT or LRC<input type=file id=lrc accept=".txt,.lrc"></label>${field('language','Language')}
- <details><summary>Artwork & footage · Optional</summary>${assetFields()}</details>${field('instructions','Creative notes')}</div></div>
- <div class=bar><p>Audio stays on this device until export.</p><div class=row><button id=next>Creative direction</button><button class=primary id=quick>Preview video →</button></div></div></section>`)
+ <details><summary>Replace footage or add artwork</summary>${assetFields()}</details>${field('instructions','Creative notes')}</div></div>
+ <div class=bar><p>Audio stays on this device until export.</p><div class=row><button id=next>Creative direction</button><button class=primary id=quick>Preview in Studio →</button></div></div></section>`)
  bind();bindAssets()
+ const quickHost=$('#quickLooks')
+ import('./quick.js').then(({quickPicker})=>{
+  if(quickHost.isConnected)quickPicker(quickHost,p,options=>{
+   Object.assign(p,{selectedTemplate:true},options)
+   $('#format').value=p.format;mark()
+  },images)
+ })
  const picker=document.createElement('div')
  picker.className='songStarts'
  $('#excerpt').append(picker)
@@ -261,7 +270,7 @@ function create(){
   const btn=document.createElement('button')
   btn.dataset.start=format;btn.textContent=title
   btn.onclick=()=>{
-   Object.assign(p,score(format),{selectedTemplate:true})
+   Object.assign(p,{design:null,marketTemplate:null},score(format),{selectedTemplate:true})
    $('#format').value=format;formatOptions.open=false
    mark()
    if(format==='Lyric'&&!p.lyrics)$('#lyrics').focus()
@@ -275,8 +284,9 @@ function create(){
   const button=document.createElement('button')
   button.dataset.edition=item.id
   button.textContent=item.title+' · Creator'
-  button.onclick=()=>{
-   Object.assign(p,editionOptions(item),{selectedTemplate:true})
+  button.onclick=async()=>{
+   if(!await authorize('t-art-'+item.id))return
+   Object.assign(p,{design:null,marketTemplate:null},editionOptions(item),{selectedTemplate:true})
    $('#format').value=p.format
    formatOptions.open=false;mark()
    if(item.format==='Lyric'&&!p.lyrics)$('#lyrics').focus()
@@ -284,6 +294,7 @@ function create(){
   artChoices.append(button)
  }
  function mark(){
+  quickHost.dispatchEvent(new Event("sync-look"))
   for(const btn of picker.querySelectorAll('button'))btn.setAttribute('aria-pressed',btn.dataset.edition?p.arrangement===btn.dataset.edition:p.arrangement==='Sleeve'&&p.format===btn.dataset.start)
  }
  const formatOptions=document.createElement('details')
@@ -291,7 +302,7 @@ function create(){
  const formatLabel=$('#format').parentElement
  formatLabel.before(formatOptions)
  formatOptions.append(formatLabel)
- $('#format').addEventListener('input',()=>{p.arrangement=null;mark()})
+ $('#format').addEventListener('input',()=>{p.arrangement=null;p.design=p.marketTemplate=null;mark()})
  const lyricUI=lyricsUI(p,$(".create"))
  for(const [key,choices] of Object.entries({
   genre:['Cinematic','Electronic','Hip-hop','Lo-fi','Ambient','Pop','Rock','Anime'],
@@ -372,7 +383,7 @@ function create(){
  if(!p.selectedTemplate&&!p.inStudio)p.anime=worlds[tone]||(p.analysis.bpm>135?'Action':p.analysis.bpm<90?'Romantic':'Melancholic')
  let hint=p.genre+' '+p.mood
  if(!p.selectedTemplate&&!p.inStudio)p.style=/anime/i.test(hint)?'Anime Cinematic':/dance|rock|fast|energetic/i.test(hint)?'Energetic':/pop|love|soft|romantic/i.test(hint)?'Dreamy':/electro|techno/i.test(hint)?'Futuristic':/jazz|retro/i.test(hint)?'Vintage film':p.style
- if(quick&&p.format==='Lyric'&&!p.lines.length&&p.arrangement!=='Type'){$('#lyrics').focus();return toast('Add lyrics to preview a lyric teaser.')}
+ if(quick&&!p.design&&p.format==='Lyric'&&!p.lines.length&&p.arrangement!=='Type'){$('#lyrics').focus();return toast('Add lyrics to preview a lyric teaser.')}
  if(p.instructions&&p.appliedInstructions!==p.instructions){Object.assign(p,interpret(p.instructions,p));p.appliedInstructions=p.instructions}
  if(quick)return editor()
  direction()
@@ -445,6 +456,11 @@ async function save(project=p){
  try{await write}finally{pendingWrites.delete(write)}
 }
 async function editor(){
+ if(p.design){
+  const draft=p
+  try{await loadFilm(p.design)}catch(e){return panel('pricing',e.message)}
+  if(draft!==p)return
+ }
  p.inStudio=true
  p.textScale??=100
  p.textY??=70
@@ -481,7 +497,7 @@ async function editor(){
  ;[cv.width,cv.height]=dimensions(450)
  scrub.max=Math.max(0,p.analysis.duration-p.length);scrub.value=p.start=Math.max(0,Math.min(p.start,+scrub.max));if($('#position'))$('#position').max=p.length
  a.currentTime=reset||position<p.start||position>=p.start+p.length?p.start:position
- document.querySelectorAll('[data-f]').forEach(el=>{el.className=el.dataset.f===p.format?'active':'';el.onclick=()=>{if(el.dataset.f==='Lyric'&&!p.lines.length)return timing();p.format=el.dataset.f;sync();scenes();save()}})
+ document.querySelectorAll('[data-f]').forEach(el=>{el.className=el.dataset.f===p.format?'active':'';el.onclick=()=>{if(el.dataset.f==='Lyric'&&!p.lines.length)return timing();if(p.design){p.design=p.marketTemplate=null;p.format=el.dataset.f;return editor()}p.format=el.dataset.f;sync();scenes();save()}})
  }
  for(const [id,min,max,value] of [['textScale',50,175,p.textScale],['transitionMs',50,1200,p.transitionMs]]){
   const el=$('#'+id)
@@ -490,7 +506,7 @@ async function editor(){
   el.value=value
  }
  for(const el of [$('#camera'),$('#transition')])el.options[0].textContent='Automatic'
- const look=['depth','warp','arrangement','highlight','texture','particles','spectrum','mode','intro','pace','fixBackdrop','atmosphere','setting','style','anime','lyricStyle','font','color','intensity','textScale','ink','align','textY','camera','transition','transitionMs','grade','entrance']
+ const look=['design','marketTemplate','artScale','tempoScale','depth','warp','arrangement','highlight','texture','particles','spectrum','mode','intro','pace','fixBackdrop','atmosphere','setting','style','anime','lyricStyle','font','color','intensity','textScale','ink','align','textY','camera','transition','transitionMs','grade','entrance']
  const presets=new Map(JSON.parse(localStorage.getItem('nexttrim.templates')||'[]'))
  const legacy=localStorage.getItem('nexttrim.look')
  if(legacy&&!presets.has('Saved look'))presets.set('Saved look',JSON.parse(legacy))
@@ -511,9 +527,12 @@ async function editor(){
   $('#looks').value=name
   toast('Template saved on this device')
  }
- $('#loadLook').onclick=()=>{
+ $('#loadLook').onclick=async()=>{
   const preset=presets.get($('#looks').value)
   if(!preset)return
+  const key=preset.design||preset.marketTemplate||(preset.arrangement&&'t-art-'+preset.arrangement)
+  if(key&&!await authorize(key))return
+  p.design=p.marketTemplate=null
   for(const key of look)if(key in preset)p[key]=preset[key]
   if(preset.textLayers?.length){
    const other=p.layers.filter(l=>l.kind!=='text')
@@ -638,7 +657,7 @@ async function editor(){
  }
  if(dialog.open)a.volume=(p.volume??100)/100
  const v=images.footage
- if(v&&(p.arrangement||p.format==='Cinematic'||p.style==='Anime Cinematic')&&!v.seeking){
+ if(!p.design&&v&&(p.arrangement||p.format==='Cinematic'||p.style==='Anime Cinematic')&&!v.seeking){
   const target=sourceTime(v,p,t)
   if(Math.abs(v.currentTime-target)>.032)v.currentTime=target
  }
@@ -765,7 +784,7 @@ async function render(list,force=false){
    p.lyricPermission=true
   }
  }
- if(p.arrangement!=='Type'&&list.includes('Lyric')&&!p.lines.some(r=>r.text.trim()&&r.end>p.start&&r.start<p.start+p.length&&r.end>r.start))return toast('Add timed lyrics within this cut first.')
+ if(!p.design&&p.arrangement!=='Type'&&list.includes('Lyric')&&!p.lines.some(r=>r.text.trim()&&r.end>p.start&&r.start<p.start+p.length&&r.end>r.start))return toast('Add timed lyrics within this cut first.')
  if(!force){
   list=list.filter(format=>{
    const file=p.exports[format]?.file
@@ -773,7 +792,7 @@ async function render(list,force=false){
   })
   if(!list.length)return results()
  }
- const lockedAssets=[p.marketSong,p.marketTemplate].filter(creatorAsset)
+ const lockedAssets=[p.marketSong,p.design||p.marketTemplate].filter(creatorAsset)
  const premium=lockedAssets.length>0||['Tide','Type','Press'].includes(p.arrangement)||p.media?.logo||p.layers?.some(l=>l.mask&&l.mask!=='None'||l.turn||(l.finishScale??100)!==100||l.ease&&l.ease!=='Linear')
  const current=p
  checking=true
@@ -838,7 +857,8 @@ async function render(list,force=false){
  for(let i=0;i<N;i++){
  if(stop)throw Error('Export cancelled')
  const t=start+i/30,v=images.footage
- if(v&&(p.arrangement||format==='Cinematic'||p.style==='Anime Cinematic'))await seek(v,sourceTime(v,p,t))
+ if(project.design)await prepareFilm(project,t,images)
+ else if(v&&(p.arrangement||format==='Cinematic'||p.style==='Anime Cinematic'))await seek(v,sourceTime(v,p,t))
  await syncClip(project,t,true)
  if(hasVideoLayers)await syncLayers(p,images,t-start,false,true)
  draw(cv,project,t,images)
@@ -1053,7 +1073,8 @@ async function browse(section){
   a.beats=Array.from({length:Math.ceil(a.duration*a.bpm/60)},(_,i)=>60*i/a.bpm)
  }
  libraryCache.set(item.song.name,a)
- p={...fresh(),...item,media:item.cover?{cover:item.cover}:{},analysis:a,start:a.start,length:Math.min(15,a.duration)}
+ const film=p?.design?{design:p.design,marketTemplate:p.design,selectedTemplate:true,format:'Lyric',color:p.color,font:p.font,textScale:p.textScale,artScale:p.artScale,tempoScale:p.tempoScale}:{}
+ p={...fresh(),...item,...film,media:item.cover?{cover:item.cover}:{},analysis:a,start:a.start,length:Math.min(15,a.duration)}
  delete p.cover
  if(p.lyrics)p.lines=parse(p.lyrics,a.duration)
  return create()
@@ -1062,8 +1083,8 @@ async function browse(section){
  if(item.background){p.fixBackdrop=false;p.setting='automatic';p.media.background=item.background}
  else if(item.footage){
  const video=await media('footage',item.footage)
- p.shots=await inspect(video);p.media.footage=item.footage;p.format='Cinematic'
- }else{if(item.format)p.arrangement=null;Object.assign(p,item);if(item.format)p.selectedTemplate=true}
+ p.shots=await inspect(video);p.media.footage=item.footage;if(!p.design)p.format='Cinematic'
+ }else{if(item.format){p.arrangement=null;p.design=null;}Object.assign(p,item);if(item.format)p.selectedTemplate=true}
  if(p.song)return editor()
  create();toast('Added to your draft. Choose a song.')
  }})
@@ -1100,10 +1121,17 @@ function scenes(){
  panel.append(card)
  const key='scene'+(scene.clip?.image??scene.source??i)
  const time=(scene.at+scene.next)/2
- draw(card.querySelector('canvas'),p,time,images)
+ if(!p.design)draw(card.querySelector('canvas'),p,time,images)
  const thumb=document.createElement('canvas')
  thumb.width=132;thumb.height=64
  thumb.getContext('2d').drawImage(card.querySelector('canvas'),0,0,132,64)
+ if(p.design){
+  const frame=images['scene'+scene.clip.image]
+  const poster=frame&&!scene.clip.ignoreImage?frame:new Image()
+  const paint=()=>{for(const cv of [thumb,card.querySelector('canvas')])cv.getContext('2d').drawImage(poster,0,0,cv.width,cv.height)}
+  if(poster===frame)paint()
+  else{poster.onload=paint;poster.src='/cuts/'+scene.footage+'.webp'}
+ }
  block.querySelector('.jump').prepend(thumb)
  card.querySelector('.shot').onclick=()=>audio.currentTime=time
  card.querySelector('.variant').onclick=()=>{
