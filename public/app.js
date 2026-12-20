@@ -1,3 +1,4 @@
+import {creatorAsset} from './creator-assets.js'
 import {account,ready,refresh,panel} from './account.js'
 import {vault} from './vault.js'
 import {films,project} from './showcase.js'
@@ -344,7 +345,7 @@ function create(){
  for(const [key,value] of Object.entries({title:meta.title||name,artist:meta.artist,genre:meta.genre})){
   if(replacing||!p[key])$('#'+key).value=p[key]=value||''
  }
- p.beatOffset=0;p.analysis=a;p.pendingExport=null;p.copyDraft=null;p.credit=null;p.pack=null;if(!replacing)p.timeline=null;p.song=file;p.demo=false;p.start=a.start;p.length=Math.min(15,a.duration);p.lines=[];p.exports={};info();await lyricUI.load(meta)
+ p.beatOffset=0;p.analysis=a;p.pendingExport=null;p.copyDraft=null;p.credit=null;p.pack=null;if(!replacing)p.timeline=null;p.marketSong=null;p.song=file;p.demo=false;p.start=a.start;p.length=Math.min(15,a.duration);p.lines=[];p.exports={};info();await lyricUI.load(meta)
  }catch{if(n===version){toast('Invalid audio. Choose a playable song of at least 1 second, up to 150 MB.');$('#info').textContent='';if(p.song)info()}}
  finally{if(n===version&&panel.isConnected){panel.removeAttribute('aria-busy');$('#next').disabled=false}}
  }
@@ -771,13 +772,15 @@ async function render(list,force=false){
   })
   if(!list.length)return results()
  }
- const premium=['Tide','Type','Press'].includes(p.arrangement)||p.media?.logo||p.layers?.some(l=>l.mask&&l.mask!=='None'||l.turn||(l.finishScale??100)!==100||l.ease&&l.ease!=='Linear')
+ const lockedAssets=[p.marketSong,p.marketTemplate].filter(creatorAsset)
+ const premium=lockedAssets.length>0||['Tide','Type','Press'].includes(p.arrangement)||p.media?.logo||p.layers?.some(l=>l.mask&&l.mask!=='None'||l.turn||(l.finishScale??100)!==100||l.ease&&l.ease!=='Linear')
  const current=p
  checking=true
  try{await refresh()}catch{return toast('Could not check export credits. Retry shortly.')}finally{checking=false}
  if(current!==p||!$('#export'))return
  const user=account()
  if(!user)return panel('login','Sign in to export. Your edit stays open.')
+ if(user.plan==='free'&&lockedAssets.length)return panel('pricing','This project uses a Creator template or song.')
  if(user.plan==='free'&&(premium||Number(p.resolution)>720))return panel('pricing',premium?'Use a basic style without custom branding or advanced layer motion to export on Free.':'Choose 720p or 360p in Output to export on Free.')
  const retry=!force&&p.pendingExport?.request&&p.pendingExport.key===exportKey(list[0])
  if(!retry&&user.remaining<list.length)return panel('pricing','This export needs '+list.length+' credit(s). You have '+user.remaining+' left. Editing and previews are still available.')
@@ -806,7 +809,7 @@ async function render(list,force=false){
  for(const [j,format] of list.entries()){
  modal.querySelector('h3').textContent='Rendering '+format+' · '+(j+1)+' / '+list.length
  const project={...p,format}
- const queued=await (await post('/queue?'+new URLSearchParams({request:p.pendingExport.request,features:premium?'premium':'basic',resolution:p.resolution}))).json()
+ const queued=await (await post('/queue?'+new URLSearchParams({request:p.pendingExport.request,assets:lockedAssets.join(','),features:premium?'premium':'basic',resolution:p.resolution}))).json()
  let file
  if(queued.replay)file=await (await post('/recover?id='+queued.replay)).blob()
  else{
