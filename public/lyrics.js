@@ -199,6 +199,7 @@ export function lyricsUI(p,root){
   display()
  }
  async function find(voice=false,automatic=false){
+  if(voice&&!await (await import('./account.js')).allowAI())return
   if(!p.song){status.textContent='Upload a song first.';return}
   if(!voice&&(!p.artist.trim()||!p.title.trim())){
    status.textContent='Add title and artist to search, or choose Extract lyrics from audio.'

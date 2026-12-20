@@ -35,13 +35,22 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/ja
 function requireOK(condition,message,status=400){
   if(!condition) throw Object.assign(new Error(message),{status})
 }
+async function requireCreatorAI(req){
+  requireOK(ledger,'Accounts are temporarily unavailable.',503)
+  const user=await ledger.lookup(req)
+  requireOK(user,'Sign in to use NextTrim AI.',401)
+  requireOK((await ledger.status(user)).account.plan==='creator','NextTrim AI requires Creator.',403)
+}
 async function serve(req,res,path){
   const file=path==='/'?'index.html':decodeURIComponent(path.slice(1))
   const mime=types[extname(file)]
   requireOK(mime && /^[\w -][\w .\/-]*$/.test(file) && !file.includes('..'),'File unavailable',404)
   const target=join(root,'public',file)
   const fullSong=creatorSongs.some(id=>target.toLowerCase()===join(root,'public',id+'.mp3').toLowerCase())
-  if(fullSong){
+  if(target.toLowerCase()===join(root,'public','voice-worker.js').toLowerCase()){
+    res.setHeader('Cache-Control','private, no-store')
+    await requireCreatorAI(req)
+  }else if(fullSong){
     res.setHeader('Cache-Control','private, no-store')
     requireOK(ledger,'Account service unavailable.',503)
     const user=await ledger.lookup(req)
@@ -363,6 +372,10 @@ http.createServer(async(req,res)=>{
       requireOK(req.user,'Sign in to export.',401)
       if(path==='/account/payments'&&req.method==='GET')return res.end(JSON.stringify(await ledger.payment.history(req.user)))
 
+    }
+    if(path==='/local-transcript'||path==='/ai'||path==='/idea'){
+      res.setHeader('Cache-Control','private, no-store')
+      await requireCreatorAI(req)
     }
     if(path==='/local-transcript'&&req.method==='GET')return res.end(JSON.stringify({ready:voiceReady}))
     if(path==='/health' && ['HEAD','GET'].includes(req.method))return res.end(JSON.stringify({available:!health().offline,previewOnly,revision}))
