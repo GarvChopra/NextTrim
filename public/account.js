@@ -38,6 +38,15 @@ export async function refresh(){
  counters()
  if(signedIn)window.dispatchEvent(new Event('nt-login'))
 }
+export async function allowAI(){
+ try{await refresh()}catch{
+  await panel('pricing','Could not verify Creator access. Try again shortly.')
+  return false
+ }
+ if(account()?.plan==='creator')return true
+ await panel('pricing','NextTrim AI is included with Creator. Your edit is still here.')
+ return false
+}
 export const ready=refresh().catch(()=>{})
 const refundPolicy='Successful purchases of export credits are final and non-refundable, whether used or unused, including accidental purchases and changes of mind, except where legally required. If payment is deducted but the transaction fails and purchased credits cannot be delivered, an eligible refund will be initiated within 5–7 business days after verification. Statutory consumer rights remain unaffected. Contact garvchopra0810@gmail.com.'
 const docs={
@@ -71,7 +80,7 @@ export async function panel(target='home',message=''){
  if(mode==='pricing'){
   const [f,c]=data.plans
   return screen('Choose your plan',`<div class="acPlans"><section><small>FREE</small><h3>₹0</h3><b>${f.limit} lifetime exports</b><p>First ${f.clean} watermark-free<br>Small watermark after that<br>${f.resolution}p · Basic styles<br>Unlimited previews</p>${button(a?'close':'signup',a?'Keep editing':'Start free','outline')}</section>
-  <section><small>CREATOR</small><h3>₹${c.price}</h3><b>${c.limit} exports</b><p>${c.resolution}p · No watermark<br>All creative styles<br>Advanced motion<br>Custom branding<br>8 premium templates · 6 premium songs</p>${a?.plan==='creator'?button('dashboard','Current plan · '+a.remaining+' exports left','primary'):button(a?'checkout':'login',a?'Buy Creator':'Log in to purchase','primary')}</section></div><p>One-time purchase · No recurring charges.</p><h4>Refund policy</h4><p>${refundPolicy}</p><div class="acLinks">${Object.keys(docs).map(k=>button(k,docs[k][0])).join('')}</div>`,message)
+  <section><small>CREATOR</small><h3>₹${c.price}</h3><b>${c.limit} exports</b><p>${c.resolution}p · No watermark<br>All creative styles<br>Advanced motion<br>Custom branding<br>NextTrim AI · Creator only<br>8 premium templates · 6 premium songs</p>${a?.plan==='creator'?button('dashboard','Current plan · '+a.remaining+' exports left','primary'):button(a?'checkout':'login',a?'Buy Creator':'Log in to purchase','primary')}</section></div><p>One-time purchase · No recurring charges.</p><h4>Refund policy</h4><p>${refundPolicy}</p><div class="acLinks">${Object.keys(docs).map(k=>button(k,docs[k][0])).join('')}</div>`,message)
  }
  if(mode==='history'&&a){
   await refresh()

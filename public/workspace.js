@@ -240,6 +240,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  let previous=null
  input.oninput=()=>{accept.hidden=true}
  async function suggest(remote){
+  if(remote&&!await (await import('./account.js')).allowAI())return
   const prompt=input.value.trim()
   if(!prompt)return input.focus()
   let patch=interpret(prompt,p)
@@ -796,7 +797,8 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  for(const name of ['AI Director','Storyboard','Pro Editor']){
   const btn=document.createElement('button');btn.textContent=name
   btn.setAttribute('aria-pressed',name==='Pro Editor')
-  btn.onclick=()=>{
+  btn.onclick=async()=>{
+   if(name==='AI Director'&&!await (await import('./account.js')).allowAI())return
    for(const el of modesBar.children)el.setAttribute('aria-pressed',el===btn)
    layout.classList.remove('compact','hideRight')
    assist.open=name==='AI Director'

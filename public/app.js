@@ -1,5 +1,5 @@
 import {creatorAsset} from './creator-assets.js'
-import {account,ready,refresh,panel} from './account.js'
+import {allowAI,account,ready,refresh,panel} from './account.js'
 import {vault} from './vault.js'
 import {films,project} from './showcase.js'
 import {editions,editionOptions} from './editions.js'
@@ -249,7 +249,7 @@ function create(){
  <label id=rightsRow hidden><input id=rights type=checkbox> I own or have permission to use these lyrics in this video.</label></div>
  <label>Import TXT or LRC<input type=file id=lrc accept=".txt,.lrc"></label>${field('language','Language')}
  <details><summary>Artwork & footage · Optional</summary>${assetFields()}</details>${field('instructions','Creative notes')}</div></div>
- <div class=bar><p>Audio stays on this device until export.</p><div class=row><button id=next>AI creative direction</button><button class=primary id=quick>Preview video →</button></div></div></section>`)
+ <div class=bar><p>Audio stays on this device until export.</p><div class=row><button id=next>Creative direction</button><button class=primary id=quick>Preview video →</button></div></div></section>`)
  bind();bindAssets()
  const picker=document.createElement('div')
  picker.className='songStarts'
@@ -410,7 +410,7 @@ async function direction(){
  screen(`<section class="page direction"><small>CREATIVE DIRECTION</small><h2>Set the tone.</h2><div class=pair><div>
  <h3>${esc(p.title)} · ${p.analysis.bpm} BPM</h3><p id=highlight>Suggested highlight from ${p.start.toFixed(2)}s · ${p.length.toFixed(1)} seconds</p>
  ${treatment('Visual treatment')+field('color','Accent','color')}
- ${field('instructions','Describe your video or request a change')}<div id=concept></div><button class=outline id=ai>Generate with AI ↗</button><p>Optional · Requests consent before sending text.</p>
+ ${field('instructions','Describe your video or request a change')}<div id=concept></div><button class=outline id=ai>Generate with AI ↗</button><p>Creator only · Requests consent before sending text.</p>
  <div class=row><button data-go=edit>← Details</button><button class=primary id=open>Open editor →</button></div></div>
  <div class=stage><canvas width=450 height=800></canvas></div></div></section>`)
  await loadImages();if(!$('#open'))return
@@ -425,6 +425,7 @@ async function direction(){
  function loop(){draw($('.stage canvas'),p,p.start+1+(performance.now()-t)/1000%(Math.max(1,p.length-2)),images);raf=requestAnimationFrame(loop)}loop()
  $('#open').onclick=editor
  $('#ai').onclick=async e=>{
+ if(!await allowAI())return
  if(p.lyricSource&&!p.lyricPermission)return toast('Confirm lyric rights in Edit song & lyrics before using AI.')
  if(!confirm('Send song details, lyrics, creative notes, asset types and analysis summary to NextTrim AI? External AI services may retain or train on submitted text. No audio or artwork leaves your device.'))return
  const btn=e.target;btn.disabled=true;btn.textContent='Directing…'
@@ -1016,9 +1017,10 @@ function ideas(){
  <form id=brief><h3>YouTube titles, description & hashtags</h3><label>Project<select id=kind><option value=song>Song</option><option value=film>Film</option></select></label>
  <label>Title or topic<textarea required id=topic maxlength=300 placeholder="A midnight train through a city of memories"></textarea></label>
  <div class=row><button class=primary type=submit>Generate with AI ↗</button><button type=button id=local>Use templates</button></div>
- <p>NextTrim AI uses your topic to draft YouTube copy.</p></form><div id=ideas></div></section>`)
+ <p>Creator includes AI writing. Use templates for free.</p></form><div id=ideas></div></section>`)
  const form=$('#brief')
  async function generate(remote){
+ if(remote&&!await allowAI())return
  const topic=$('#topic').value.trim(),kind=$('#kind').value
  if(!topic)return toast('Enter a topic first.')
  const out=$('#ideas')
