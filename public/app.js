@@ -2,7 +2,7 @@ import {ask} from './decision.js'
 import {prepareFilm,loadFilm} from './cinema.js'
 import {authorize} from './library.js'
 import {creatorAsset} from './creator-assets.js'
-import {allowAI,account,ready,refresh,panel} from './account.js'
+import {maxSeconds,allowAI,account,ready,refresh,panel} from './account.js'
 import {vault} from './vault.js'
 import {films,project} from './showcase.js'
 import {embedded,languageOf,metadata,parse,lyricsUI} from './lyrics.js'
@@ -11,7 +11,7 @@ import {interpret,modes as routes,reels} from './reels.js'
 import {syncLayers,fadeLevel,soundtrack,layerPanel} from './layers.js'
 import {landing,trackPage} from './front.js'
 let disposeHome
-import {draw,plan,worlds,preload,emotion} from './motion.js'
+import {loadVoiceCut,draw,plan,worlds,preload,emotion} from './motion.js'
 import {analyze} from './engine.js'
 import {seek,inspect,sourceTime} from './footage.js'
 const $=s=>document.querySelector(s),main=$('main'),dialog=$('body > dialog'),modal=dialog.querySelector('div')
@@ -100,6 +100,27 @@ function screen(html,home=false,section,anchor){
  trackPage(state)
 }
 const fresh=()=>({id:crypto.randomUUID(),hideTitle:true,title:'',artist:'',genre:'',mood:'',date:'',link:'',instructions:'',language:'',lyrics:'',lines:[],media:{},exports:{},anime:'Melancholic',style:styles[0],format:'Audio',lyricStyle:'Editorial',font:'Auto',color:'#ff553b',intensity:65,start:0,length:15,ratio:'9:16',resolution:720,cta:'New single'})
+async function importSceneClips(project, items, first, files, isCurrent){
+ const selected=Array.from(files)
+ if(!selected.length)return
+ if(selected.length>items.length-first)throw Error('Choose up to '+(items.length-first)+' clips for the remaining scenes.')
+ const clips=[]
+ for(const file of selected){
+  if(!file.size||file.size>150*1048576)throw Error('Each clip must be under 150 MB.')
+  const video=await media('video',file).catch(()=>null)
+  if(!video||!Number.isFinite(video.duration)||video.duration<.1)throw Error('Could not play '+file.name+'. Try an MP4 clip.')
+  clips.push({file,video,key:'Clip '+crypto.randomUUID()})
+ }
+ if(!isCurrent())return
+ const updated=items.slice()
+ clips.forEach(({file,video,key},i)=>{
+  project.media['clip:'+key]=file
+  const index=first+i
+  updated[index]={...items[index],visual:key,ignoreImage:true,offset:0}
+  if(project.inStudio)images['clip:'+key]=video
+ })
+ return updated
+}
 async function media(k,b){
  if(k==='audio'){
   const track=new Audio()
@@ -244,6 +265,15 @@ function bindAssets(){
  }catch{toast('Use a playable video up to 150 MB or raster image up to 15 MB.');e.target.value=''}
  }
 }
+function lengths(project){
+ const full=project.analysis.duration
+ return [...new Set([15,20,24,30,40,60,Math.min(full,maxSeconds()),project.length,full])]
+  .filter(n=>n>0&&n<=full).sort((a,b)=>a-b)
+}
+function lengthLabel(n,full){
+ const seconds=n.toFixed(1)+' s'
+ return n===full?'Full track · '+seconds:seconds
+}
 function create(editing=false){
  const extra=editing?`<div class="pair songOptions"><div>
  ${select("format","Video type",formats)}
@@ -263,7 +293,9 @@ function create(editing=false){
  screen(`<section class="page create songSetup ${editing?'songEdit':''}">
  <h2>${editing?'Edit song & lyrics':'Quick Create'}</h2>
  <p class=lede>${editing?'Update your track, lyrics and release details.':'Choose your song and the part you want to use.'}</p>
+ ${editing?'':'<div class="voiceMode"><button type=button id=voiceMode aria-pressed=false>Voiceover edit · Creator</button><div hidden id=voiceScript><label>Speech language<select id=spoken><option value=en>English</option><option value=hi>Hindi</option></select></label><label>Script (optional)<textarea id=narration rows=3 placeholder="Leave blank to transcribe your voiceover"></textarea></label><small>Pasted scripts use estimated timing. Check captions in Studio.</small></div></div>'}
  <label id=drop><span class=uploadIcon aria-hidden=true>↑</span><strong>Drop your song here</strong><span class=choose>Choose audio</span><input id=audio type=file accept="audio/*,.m4a"><span>MP3, WAV, M4A · Up to 150 MB</span></label><div id=info role=status></div>
+ ${editing?'':'<label class=sceneUploads><span>Video clips (optional)</span><input id=starterClips type=file accept="video/*" multiple><small>Clips fill scenes in the order you choose.</small></label>'}
  <div id=excerpt hidden>
  <div class=cutHeader><div>Song section <output id=cut for="startAt duration"></output></div>
  <label>Length<select id=duration></select></label></div>
@@ -278,6 +310,52 @@ function create(editing=false){
  <button class=primary id=quick>${editing?'Back to Studio':'Continue to Studio'} →</button></div></section>`)
  bind()
  const duration=$('#duration'),submit=$('#quick')
+ const voiceMode=$('#voiceMode')
+ let voice=false,job
+ if(voiceMode)voiceMode.onclick=async()=>{
+  if(!voice&&account()?.plan!=='creator'&&!await allowAI())return
+  if(!voiceMode.isConnected)return
+  voice=!voice
+  voiceMode.setAttribute('aria-pressed',voice)
+  voiceMode.textContent=voice?'✓ Voiceover edit · Creator':'Voiceover edit · Creator'
+  $('#voiceScript').hidden=!voice
+  $('.sceneUploads span').textContent=voice?'Video clips (1–12 required)':'Video clips (optional)'
+  $('.songNames').hidden=voice
+  $('#drop strong').textContent=voice?'Drop your voiceover here':'Drop your song here'
+  $('.songSetup .lede').textContent=voice?'Add narration and 1–12 clips for a vertical trailer.':'Choose your song and the part you want to use.'
+  submit.textContent=voice?'Create voiceover edit →':'Continue to Studio →'
+  if(voice&&p.song){p.start=0;p.length=p.analysis.duration;info()}
+ }
+ async function buildVoice(){
+  const files=Array.from($('#starterClips').files)
+  if(!files.length||files.length>12)return toast('Choose 1–12 video clips.')
+  const project=p,controller=job=new AbortController()
+  const current=()=>project===p&&submit.isConnected&&!controller.signal.aborted
+  const status=$('#info'),report=message=>{if(current())status.textContent=message}
+  const inputs=[...$('.songSetup').querySelectorAll('input,textarea,select,button')].filter(el=>!el.disabled)
+  inputs.forEach(el=>el.disabled=true)
+  const cancel=document.createElement('button')
+  cancel.textContent='Cancel'
+  cancel.onclick=()=>{controller.abort();status.textContent='Cancelled'}
+  submit.after(cancel)
+  try{
+   const access=await fetch('/account/creator-asset?id=voice-cut',{method:'POST',signal:controller.signal})
+   if(!current())return
+   if(!access.ok)return panel('pricing','Voiceover edits require Creator.')
+   const voiceCut=await loadVoiceCut()
+   if(!current())return
+   report('Preparing captions…')
+   const caption=await voiceCut.narration(project,$('#narration').value.trim(),$('#spoken').value,controller.signal,report)
+   if(!current())return
+   report('Placing your clips…')
+   const items=voiceCut.sequence(project,caption.lines,files.length)
+   const timeline=await importSceneClips(project,items,0,files,current)
+   if(!timeline||!current())return
+   Object.assign(project,caption,{timeline,marketTemplate:'voice-cut',selectedTemplate:true,design:null,arrangement:null,ratio:'9:16',format:'Lyric',hideTitle:true,title:project.title||'Voiceover edit',artist:project.artist||'Narrator',color:'#ffb344',textY:67})
+   return editor()
+  }catch(error){report(error.message+' You can paste your script and retry.')}
+  finally{job=null;inputs.forEach(el=>el.disabled=false);cancel.remove()}
+ }
  submit.disabled=!p.song
  $('#title').placeholder='Enter song name'
  $('#title').required=true
@@ -319,7 +397,7 @@ function create(editing=false){
  const a=p.analysis,slider=$('#startAt')
  $('#excerpt').hidden=false
  duration.replaceChildren()
- for(const n of [...new Set([15,20,24,30,p.length])].filter(n=>n<=a.duration))duration.add(new Option(n.toFixed(1)+' s',n))
+ for(const n of lengths(p))duration.add(new Option(lengthLabel(n,a.duration),n))
  duration.value=p.length
  duration.onchange=()=>{
   p.length=+duration.value
@@ -340,7 +418,7 @@ function create(editing=false){
  if(p.song)info()
  let version=0
  async function upload(file){
- if(!file)return
+ if(!file||job)return
  const panel=$("#info");let n=++version;lyricUI?.cancel();submit.disabled=true;if(editing)$('#next').disabled=true;panel.setAttribute('aria-busy','true');panel.textContent='Finding tempo and highlights…'
  try{
  if(file.size>150*1048576||!file.name.match(/\.(mp3|wav|m4a|ogg|aac|flac)$/i))throw Error()
@@ -357,6 +435,7 @@ function create(editing=false){
   if(replacing||!p[key]){p[key]=value||'';if($('#'+key))$('#'+key).value=p[key]}
  }
  p.beatOffset=0;p.analysis=a;p.pendingExport=null;p.copyDraft=null;p.credit=null;p.pack=null;if(!replacing)p.timeline=null;p.marketSong=null;p.song=file;p.demo=false;p.start=a.start;p.length=Math.min(15,a.duration);p.lines=[];p.exports={}
+ if(voice||p.marketTemplate==='voice-cut'){p.start=0;p.length=a.duration}
  info()
  if(editing)await lyricUI.load(meta)
  else{
@@ -380,10 +459,11 @@ function create(editing=false){
  if(editing)$('#lrc').onchange=async e=>{const f=e.target.files[0];if(f&&f.size<500000){lyricUI?.cancel();$('#lyrics').value=await f.text();$('#lyrics').dispatchEvent(new Event('input'));}else toast('Select a text file below 500 KB')}
  $('#quick').onclick=()=>prepare(true)
  if(editing)$('#next').onclick=()=>prepare(false)
- function prepare(quick){
+ async function prepare(quick){
  if(submit.disabled)return toast('Finishing song analysis. You can stop lyric lookup to continue.')
  lyricUI?.cancel()
  if(!p.song)return toast('Choose a song first.')
+ if(voice)return buildVoice()
  p.title=p.title.trim()
  if(!p.title){$('#title').focus();return toast('Enter the song name.')}
  p.artist=p.artist.trim()
@@ -401,6 +481,17 @@ function create(editing=false){
  if(!p.selectedTemplate&&!p.inStudio)p.style=/anime/i.test(hint)?'Anime Cinematic':/dance|rock|fast|energetic/i.test(hint)?'Energetic':/pop|love|soft|romantic/i.test(hint)?'Dreamy':/electro|techno/i.test(hint)?'Futuristic':/jazz|retro/i.test(hint)?'Vintage film':p.style
 
  if(p.instructions&&p.appliedInstructions!==p.instructions){Object.assign(p,interpret(p.instructions,p));p.appliedInstructions=p.instructions}
+ const files=$('#starterClips')?.files
+ if(files?.length){
+  const project=p
+  submit.disabled=true
+  try{
+   const items=await importSceneClips(project,plan(project).map(scene=>scene.clip),0,files,()=>p===project&&submit.isConnected)
+   if(!items)return
+   p.timeline=items
+  }catch(error){return toast(error.message)}
+  finally{submit.disabled=false}
+ }
  if(quick)return editor()
  direction()
  }
@@ -471,6 +562,12 @@ async function save(project=p){
  await write
 }
 async function editor(){
+ if(p.marketTemplate==='voice-cut'){
+  const draft=p
+  if(!await allowAI()||draft!==p)return
+  try{await loadVoiceCut()}catch{return toast('Could not load the voiceover template. Please retry.')}
+  if(draft!==p)return
+ }
  if(!p.artist?.trim()){create();$('#artist').focus();return toast('Enter the artist or band name.')}
  if(p.design){
   const draft=p
@@ -500,7 +597,7 @@ async function editor(){
  <div class=bar><code id=clock></code><button id=suggest>Use suggested highlight</button></div>
  <input id=scrub aria-label="Excerpt start" type=range step=.01 min=0>
  <div class=row><button id=here>Start at playhead</button><button id=play>▶ Preview</button></div></div>
- <div class=panel><small>OUTPUT</small><h3>Video settings</h3>${select('ratio','Aspect ratio',['9:16','1:1','16:9'])+select('length','Duration in seconds',[...new Set([15,20,24,30,p.length])].filter(n=>n<=p.analysis.duration))+select('resolution','Resolution (px) · 360 draft',[360,720,1080])+select('font','Typeface',['Auto','Georgia','Arial','Impact','Courier New'])+field('color','Accent','color')+field('intensity','Motion intensity','range')}
+ <div class=panel><small>OUTPUT</small><h3>Video settings</h3>${select('ratio','Aspect ratio',['9:16','1:1','16:9'])+select('length','Duration in seconds',lengths(p))+select('resolution','Resolution (px) · 360 draft',[360,720,1080])+select('font','Typeface',['Auto','Georgia','Arial','Impact','Courier New'])+field('color','Accent','color')+field('intensity','Motion intensity','range')}
  <details id=typography><summary>Text & motion</summary>
  ${field('overlay','Headline')+select('align','Alignment',['left','center','right'])+field('textY','Vertical position','range')+field('textScale','Text size','range')+field('ink','Text color','color')+select('entrance','Headline animation',['Still','Fade','Rise'])+select('camera','Camera',['','locked','push','pull','left','right','rise'])+select('transition','Transition',['','cut','wipe','dissolve','flash'])+field('transitionMs','Transition duration (ms)','range')+select('setting','Environment',['automatic','rain','city','eclipse','concert','ridge','moon','neon','dawn','mist','fire',...reels.map(r=>r[0])])+select('atmosphere','Motion overlay',['Off','Aurora','Rain','Snow','Embers','Tunnel','Radar','Leaks'])+select('grade','Lighting',['Original','Sunset','Midnight'])}
  <label>My templates<select id=looks></select></label><div class=row><button id=storeLook>Save as template</button><button id=loadLook>Apply</button></div></details>
@@ -534,6 +631,11 @@ async function editor(){
  scrub.max=Math.max(0,p.analysis.duration-p.length);scrub.value=p.start=Math.max(0,Math.min(p.start,+scrub.max));if($('#position'))$('#position').max=p.length
  a.currentTime=reset||position<p.start||position>=p.start+p.length?p.start:position
  for(const el of document.querySelectorAll('[data-f]'))el.classList.toggle('active',el.dataset.f===p.format)
+ }
+ for(const option of $('#length').options){
+  const n=Number(option.value)
+  option.value=String(n)
+  option.textContent=lengthLabel(n,p.analysis.duration)
  }
  for(const [id,min,max,value] of [['textScale',50,175,p.textScale],['transitionMs',50,1200,p.transitionMs]]){
   const el=$('#'+id)
@@ -601,7 +703,7 @@ async function editor(){
  }
  function change(items,focus){
   undo.push(snapshot())
-  if(undo.length>50)undo.shift()
+  if(undo.length>200)undo.shift()
   redo.length=0
   const scene=Number.isInteger(focus)&&plan({...p,timeline:items})[focus]
   applyTimeline(items,scene?(scene.at+scene.next)/2:a.currentTime)
@@ -617,16 +719,17 @@ async function editor(){
  $('#split').onclick=()=>{
   const time=a.currentTime
   const index=plan(p).findIndex(s=>time>s.at+.1&&time<s.next-.1)
-  if(index<0||clips().length>=12)return toast('Split inside a scene, up to 12 clips')
+  if(index<0||clips().length>=60)return toast('Split inside a scene, up to 60 clips')
   const items=clips(),clip=items[index]
   const weight=(time-plan(p)[index].at)/p.length
   const image=crypto.randomUUID()
+  const offset=(clip.offset||0)+(time-plan(p)[index].at)*(clip.speed||1)
   const original='scene'+(clip.image??clip.source)
   if(p.media[original]){
    p.media['scene'+image]=p.media[original]
    images['scene'+image]=images[original]
   }
-  items.splice(index,1,{...clip,weight},{...clip,image,weight:clip.weight-weight})
+  items.splice(index,1,{...clip,weight},{...clip,image,offset,weight:clip.weight-weight})
   change(items,index+1)
  }
  $('#track').onchange=e=>{
@@ -652,7 +755,7 @@ async function editor(){
   if(k!=='intensity'&&!['textScale','textY','transitionMs','overlay','ink'].includes(k))scenes()
  })
  bindAssets()
- const followScene=mountWorkspace({p,a,demo,media,images,save,toast,scenes,change,clips,generate,sync,editor,analyze,parse})
+ const followScene=mountWorkspace({p,a,demo,media,images,save,toast,scenes,change,clips,generate,sync,editor,analyze,parse,importSceneClips})
  const workspace=$('.edit')
  let timer
  function scheduleSave(){
@@ -719,6 +822,7 @@ async function editor(){
  syncClip(p,t)
  syncLayers(p,images,t-p.start,!a.paused)
  draw(cv,p,t,images)
+ cv.decorateSelection?.()
  const cursor=Math.max(0,Math.min(100,(t-p.start)/p.length*100))+'%'
  $('#track').style.setProperty('--cursor',cursor)
  $('#lyricLane').style.setProperty('--cursor',cursor)
@@ -731,7 +835,7 @@ async function editor(){
   excerptWave=wave.slice(Math.floor(waveStart*scale),Math.ceil(waveEnd*scale))
  }
  waveform(excerptWave,(t-p.start)/p.length)
- if(p.arrangement||p.design){
+ if(p.analysis.beats?.length){
   const ctx=$('#wave').getContext('2d')
   ctx.fillStyle='#fff9e3'
   for(const beat of p.analysis.beats){
@@ -885,7 +989,7 @@ async function post(path,body){
 }
 const renderFiles=new WeakMap()
 function exportKey(format){
- const {analysis,exports,pendingExport,updated,copyDraft,...inputs}=p
+ const {analysis,exports,pendingExport,updated,copyDraft,exportName,...inputs}=p
  return JSON.stringify({...inputs,format},(_,value)=>{
   if(!(value instanceof Blob))return value
   if(!renderFiles.has(value))renderFiles.set(value,crypto.randomUUID())
@@ -896,6 +1000,7 @@ const completed=new WeakMap()
 let checking=false
 async function render(list,force=false){
  if(busy||checking)return
+ if(p.length>maxSeconds()+.01)return toast('Export limit is '+maxSeconds()+' seconds. Choose a shorter section under Trim song.')
  if((p.lyricSource||!p.demo)&&p.lyrics.trim()){
   if(p.lyricSource==='Local transcript'&&!p.transcriptReviewed){
    if(!await ask('Review transcription','Local transcription may be inaccurate. Have you reviewed and corrected these lyrics?','Reviewed'))return
@@ -1015,7 +1120,15 @@ async function render(list,force=false){
  completed.set(file,exportKey(format))
  p.exports[format]={file,width,height,length,previous:p.exports[format]?.file,cuts:plan(project).map(s=>s.at-start)}
  p.pendingExport=j+1<list.length?{formats:list.slice(j+1),started:Date.now(),request:crypto.randomUUID(),key:exportKey(list[j+1])}:null
- await save()
+ try{
+  await save()
+ }catch(error){
+  if(error.name!=='QuotaExceededError')throw error
+  dialog.close()
+  results()
+  $('.campaign h2').insertAdjacentHTML('afterend','<p role="alert">Device storage is full. Download your completed MP4 now before leaving this page.</p>')
+  return
+ }
  }
  dialog.close();results()
  }catch(e){if(stop){p.pendingExport=null;await save().catch(()=>{})}if(ticket)await post('/queue?leave&id='+ticket).catch(()=>{});if(id)await post('/cancel?id='+id).catch(()=>{});toast(stop?'Export cancelled':(e.message||'Export failed')+' · Select Export MP4 to retry.')}
@@ -1041,7 +1154,7 @@ function results(){
   return `<section class=cutPlayer data-format="${k}">
    <video controls playsinline preload="metadata" src="${src}"></video>
    <div class=cutInfo><strong>${name(k)}</strong><code>${width} × ${height} · ${Number(length.toFixed(1))}s</code></div>
-   <div class=cutActions><a class=primary href="${src}" download="NextTrim-${k}.mp4">Download MP4 ↓</a><button data-still>Save frame</button><button data-edit=${k}>Edit</button><button data-redo=${k}>Regenerate</button>${compare}</div>
+   <div class=cutActions><a class=primary href="${src}" download="${esc(p.exportName||'NextTrim')}-${k}.mp4">Download MP4 ↓</a><button data-still>Save frame</button><button data-edit=${k}>Edit</button><button data-redo=${k}>Regenerate</button>${compare}</div>
    ${cuts?.length?`<details class="sceneOptions">
     <summary>Scenes (${cuts.length})</summary>
     <div class=cutChapters>${cuts.map((s,i)=>`<button data-time="${s}" aria-pressed="false" title="Preview at ${Number(s.toFixed(1))}s">Scene ${i+1}</button>`).join('')}</div>
@@ -1232,7 +1345,8 @@ function scenes(){
  if(next)block.innerHTML+='<input title="Drag to change the scene boundary" aria-label="Trim boundary '+(i+1)+'" type=range min=5 max=95 data-trim="'+i+'" value="'+100*(scene.next-scene.at)/(next.next-scene.at)+'">'
  const jump=block.querySelector('.jump')
  jump.onclick=()=>audio.currentTime=(scene.at+scene.next)/2
- jump.title=jump.textContent
+ const clipFile=p.media['clip:'+scene.visual]
+ jump.title=clipFile?.name?clipFile.name+' · '+jump.textContent:jump.textContent
  jump.draggable=true
  jump.setAttribute('aria-label','Scene '+(i+1)+', '+(scene.next-scene.at).toFixed(1)+' seconds')
  if(next){
@@ -1293,6 +1407,16 @@ export async function navigate(b){
  case 'home':home();break
  case 'edit':create(true);break
  case 'studio':if(!p?.song)p=await demo();editor();break
+ case 'voice':{
+  const current=p
+  if(!await allowAI()||current!==p||!b.isConnected)return
+  if(flushEdit&&!await flushEdit())return
+  try{await save(current)}catch{return toast('Could not save the current project. Check device storage.')}
+  if(current!==p||!b.isConnected)return
+  p=fresh();images={};create()
+  $('#voiceMode').click()
+  break
+ }
  case 'create':p=fresh();images={};create();break
  }
 }

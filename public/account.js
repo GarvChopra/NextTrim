@@ -48,6 +48,7 @@ async function loadAccount(){
  counters()
  if(signedIn)window.dispatchEvent(new Event('nt-login'))
 }
+export const maxSeconds=()=>data?.maxSeconds??600
 export async function allowAI(){
  try{await refresh()}catch{
   await panel('pricing','Could not verify Creator access. Try again shortly.')

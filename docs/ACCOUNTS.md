@@ -20,7 +20,7 @@ Stop the application before npm run migrate. It backs up existing SQLite data an
 
 ## Limits and review gates
 
-Free accounts receive 10 exports, and NEXTTRIM_CLEAN_EXPORTS defaults to 2. NEXTTRIM_MAX_SECONDS, NEXTTRIM_MAX_MB, NEXTTRIM_MAX_JOBS and NEXTTRIM_MAX_QUEUE default to 30, 150, 1 and 8. NEXTTRIM_ADMIN_EMAIL identifies the verified administrator. Keep it unset in public review builds. Monitor queue depth, release count and available disk. The admin panel includes account and render operations and payment verification.
+Free accounts receive 10 exports, and NEXTTRIM_CLEAN_EXPORTS defaults to 2. NEXTTRIM_MAX_SECONDS, NEXTTRIM_MAX_MB, NEXTTRIM_MAX_JOBS and NEXTTRIM_MAX_QUEUE default to 600, 150, 1 and 8. Set NEXTTRIM_MAX_SECONDS=600 to allow exports up to ten minutes on a service previously configured for 30 seconds. NEXTTRIM_ADMIN_EMAIL identifies the verified administrator. Keep it unset in public review builds. Monitor queue depth, release count and available disk. The admin panel includes account and render operations and payment verification.
 
 The encoder checks dimensions and applies watermarks. Browser JPEG uploads do not establish which scene controls produced the pixels. Premium creative style enforcement is incomplete. Single-host SQLite, process-local rate limits, email aliases, key rotation, account deletion retention and shared-browser privacy require review before production. Policy text is draft only. External email delivery, Google OAuth, Docker, production storage and live behavior remain unverified.
 

@@ -108,6 +108,12 @@ export function plan(p){
  })
 }
 let cached,key
+let renderVoice
+export async function loadVoiceCut(){
+ const voice=await import('./voice-cut.js')
+ renderVoice=voice.drawVoice
+ return voice
+}
 export function draw(canvas,p,time,images={}){
  if(canvas.id==='preview')canvas.titleAreas=[]
  const title=p.hideTitle?'':p.title
@@ -126,6 +132,11 @@ export function draw(canvas,p,time,images={}){
  const cache=[p.beatOffset,p.arrangement,p.instructions,p.grade,p.setting,p.mode,p.pace,p.fixBackdrop,p.atmosphere,a,p.timeline,p.start,p.length,p.lines,p.anime,p.pack,p.lines.length,p.lyrics,p.format,p.style,p.genre,p.mood,p.variations?.join()]
  if(!key||cache.some((v,i)=>key[i]!==v)){key=cache;cached=plan(p)}
  const index=Math.max(0,cached.findLastIndex(s=>s.at<=time)),s=cached[index],ai=s.ai
+ if(p.marketTemplate==='voice-cut'&&renderVoice&&images['clip:'+s.visual]){
+  renderVoice(c,p,time,images,s)
+  paintLayers(c,p,t,images,0)
+  return
+ }
  if(p.marketTemplate?.startsWith('t-promo-')){
   const override=s.clip?.visual||s.variation||p.fixBackdrop
   const plate=override?art[backgrounds.indexOf(s.visual)] : null

@@ -192,7 +192,7 @@ export function timedTranscript(chunks,duration){
  return lines.join('\n')
 }
 
-function browserTranscript(samples,language,signal,notice){
+function browserTranscript(samples,language,signal,notice,wordTiming){
  signal.throwIfAborted()
  return new Promise((resolve,reject)=>{
   const worker=new Worker('/voice-worker.js',{type:'module'})
@@ -203,15 +203,16 @@ function browserTranscript(samples,language,signal,notice){
   worker.onmessage=({data})=>{
    if(data.status)return notice(data.status)
    if(data.error)return finish(reject,Error(data.error))
+   if(data.wordTiming)return finish(resolve,{words:data.chunks})
    finish(resolve,timedTranscript(data.chunks,duration))
   }
   const duration=samples.length/16000
   notice('Loading speech model on this device…')
-  worker.postMessage({samples,language},[samples.buffer])
+  worker.postMessage({samples,language,wordTiming},[samples.buffer])
  })
 }
 
-export async function transcribe(p,signal,language,notice,clip=false){
+export async function transcribe(p,signal,language,notice,clip=false,wordTiming=false){
  const song=p.song
  const start=clip?p.start:0,length=clip?p.length:p.analysis.duration
  const local=['localhost','127.0.0.1'].includes(location.hostname)&&await fetch('/local-transcript',{signal}).then(r=>r.ok?r.json():null).then(data=>data?.ready).catch(()=>false)
@@ -239,7 +240,8 @@ export async function transcribe(p,signal,language,notice,clip=false){
     for(let i=0;i<samples.length;i++)samples[i]+=data[i]/buffer.numberOfChannels
    }
    if(!samples.some(x=>Math.abs(x)>.003))return null
-   const text=await browserTranscript(samples,language,signal,notice)
+   const text=await browserTranscript(samples,language,signal,notice,wordTiming)
+   if(text?.words)return text
    return result(text,language)
   }
   const pcm=new Int16Array(count)
@@ -252,6 +254,7 @@ export async function transcribe(p,signal,language,notice,clip=false){
   const {text,language:hint}=await res.json()
   return result(text,hint)
  }
+ if(wordTiming)return run()
  return p.audioId?cached([local?'voice3':'browser2',language,p.audioId,clip,start,length].join('.'),run):run()
 }
 
