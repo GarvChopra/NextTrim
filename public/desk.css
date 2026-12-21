@@ -600,3 +600,15 @@ main>.edit[aria-busy=true]{display:none!important}
 .edit .sceneMotion .choices {display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px;margin-top:14px}
 .edit .sceneMotion label{font-size:12px;margin:0}
 .edit .sceneMotion select{width:100%;min-width:0;padding:8px;font-size:13px;margin-top:5px}
+dialog.lineSheet>form{display:none}
+.lineSheet .lyricsHead,.lineSheet .lyricsTools{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lineSheet .lyricsHead{margin-bottom:14px}
+.lineSheet .lyricsHead h3{margin:0}
+.lineSheet #lyricsDone{padding:9px 20px;border-radius:24px}
+.lineSheet .lyricsTools button{font-size:13px;color:#ddd;padding:12px 0}
+.lineSheet .lyricsPaper{overflow:auto;max-height:calc(82dvh - 180px);scrollbar-width:thin;scrollbar-color:#555 transparent;border-top:1px solid #ffffff18;padding:10px 0;overscroll-behavior:contain}
+.lineSheet .lyricsPaper:not(.precise) details,.lineSheet .precise textarea{display:none}
+.lineSheet .editableCue textarea{display:block;width:100%;box-sizing:border-box;min-height:36px;resize:none;overflow:hidden;background:transparent;border:0;border-radius:6px;font-family:inherit;font-size:16px;line-height:1.55;padding:6px 8px;margin:0;color:#eee}
+.lineSheet .editableCue.playing textarea{color:#ff997e}
+.lineSheet .editableCue textarea:focus{background:#ffffff0c;outline:1px solid #ff876b;outline-offset:-1px}
+.lineSheet .precise .editableCue textarea{display:none}

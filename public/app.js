@@ -744,7 +744,7 @@ async function editor(){
   $('#position').value=t-p.start
   $('#counter').textContent=(t-p.start).toFixed(1)+' / '+p.length.toFixed(1)+'s'
  }
- if($('#stamp'))$('#stamp').textContent=t.toFixed(2)+' s'
+
  }
  raf=requestAnimationFrame(tick)
  }tick(50)
@@ -756,29 +756,43 @@ function timing(){
  audio.pause()
  if(!p.lines.length){$('#timing').dispatchEvent(new Event('addwords'));return}
  dialog.classList.add('lineSheet')
- modal.innerHTML=`<h3>Edit lyrics</h3>
+ modal.innerHTML=`<div class="lyricsHead"><h3>Lyrics</h3><button id="lyricsDone" class="primary">Done</button></div>
  <div class="linePlayback"><button id=toggle>▶ Play</button><input type=range min=0 max=${p.analysis.duration} value=${audio.currentTime} step=.01 id=seek aria-label="Seek song"><code id=stamp></code></div>
- <p>Tap a line to edit it. Drag the purple blocks on the timeline to adjust timing.</p>
- <button id=allLines>Show full song</button>
- ${p.lines.map((r,i)=>`<details class="oneLine" name="lyricRow"><summary>${esc(r.text)}</summary><div class=timing><input value="${esc(r.text)}"><input type=number min=0 step=.01 value=${r.start}><input type=number min=0 step=.01 value=${r.end}><button>Start here</button></div></details>`).join('')}`
+ <div class="lyricsTools"><button id=allLines>Full song</button><button id=preciseLyrics aria-pressed=false>Adjust timing</button></div>
+ <div class="lyricsPaper">
+ ${p.lines.map((r,i)=>`<div class="editableCue"><textarea rows="1" aria-label="Lyric ${i+1}" spellcheck="false" placeholder="Type a lyric">${esc(r.text)}</textarea><details class="oneLine" name="lyricRow"><summary>${esc(r.text)}</summary><div class=timing><input value="${esc(r.text)}"><input type=number min=0 step=.01 value=${r.start}><input type=number min=0 step=.01 value=${r.end}><button>Start here</button></div></details></div>`).join('')}</div>`
  const player=audio
  const onTime=()=>{
   const time=player.currentTime
+  const elapsed=Math.max(0,time-(full?0:p.start))
+  $('#stamp').textContent=Math.floor(elapsed/60)+':'+String(Math.floor(elapsed%60)).padStart(2,'0')
   $('#seek').value=time
   $('#toggle').textContent=player.paused?'▶ Play':'Ⅱ Pause'
   const active=p.lines.findIndex(l=>time>=l.start&&time<l.end)
-  if(active!==playing){rows[playing]?.parentElement.classList.remove('playing');rows[active]?.parentElement.classList.add('playing');playing=active}
+  if(active!==playing){rows[playing]?.closest('.editableCue').classList.remove('playing');rows[active]?.closest('.editableCue').classList.add('playing');playing=active}
   if(!full&&time>=p.start+p.length&&!player.paused)player.pause()
  }
  const rows=[...modal.querySelectorAll('.timing')]
  let full=false,playing=-1
  function filterLines(){
-  rows.forEach((row,i)=>row.parentElement.hidden=!full&&(p.lines[i].end<=p.start||p.lines[i].start>=p.start+p.length))
-  $('#allLines').textContent=full?'Selected clip':'Show full song'
+  rows.forEach((row,i)=>row.closest('.editableCue').hidden=!full&&(p.lines[i].end<=p.start||p.lines[i].start>=p.start+p.length))
+  $('#allLines').textContent=full?'Back to clip':'Full song'
   $('#seek').min=full?0:p.start
   $('#seek').max=full?p.analysis.duration:p.start+p.length
  }
- $('#allLines').onclick=()=>{full=!full;filterLines();if(!full)player.currentTime=p.start}
+ const paper=modal.querySelector('.lyricsPaper')
+ const fields=[...paper.querySelectorAll('textarea')]
+ const resize=el=>{el.style.height='auto';el.style.height=el.scrollHeight+'px'}
+ const fit=()=>fields.forEach(el=>{if(el.offsetWidth)resize(el)})
+ const observer=new ResizeObserver(fit)
+ $('#lyricsDone').onclick=()=>dialog.close()
+ $('#preciseLyrics').onclick=e=>{
+  const detailed=paper.classList.toggle('precise')
+  e.currentTarget.setAttribute('aria-pressed',detailed)
+  e.currentTarget.textContent=detailed?'Edit text':'Adjust timing'
+  fit()
+ }
+ $('#allLines').onclick=()=>{full=!full;filterLines();if(!full)player.currentTime=p.start;paper.scrollTop=0;fit();onTime()}
  $('#toggle').onclick=()=>{
   if(!player.paused)return player.pause()
   if(!full&&(player.currentTime<p.start||player.currentTime>=p.start+p.length))player.currentTime=p.start
@@ -830,7 +844,19 @@ function timing(){
   cues.append(mark)
  }
  row.parentElement.ontoggle=()=>{if(row.parentElement.open)words()}
- text.oninput=()=>{row.parentElement.querySelector('summary').textContent=r.text=text.value;delete r.accents;delete r.wordTimes;selected=0;words()}
+ const field=fields[i]
+ const update=value=>{
+  row.parentElement.querySelector('summary').textContent=r.text=value
+  delete r.accents;delete r.wordTimes;selected=0
+  if(row.parentElement.open)words()
+ }
+ text.oninput=()=>{field.value=text.value;update(text.value)}
+ field.oninput=()=>{field.value=field.value.replace(/\n+/g,' ');text.value=field.value;update(field.value);resize(field)}
+ field.onkeydown=e=>{
+  if(e.key!=='Enter'||e.isComposing)return
+  e.preventDefault()
+  fields.slice(i+1).find(el=>el.offsetWidth)?.focus()
+ }
  function setTime(){
   r.start=Math.min(p.analysis.duration-.01,Math.max(0,+start.value))
   r.end=Math.min(p.analysis.duration,Math.max(r.start+.01,+end.value))
@@ -842,9 +868,11 @@ function timing(){
  })
  dialog.onclose=()=>{
   for(const event of ['timeupdate','play','pause'])player.removeEventListener(event,onTime)
+  observer.disconnect()
   dialog.classList.remove('lineSheet')
   const prior=parse(p.lyrics,p.analysis.duration);if(p.lines.some((l,i)=>l.text!==prior[i]?.text)){p.lyrics=p.lines.map(l=>l.text).join('\n');p.original=p.lyrics;p.lyricSource??='Your draft';p.lyricPermission=false;p.transcriptReviewed=false;p.pack=null}p.lines=[...p.lines];modal.innerHTML='';audio.pause();audio.currentTime=returnTime;dialog.onclose=null;scenes();save()}
  dialog.showModal()
+ observer.observe(paper);fit()
  dialog.scrollTop=0
 }
 async function post(path,body){
