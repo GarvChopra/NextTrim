@@ -22,7 +22,7 @@ export async function loadFilm(id,{verify=false,warm}={}){
  return loading.get(id)
 }
 export function warmShot(project,time,score){
- getClip(cutAt(project,time,score).shot.id)
+ getClip(mediaKey(project,cutAt(project,time,score).shot))
 }
 function manualCut(p,time,score){
  const list=p.timeline
@@ -32,7 +32,8 @@ function manualCut(p,time,score){
   if(at+duration>time||n===list.length-1){
    const take=clip.take??n
    const shot=score.shots[(take+(clip.variation||0))%score.shots.length]
-   return {shot,n,age:Math.max(0,time-at),duration,clip,following:score.shots[(take+1)%score.shots.length]}
+   const next=list[n+1]
+   return {shot,n,age:Math.max(0,time-at),duration,clip,following:score.shots[((next?.take??(take+1))+(next?.variation||0))%score.shots.length]}
   }
   at+=duration
  }
@@ -65,6 +66,10 @@ export function cutAt(p,time,score){
   cursor+=count;at=next;n++
  }
 }
+const portraits=new Set([1034,1021,541,472])
+function mediaKey(p,shot){
+ return shot.ramp&&p.ratio==='9:16'&&portraits.has(shot.id)?'portrait/'+shot.id:shot.id
+}
 function getClip(id){
  let v=pool.get(id)
  if(v){pool.delete(id);pool.set(id,v);return v}
@@ -87,23 +92,44 @@ function source(p,images,cut){
  if(custom)return custom
  const still=images['scene'+(cut.clip?.image??'film'+cut.n)]
  if(still&&!cut.clip?.ignoreImage)return still
- const v=images.footage||getClip(cut.shot.id)
- if(!images.footage&&cut.duration-cut.age<.6)getClip(cut.following.id)
+ const v=images.footage||getClip(mediaKey(p,cut.shot))
+ if(!images.footage&&cut.duration-cut.age<(cut.shot.ramp?1.5:.6))getClip(mediaKey(p,cut.following))
  return v
 }
 function timestamp(v,p,cut,custom){
  const span=v.duration
- if(cut.clip?.visual&&custom)return ((cut.clip.offset||0)+cut.age)%span
+ if(cut.clip?.visual&&custom)return ((cut.clip.offset||0)+cut.age*(cut.clip.speed||1))%span
+ if(!custom&&cut.shot.ramp){
+  const {ramp,from,to}=cut.shot
+  const u=Math.min(1,cut.age/cut.duration)
+  // Integrate speed, keeping both endpoints fixed even after timeline trims.
+  const q=ramp==='brake'?.36*u+.64*(1-(1-u)**3):ramp==='launch'?.36*u+.64*u**3:
+   ramp==='rush'?u-.115*Math.sin(2*Math.PI*u):u
+  return Math.max(0,Math.min(span-.002,from+(to-from)*q))
+ }
  const start=custom?(p.shots?.[cut.n%p.shots?.length]?.time??cut.n*2.25):0
  return Math.min(span-.001,(start+cut.age*(custom?1:Math.min(1,span/cut.duration)))%span)
+}
+function outgoing(p,t,images,cut,score){
+ if(!score.direction||!cut.n||!['blend','fog','sun','dissolve'].includes(cut.clip?.transition||cut.shot.join))return
+ const length=Math.min(cut.clip?.transition?(p.transitionMs||260)/1000:.54,cut.duration*.4)
+ if(cut.age>=length)return
+ const last=cutAt(p,t-cut.age-.001,score)
+ const prev=source(p,images,last)
+ if(prev===source(p,images,cut))return
+ return {prev,last,opacity:1-cut.age/length}
+}
+async function readyAt(v,p,cut){
+ if(v instanceof HTMLImageElement)return
+ if(v.ready)await v.ready
+ await seek(v,timestamp(v,p,cut,!v.ready))
 }
 // Offline export waits for the target decoded frame. Preview coalesces outstanding seeks.
 export async function prepareFilm(p,t,images={}){
  if(!p.design)return
  const score=await loadFilm(p.design),cut=cutAt(p,t,score),v=source(p,images,cut)
- if(v instanceof HTMLImageElement)return
- if(v.ready)await v.ready
- await seek(v,timestamp(v,p,cut,!v.ready))
+ const tail=outgoing(p,t,images,cut,score)
+ await Promise.all([readyAt(v,p,cut),tail&&readyAt(tail.prev,p,tail.last)])
 }
 const errors=new Map(),buffers=new WeakMap()
 export function filmFrame(p,t,images){
@@ -114,16 +140,29 @@ export function filmFrame(p,t,images){
   return errors.get(p.design)||'Loading film…'
  }
  const cut=cutAt(p,t,score),v=source(p,images,cut)
- if(v instanceof HTMLImageElement)return {v,cut,score,entry}
+ const tail=outgoing(p,t,images,cut,score)
+ const visible=frame=>{
+  if(tail&&!(tail.prev instanceof HTMLImageElement)){
+   const back=decode(tail.prev,p,tail.last)
+   if(typeof back==='string')return {v:frame,cut,score,entry}
+   tail.prev=back
+  }
+  return {v:frame,cut,score,entry,tail}
+ }
+ if(v instanceof HTMLImageElement)return visible(v)
+ const frame=decode(v,p,cut)
+ return typeof frame==='string'?frame:visible(frame)
+}
+function decode(v,p,cut){
  if(v.error)return 'Footage unavailable'
  const target=timestamp(v,p,cut,!v.ready)
  if(v.readyState>=2&&v.videoWidth&&!v.seeking){
-  if(Math.abs(v.currentTime-target)<.001)return {v,cut,score,entry}
+  if(Math.abs(v.currentTime-target)<.001)return v
   let frame=buffers.get(v)
   if(!frame){frame=document.createElement('canvas');frame.width=Math.min(960,v.videoWidth);frame.height=Math.round(frame.width*v.videoHeight/v.videoWidth);buffers.set(v,frame)}
   frame.getContext('2d').drawImage(v,0,0,frame.width,frame.height)
   if(Math.abs(v.currentTime-target)>.022)v.currentTime=target
  }
  const frame=buffers.get(v)
- return frame?{v:frame,cut,score,entry}:'Loading shot…'
+ return frame||'Loading shot…'
 }

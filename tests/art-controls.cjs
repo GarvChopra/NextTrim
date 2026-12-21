@@ -34,9 +34,9 @@ process.env.FREE_ACCOUNT_CONFIRMED='false'
  await controls.locator('input').last().fill('245')
  assert.ok(pre!==await frame())
  await p.click('[data-style-id=Press]')
- await p.click('#cutTiming summary')
+ await p.click('#trimSong')
  for(const ratio of ['16:9','1:1','9:16']){
-  await p.selectOption('#ratio',ratio)
+  await p.click('#export');await p.selectOption('#ratio',ratio);await p.keyboard.press('Escape')
   await frame()
   await p.locator('#preview').screenshot({path:'screenshots/proof-'+ratio.replace(':','-')+'.jpg'})
  }

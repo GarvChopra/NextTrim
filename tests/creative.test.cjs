@@ -75,7 +75,7 @@ process.env.PROMOCUT_PORT='4297'
  await p.click('[data-tool=layers]')
  await p.click('#stack summary')
  const exportVideo=async name=>{
-  await p.click('#export')
+  await p.click('#export');await p.click('#confirmExport')
   await p.waitForSelector('.cutPlayer:not([hidden]) video',{timeout:160000})
   const [file]=await Promise.all([p.waitForEvent('download'),p.click('.cutPlayer:not([hidden]) a[download]')])
   const path='screenshots/'+name+'.mp4'
@@ -86,6 +86,7 @@ process.env.PROMOCUT_PORT='4297'
   console.log(name,'verified')
  }
  await exportVideo('Rain')
+ await p.click('.sceneOptions summary')
  await p.click('[data-time]:nth-child(3)')
  await p.waitForTimeout(1350)
  await shot('new-result')

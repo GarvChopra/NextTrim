@@ -1,3 +1,4 @@
+import {listedEdits} from './music-edits.js'
 import {verseTemplates,verseDemo} from './verse.js'
 import {loadFilm} from './cinema.js'
 import {collection} from './collection.js'
@@ -75,7 +76,19 @@ for(const [format,label] of [...starts,['Cinematic','Cinematic teaser']]){
  templates.push({id:'t-sleeve-'+format,title:'Sleeve · '+label,genre:'Collections',mood:'Editorial',art:'dawn',options:score(format)})
 }
 for(const item of editions)templates.push({id:'t-art-'+item.id,title:item.title+' · Creator',art:item.art,genre:item.genre,mood:'Art direction',options:editionOptions(item)})
+// Preserve the old IDs in saved projects without offering those experiments to new users.
+for(const id of ['t-2','route-0']){
+ const at=templates.findIndex(item=>item.id===id)
+ if(at>=0)templates.splice(at,1)
+}
+templates.unshift(...listedEdits)
 templates.push(...collection,...verseTemplates)
+function trailerCredit(item){
+ if(!item.track)return ''
+ const url=item.archive?'https://archive.org/details/'+item.archive:'https://commons.wikimedia.org/wiki/File:AuldLangSyne.ogg'
+ const terms=item.archive?'by/3.0':'publicdomain/zero/1.0'
+ return '<p>Preview music · <a href="'+url+'" target="_blank" rel="noopener">'+item.track+'</a> by '+item.by+' · Edited excerpt · <a target="_blank" rel="noopener" href="https://creativecommons.org/'+(item.archive?'licenses/':'')+terms+'/">'+(item.archive?'CC BY 3.0':'CC0')+'</a></p>'
+}
 export async function authorize(key,{film=false,current=()=>true,warm}={}){
  // A film score is itself a server-authorized resource, including on repeat selections.
  if(film){
@@ -163,7 +176,7 @@ export async function marketplace({main,choose,hasSong,section}){
  const use=a=>creatorAsset(a.id)&&account()?.plan!=='creator'?`<button class="lib-use" data-use="${a.id}">Unlock Creator ↗</button>`:`<button class="lib-use" data-use="${a.id}">${a.artist?'Use This Track':a.video||a.src?'Add to Project':'Use in Studio'} ↗</button>`
  function render(){
   for(const el of root.querySelectorAll('[data-tab],[data-view]'))el.setAttribute('aria-pressed',el.dataset.tab===tab||el.dataset.view===view)
-  const groups={music:['All','Vocals','Instrumental','Beats','Cinematic','Lo-fi','Romantic','Sad','Energetic','Rap','Anime','Ambient'],visuals:['All','Footage','Anime','Animated','Effects','Still images'],templates:['All','Lyrics only','Collections','Audio','Lyric','Release','Cinematic','Typography','Transitions']}
+  const groups={music:['All','Vocals','Instrumental','Beats','Cinematic','Lo-fi','Romantic','Sad','Energetic','Rap','Anime','Ambient'],visuals:['All','Footage','Anime','Animated','Effects','Still images'],templates:['All','Music promos','Lyrics only','Collections','Audio','Lyric','Release','Cinematic','Typography','Transitions']}
   $('.collections').innerHTML=groups[tab].map(g=>'<button data-group="'+g+'" aria-pressed="'+(group===g)+'">'+g+'</button>').join('')
   const tier=$('#lib-tier')
   tier.hidden=tab==='visuals'
@@ -175,7 +188,7 @@ export async function marketplace({main,choose,hasSong,section}){
    return group==='Typography'?a.options.lyricStyle==='Kinetic'||a.options.font:group==='Transitions'?a.options.transition:group===a.genre||a.options.format===group
   })
   if(view==='Featured')all=all.slice(0,4)
-  if(view==='New')all=tab==='templates'?all.filter(a=>a.options.design||a.genre==='Lyrics only'):all.slice(-4).reverse()
+  if(view==='New')all=tab==='templates'?all.filter(a=>a.options.design||a.genre==='Music promos'||a.genre==='Lyrics only'):all.slice(-4).reverse()
   if(view==='Saved')all=all.filter(a=>saved.has(a.id))
   if(view==='Recent')all=recent.map(get).filter(a=>all.includes(a))
   all=all.filter(a=>(!cat.value||a.genre===cat.value||a.tags?.split(' ').includes(cat.value))&&(!mood.value||mood.value===a.mood)&&[a.title,a.genre,a.tags,a.artist,a.mood,a.options?.style].join(' ').toLowerCase().includes(query.value.trim().toLowerCase()))
@@ -188,7 +201,7 @@ export async function marketplace({main,choose,hasSong,section}){
   list.className=tab
   list.innerHTML=all.map(a=>`<div class="lib-item">
   <button class="lib-art" data-preview="${a.id}" aria-label="Preview ${a.title}">
-  ${(a.options?.design||a.genre==='Lyrics only')?`<img loading="lazy" alt="" src="/prints/${a.id}.webp">`:a.loop?`<canvas width=360 height=240 data-loop="${a.loop}"></canvas>`:a.fx?`<canvas width=360 height=240 data-effect="${a.fx}"></canvas>`:a.art?`<img loading="lazy" alt="" src="/${a.art}.jpg">`:`<video muted playsinline preload="metadata" src="/${a.src}#t=0.1"></video>`}
+  ${(a.options?.design||a.genre==='Music promos'||a.genre==='Lyrics only')?`<img loading="lazy" alt="" src="/prints/${a.id}.webp">`:a.loop?`<canvas width=360 height=240 data-loop="${a.loop}"></canvas>`:a.fx?`<canvas width=360 height=240 data-effect="${a.fx}"></canvas>`:a.art?`<img loading="lazy" alt="" src="/${a.art}.jpg">`:`<video muted playsinline preload="metadata" src="/${a.src}#t=0.1"></video>`}
   ${creatorAsset(a.id)?'<strong class="creatorBadge">Creator</strong>':a.artist||a.options?'<strong class="freeFlag">Free</strong>':''}<span>${a.src&&!a.video&&!a.artist?'⤢':'▶'}</span>
   ${a.duration?`<code>0:${a.duration}</code>`:''}</button>
   <button class="lib-fav" data-fav="${a.id}" aria-label="Favorite ${a.title}" aria-pressed="${saved.has(a.id)}">${saved.has(a.id)?'♥':'♡'}</button>
@@ -207,6 +220,7 @@ export async function marketplace({main,choose,hasSong,section}){
  async function preview(a){
   const token=++serial
   body.innerHTML=`<h3>${a.title}</h3><div class="lib-media"></div><p>${a.artist||'NextTrim Originals'} · ${a.genre} · ${a.mood}</p><p>${a.options?.design?'Lyric film · Replace the footage, sync lyrics and adjust the type in Studio.':a.source?'CC BY 3.0 · Edited excerpt · <a target="_blank" rel="noopener" href="'+a.source+'">Recording credits</a>':a.license?'Recording by Bautsch · CC0 1.0 · MP3 conversion. <a href="https://commons.wikimedia.org/wiki/File:AuldLangSyne.ogg" target="_blank" rel="noopener">Source</a>':'Free for project evaluation. No commercial reuse or redistribution.'}</p>${use(a)}`
+  if(a.track)body.insertAdjacentHTML('beforeend',trailerCredit(a))
   const media=$('.lib-media')
   modal.showModal()
   deck.pause()

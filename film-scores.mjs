@@ -67,3 +67,34 @@ export const scores=new Map(edits.map(([ids,durations,frames,cut,font],index)=>{
  const shots=ids.split(' ').map((id,j)=>({id:+id,beats:beats[j],mask:masks[j]}))
  return ['nt-'+index,{shots,cut,font}]
 }))
+
+// [source, beats, source in/out, horizontal focus, movement, cut into shot, caption anchor]
+// Source in/out describe an action, so its endpoint lands on a beat at any tempo.
+const sequences={
+ express:['bebasneue',[
+  [215,3,1,3.85,.50,'brake','cut',.66],[30,2,2.4,5.5,.55,'launch','whip',.35],
+  [1034,4,.05,2.9,.50,'rush','push',.65],[32,1,2.6,3.55,.64,'launch','cut',.68],
+  [215,2,4,5.88,.75,'brake','whip',.36],[1021,5,.4,4.7,.5,'coast','sun',.41],
+  [1034,3,1.2,3.9,.48,'launch','cut',.38],[30,3,3.5,5.8,.68,'rush','whip',.33]
+ ]],
+ shore:['bodonimoda',[
+  [120,5,.75,2.23,.42,'brake','cut',.69],[116,4,.3,3.9,.55,'coast','blend',.36],
+  [122,3,.1,2.8,.4,'coast','blend',.64],[50,6,.3,4.9,.59,'coast','sun',.32],
+  [116,3,3.6,5.9,.73,'coast','blend',.66],[120,4,3.5,5.96,.48,'coast','blend',.32]
+ ]],
+ ridge:['barlowcondensed',[
+  [427,4,0,5.65,.42,'coast','cut',.31],[472,3,.35,5.5,.5,'rush','blend',.53],
+  [304,1,.3,3.7,.48,'launch','push',.58],[749,5,.4,5.2,.46,'brake','fog',.63],
+  [801,6,0,5.85,.49,'coast','blend',.43]
+ ]],
+ city:['anton',[
+  [17,2,.1,3.9,.41,'rush','cut',.42],[541,3,2.25,5.65,.53,'brake','impact',.34],
+  [170,1,.2,1.65,.35,'launch','cut',.61],[17,1,4.3,5.6,.5,'coast','cut',.38],
+  [170,3,2,5.6,.55,'rush','whip',.67],[687,2,3.36,4.74,.42,'brake','impact',.64],
+  [541,4,2.6,5.85,.51,'coast','cut',.44],[687,2,1,2.44,.56,'coast','cut',.40]
+ ]]
+}
+for(const [direction,[font,rows]] of Object.entries(sequences)){
+ const shots=rows.map(([id,beats,from,to,focus,ramp,join,anchor])=>({id,beats,from,to,focus,ramp,join,anchor,mask:({rush:'Push in',coast:'Hold',brake:'Slow down',launch:'Accelerate'})[ramp]}))
+ scores.set('edit-'+direction,{direction,font,shots})
+}

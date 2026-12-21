@@ -134,7 +134,18 @@ export function lyricLane(lane,heading,p,a,scenes,save,toast){
     const dx=e.clientX-drag.x
     if(!drag.moved&&Math.abs(dx)<3)return
     drag.moved=true
-    drag.lines=adjust(index,drag.mode,dx*p.length/drag.width)
+    let delta=dx*p.length/drag.width
+    // Keep vocals tied to absolute song time. Shift bypasses the small snap window.
+    if(!e.shiftKey&&drag.mode!=='move'){
+     const edge=line[drag.mode]
+     const target=edge+delta,offset=(p.beatOffset||0)/1000
+     let distance=Math.min(.055,4*p.length/drag.width)
+     for(const beat of p.analysis.beats||[]){
+      const d=Math.abs(beat+offset-target)
+      if(d<distance){distance=d;delta=beat+offset-edge}
+     }
+    }
+    drag.lines=adjust(index,drag.mode,delta)
     const next=drag.lines?.[index]||line
     for(const el of lane.children){
      const i=Number(el.dataset.line)
@@ -155,7 +166,7 @@ export function lyricLane(lane,heading,p,a,scenes,save,toast){
    lane.append(cue)
   }
   select(visible(p.lines[selected])?selected:-1)
-  const label=p.lines.length?'Lyrics ('+p.lines.length+')':'+ Lyrics'
+  const label=p.lines.length?'Sync lyrics ('+p.lines.length+')':'+ Lyrics'
   document.querySelector('#timing').textContent=label
   const quick=document.querySelector('#studioLyrics')
   if(quick)quick.textContent=p.lines.length?'Edit lyrics':'+ Lyrics'
