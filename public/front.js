@@ -1,3 +1,4 @@
+import {recordAnalyticsView} from './analytics.js'
 import {sculpture} from './sculpture.js'
 import {account,ready,panel} from './account.js'
 const $=s=>document.querySelector(s),menu=$('#profile')
@@ -76,6 +77,7 @@ const dispose=landing()
 let visible={nt:'home',draft:null}
 export function trackPage(state){
  visible=state
+ recordAnalyticsView(state.nt)
  if(state.nt==='home')document.getElementById(state.anchor||'opening')?.scrollIntoView()
 }
 function jump(anchor){
@@ -117,6 +119,7 @@ const initial=history.state
 if(!initial?.nt){
  if(['#showcase','#templates','#about','#contact'].includes(location.hash))visible.anchor=location.hash.slice(1)
  history.replaceState(visible,'')
+ recordAnalyticsView('home')
 }
 let traversal=Promise.resolve()
 function revisit(state){
