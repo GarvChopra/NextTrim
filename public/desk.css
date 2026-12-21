@@ -301,7 +301,8 @@ body:has(.cutDesk) header{display:none}
 }
 
 .panelSwitch{display:none}
-.laneScroll{overflow-x:auto;scrollbar-width:thin}
+.laneScroll{overflow-x:auto;scrollbar-width:none}
+.laneScroll::-webkit-scrollbar{display:none}
 #timeline .laneStack #track{width:100%;overflow:hidden}
 .edit .editor.cutDesk #preview{cursor:crosshair}
 @media(max-width:620px){
@@ -612,3 +613,14 @@ dialog.lineSheet>form{display:none}
 .lineSheet .editableCue.playing textarea{color:#ff997e}
 .lineSheet .editableCue textarea:focus{background:#ffffff0c;outline:1px solid #ff876b;outline-offset:-1px}
 .lineSheet .precise .editableCue textarea{display:none}
+.edit #timeline .laneStack #track{gap:0}
+.edit #timeline .laneStack #track>div{min-width:0;container-type:inline-size;box-shadow:inset -1px 0 #111}
+.edit #timeline #track input{width:100%;min-width:0}
+@container (max-width:108px){
+ .edit #timeline #track .jump{font-size:0;padding:0;gap:0;height:40px}
+ .edit #timeline #track .jump canvas{width:100%;flex:none}
+}
+@container (max-width:52px){
+ .edit #timeline #track .clipJoin{width:16px;height:16px;font-size:10px;top:0}
+ .edit #timeline #track .jump:not([aria-current=true])~.clipJoin{display:none}
+}
