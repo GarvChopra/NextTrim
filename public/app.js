@@ -1220,7 +1220,6 @@ function scenes(){
  panel.innerHTML=''
  const shots=plan(p)
  const track=$('#track')
- if($('.laneStack'))$('.laneStack').style.minWidth=(shots.length*106)+'px'
  track.replaceChildren()
  $('#lyricLane')?.render?.()
  shots.forEach((scene,i)=>{
@@ -1233,6 +1232,7 @@ function scenes(){
  if(next)block.innerHTML+='<input title="Drag to change the scene boundary" aria-label="Trim boundary '+(i+1)+'" type=range min=5 max=95 data-trim="'+i+'" value="'+100*(scene.next-scene.at)/(next.next-scene.at)+'">'
  const jump=block.querySelector('.jump')
  jump.onclick=()=>audio.currentTime=(scene.at+scene.next)/2
+ jump.title=jump.textContent
  jump.draggable=true
  jump.setAttribute('aria-label','Scene '+(i+1)+', '+(scene.next-scene.at).toFixed(1)+' seconds')
  if(next){
