@@ -53,6 +53,18 @@ export async function accounts(root,port){
  CREATE INDEX IF NOT EXISTS counter ON exports("user",period);
  CREATE UNIQUE INDEX IF NOT EXISTS one_active ON exports("user") WHERE finished IS NULL;`)
  const payment=await payments(store)
+ // These indexes follow the payment migrations so older databases upgrade in place.
+ await store.exec(`
+ CREATE INDEX IF NOT EXISTS grants_by_user ON credit_grants(user_id);
+ CREATE INDEX IF NOT EXISTS razorpay_grants_by_user ON razorpay_grants(user_id);
+ CREATE INDEX IF NOT EXISTS payments_by_user_recent ON payments(user_id,submitted DESC);
+ CREATE INDEX IF NOT EXISTS razorpay_orders_by_user_recent ON razorpay_orders(user_id,created DESC);
+ CREATE INDEX IF NOT EXISTS user_adjustments ON adjustments("user");
+ CREATE INDEX IF NOT EXISTS recent_exports ON exports("user",finished DESC) WHERE finished IS NOT NULL;
+ CREATE INDEX IF NOT EXISTS cached_exports_expiry ON exports(finished) WHERE cached=1;`)
+ // Only remember successful profile initialization. Recheck the session on every request,
+ // including each frame upload, and read permissions and credit balances from the database.
+ const initialized=new Set()
  const auth=await identity(db,dir,port,async (id,checkOnly)=>{
   ensure(!await one('SELECT 1 FROM exports WHERE "user"=? AND finished IS NULL',id),'Wait for your export.',409)
   ensure(!await one("SELECT 1 FROM payments WHERE user_id=? AND status='pending'",id),'Wait for payment verification before deleting your account.',409)
@@ -71,27 +83,47 @@ export async function accounts(root,port){
    if(n)await run('INSERT INTO previous_usage VALUES(?,?) ON CONFLICT(identity) DO UPDATE SET used=previous_usage.used+excluded.used',auth.fingerprint(user.email),n)
    await run('DELETE FROM profiles WHERE id=?',id)
   })
+  initialized.delete(id)
  })
  async function lookup(req){
   const u=await auth.lookup(req)
-  if(u)await run('INSERT INTO profiles VALUES(?,?) ON CONFLICT DO NOTHING',u.id,u.email)
+  if(u&&!initialized.has(u.id)){
+   await run('INSERT INTO profiles VALUES(?,?) ON CONFLICT DO NOTHING',u.id,u.email)
+   if(initialized.size>=2048)initialized.delete(initialized.values().next().value)
+   initialized.add(u.id)
+  }
   return u
  }
  const config={plans,google:auth.google,mail:auth.mail,paymentLive:payment.live()}
  async function status(user,history=false){
   if(!user)return {...config,account:null}
   const now=Date.now()
-  const grant=await one('SELECT * FROM memberships WHERE "user"=? AND starts<=? AND ends>?',user.id,now,now)
-  const credits=(await one('SELECT coalesce(sum(credits),0) n FROM all_credit_grants WHERE user_id=?',user.id)).n
-  const consumed=(await one(`SELECT count(finished) n FROM exports WHERE "user"=? AND period='creator-credits'`,user.id)).n
-  const hasCredits=credits>consumed
-  const plan=plans.find(p=>p.id===(hasCredits?'creator':grant?.plan))||plans[0]
-  const period=hasCredits?'creator-credits':grant?'cycle:'+grant.starts:'lifetime'
-  const {used:current,reserved}=await one('SELECT count(finished) used,count(*)-count(finished) reserved FROM exports WHERE "user"=? AND period=?',user.id,period)
-  const used=current+((grant||hasCredits)?0:(await one('SELECT used FROM previous_usage WHERE identity=?',auth.fingerprint(user.email)))?.used||0)
-  const bonus=(grant||hasCredits)?0:(await one('SELECT coalesce(sum(delta),0) n FROM adjustments WHERE "user"=?',user.id)).n
+  // Resolve the current entitlement and its usage from one consistent snapshot.
+  // Reserved exports reduce availability but only finished exports exhaust paid credit.
+  const balance=await one(`
+   WITH entitlements AS (
+    SELECT
+     (SELECT coalesce(sum(credits),0) FROM all_credit_grants WHERE user_id=?) AS credits,
+     (SELECT count(finished) FROM exports WHERE "user"=? AND period='creator-credits') AS spent
+   ), active AS (
+    SELECT credits,m.ends,CASE WHEN credits>spent THEN 'creator-credits'
+     WHEN starts IS NOT NULL THEN 'cycle:'||CAST(starts AS TEXT)
+     ELSE 'lifetime' END AS period FROM entitlements
+    LEFT JOIN memberships m ON m."user"=? AND m.starts<=? AND m.ends>?
+   )
+   SELECT active.period,active.credits,active.ends,
+    coalesce((SELECT used FROM previous_usage WHERE identity=?),0) AS previous,
+    (SELECT coalesce(sum(delta),0) FROM adjustments WHERE "user"=?) AS bonus,
+    count(e.finished) AS used,count(e.job)-count(e.finished) AS reserved
+   FROM active LEFT JOIN exports e ON e."user"=? AND e.period=active.period
+   GROUP BY active.period,active.credits,active.ends`,user.id,user.id,user.id,now,now,auth.fingerprint(user.email),user.id,user.id)
+  const {period,credits,reserved}=balance
+  const free=period==='lifetime',paid=period==='creator-credits'
+  const plan=free?plans[0]:plans[1]
+  const used=balance.used+(free?balance.previous:0)
+  const allowance=paid?credits:plan.limit+(free?balance.bonus:0)
   const recent=history?await all('SELECT job,finished,marked,plan FROM exports WHERE "user"=? AND finished IS NOT NULL ORDER BY finished DESC LIMIT 30',user.id):[]
-  return {...config,account:{...user,recent,plan:plan.id,period,ends:hasCredits?null:grant?.ends??null,used,reserved,remaining:Math.max(0,(hasCredits?credits:plan.limit)+bonus-used-reserved),marked:!grant&&!hasCredits&&used>=plan.clean}}
+  return {...config,account:{...user,recent,plan:plan.id,period,ends:paid?null:balance.ends,used,reserved,remaining:Math.max(0,allowance-used-reserved),marked:free&&used>=plan.clean}}
  }
  async function admin(user,change){
   ensure(user?.admin,'Access denied.',403)
