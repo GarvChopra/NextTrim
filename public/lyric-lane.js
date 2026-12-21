@@ -4,7 +4,7 @@ export function lyricLane(lane,heading,p,a,scenes,save,toast){
  bar.className='cueEdit'
  bar.hidden=true
  bar.innerHTML=`<input aria-label="Edit lyric line" maxlength="500"><output></output>
- <button data-action="start">Start here</button><button data-action="end">End here</button>
+ <button data-action="start">Set start</button><button data-action="end">Set end</button>
  <button data-action="undo">Undo</button><button data-action="delete">Delete</button>
  <button data-action="done">Done</button>`
  heading.after(bar)
@@ -66,9 +66,9 @@ export function lyricLane(lane,heading,p,a,scenes,save,toast){
  function adjust(index,mode,delta){
   const lines=p.lines.slice(),r=lines[index],prev=lines[index-1],next=lines[index+1]
   const min=Math.min(.1,r.end-r.start)
-  // Share a touching boundary with the adjacent cue instead of overlapping it.
-  const before=prev&&visible(prev)&&Math.abs(prev.end-r.start)<.001
-  const after=next&&visible(next)&&Math.abs(next.start-r.end)<.001
+  // Use the gap first, then shorten only the neighbour touched by the drag.
+  const before=prev&&visible(prev)&&prev.end<=r.start+.001
+  const after=next&&visible(next)&&next.start>=r.end-.001
   const lo=Math.min(r.start,Math.max(p.start,before?prev.start+.1:prev?.end??0))
   const hi=Math.max(r.end,Math.min(p.start+p.length,after?next.end-.1:next?.start??p.analysis.duration))
   const d=clamp(delta,mode==='end'?r.start+min-r.end:lo-r.start,mode==='start'?r.end-min-r.start:hi-r.end)
@@ -100,7 +100,7 @@ export function lyricLane(lane,heading,p,a,scenes,save,toast){
   }
   const lines=adjust(selected,action,a.currentTime-line[action])
   if(lines)commit(lines,selected)
-  else toast('Trim the adjacent line first to make room.')
+
  }
  lane.render=()=>{
   drag=null
@@ -159,8 +159,7 @@ export function lyricLane(lane,heading,p,a,scenes,save,toast){
     const {lines,moved}=drag
     drag=null
     if(lines)commit(lines,index)
-    else if(moved)toast('Trim a line first to make space for moving it.')
-    else if(e.pointerType==='mouse')field.focus({preventScroll:true})
+    else if(!moved&&e.pointerType==='mouse')field.focus({preventScroll:true})
    }
    cue.onlostpointercapture=()=>{if(drag){drag=null;lane.render()}}
    lane.append(cue)
