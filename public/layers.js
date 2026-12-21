@@ -79,7 +79,7 @@ export function paintLayers(c,project,elapsed,media,pulse=0){
   const asset=media[layer.id]
   c.save()
   c.translate(x*width/100,y*height/100)
-  c.rotate((layer.turn||0)*q*Math.PI/180)
+  c.rotate(((layer.rotation||0)+(layer.turn||0)*q)*Math.PI/180)
   if(layer.mask&&layer.mask!=='None'){
    const w=width*scale
    c.beginPath()
@@ -235,7 +235,7 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
  const snapshot=()=>p.layers.map(layer=>({...layer}))
  function remember(){
   history.push(snapshot())
-  if(history.length>20)history.shift()
+  if(history.length>200)history.shift()
   future.length=0
  }
  function persist(){
@@ -463,6 +463,7 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
     control(l,'crop','Crop zoom',[100,300,1])
    }
    control(l,'size','Size',[5,180,1])
+   control(l,'rotation','Rotation °',[-180,180,1])
    control(l,'opacity','Opacity',[0,100,1])
    control(l,'animation','Animation',['Still','Fade','Rise','Pulse'])
    control(l,'blend','Blend',['source-over','screen','multiply','overlay','lighten'])
@@ -508,7 +509,45 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
   const width=scale*canvas.width,height=scale*canvas.height
   return {width,height,left:r.left+(r.width-width)/2,top:r.top+(r.height-height)/2}
  }
+ // Draw editing handles only over the paused Studio preview.
+ canvas.decorateSelection=()=>{
+  canvas.grips=[]
+  if(!audio.paused||!host.closest('details')?.open)return
+  const layer=p.layers[index]
+  const hit=canvas.layerHits?.find(item=>item.layer===layer)
+  if(!hit)return
+  const ctx=canvas.getContext('2d')
+  const scale=canvas.width/geometry().width
+  if(!Number.isFinite(scale))return
+  const transform=hit.inverse.inverse()
+  const center=new DOMPoint(0,0).matrixTransform(transform)
+  ctx.save()
+  ctx.setTransform(transform)
+  ctx.lineWidth=scale*1.4
+  ctx.strokeStyle='#fff4e9'
+  ctx.strokeRect(-hit.w/2,-hit.h/2,hit.w,hit.h)
+  for(const [mode,x,y] of [['resize',hit.w/2,hit.h/2],['rotate',0,-hit.h/2-23*scale]]){
+   const point=new DOMPoint(x,y).matrixTransform(transform)
+   canvas.grips.push({mode,layer,point,center})
+   ctx.fillStyle='#17171a'
+   ctx.beginPath()
+   ctx.arc(x,y,10*scale,0,2*Math.PI)
+   ctx.fill();ctx.stroke()
+   ctx.fillStyle='white'
+   ctx.font='bold '+14*scale+'px Arial'
+   ctx.textAlign='center';ctx.textBaseline='middle'
+   ctx.fillText(mode==='resize'?'↘':'↻',x,y)
+  }
+  ctx.restore()
+ }
+ function gripAt(e){
+  const r=geometry()
+  const unit=r.width/canvas.width
+  return canvas.grips?.find(g=>g.layer===p.layers[index]&&Math.hypot(e.clientX-r.left-g.point.x*unit,e.clientY-r.top-g.point.y*unit)<16)
+ }
  canvas.pickLayer=e=>{
+  const grip=gripAt(e)
+  if(grip)return grip.layer
   const r=geometry()
   const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height
   if(x<0||y<0||x>1||y>1)return
@@ -524,6 +563,10 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
   if(!l)return
   audio.pause()
   const r=geometry(),x=l.x,y=l.y
+  const grip=gripAt(e)
+  const size=l.size,angle=l.rotation||0
+  const centerX=grip?r.left+grip.center.x*r.width/canvas.width:0
+  const centerY=grip?r.top+grip.center.y*r.height/canvas.height:0
   const dx=l.endX-x,dy=l.endY-y
   index=p.layers.indexOf(l)
   canvas.setPointerCapture(e.pointerId)
@@ -533,6 +576,17 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
    if(!moved&&Math.hypot(mx,my)<3)return
    if(!moved)remember()
    moved=true
+   if(grip){
+    const vx=event.clientX-centerX,vy=event.clientY-centerY
+    const fromX=e.clientX-centerX,fromY=e.clientY-centerY
+    if(grip.mode==='resize'){
+     l.size=clamp(Math.round(size*Math.hypot(vx,vy)/Math.max(1,Math.hypot(fromX,fromY))),5,180)
+    }else{
+     const degrees=(Math.atan2(vy,vx)-Math.atan2(fromY,fromX))*180/Math.PI
+     l.rotation=Math.round((angle+degrees+540)%360-180)
+    }
+    return
+   }
    l.x=Math.max(0,Math.min(100,x+mx/r.width*100))
    l.y=Math.max(0,Math.min(100,y+my/r.height*100))
    l.endX=Math.max(0,Math.min(100,l.x+dx))

@@ -24,7 +24,7 @@ const previewOnly=issues.length>0
 const ledger=previewOnly ? null : await accounts(root,port)
 if(previewOnly)console.warn('Preview only. Configuration issues: '+issues.join(', '))
 const revision=/^[a-f0-9]{40}$/.test(process.env.RENDER_GIT_COMMIT||'') ? process.env.RENDER_GIT_COMMIT.slice(0,12) : undefined
-const maxJobs=Math.min(2,number("MAX_JOBS",1)), maxLength=Math.min(30,number("MAX_SECONDS",30)), maxMB=Math.min(150,number("MAX_MB",150))
+const maxJobs=Math.min(2,number("MAX_JOBS",1)), maxLength=Math.min(600,number("MAX_SECONDS",600)), maxMB=Math.min(150,number("MAX_MB",150))
 const allowedOrigins=new Map([
   ['nexttrim.in','https://nexttrim.in'],
   ['www.nexttrim.in','https://www.nexttrim.in'],
@@ -48,7 +48,7 @@ async function serve(req,res,path){
   requireOK(mime && /^[\w -][\w .\/-]*$/.test(file) && !file.includes('..'),'File unavailable',404)
   const target=join(root,'public',file)
   const fullSong=creatorSongs.some(id=>target.toLowerCase()===join(root,'public',id.startsWith('song')?'music':'',id+'.mp3').toLowerCase())
-  if(target.toLowerCase()===join(root,'public','voice-worker.js').toLowerCase()){
+  if(['voice-worker.js','voice-cut.js'].some(name=>target.toLowerCase()===join(root,'public',name).toLowerCase())){
     res.setHeader('Cache-Control','private, no-store')
     await requireCreatorAI(req)
   }else if(fullSong){
@@ -301,7 +301,7 @@ async function handleJob(req,res,path,q){
       j.frames+=frameCount(data,j)
       requireOK(j.frames<=Math.round(j.length*30),'Too many frames')
       j.bytes+=data.length
-      requireOK(j.bytes<=1200*1024**2 && data[0]===255 && data[1]===216 && data.at(-2)===255 && data.at(-1)===217,'Expected a batch of JPEG frames')
+      requireOK(j.bytes<=Math.max(1200,Math.ceil(j.length)*8)*1024**2 && data[0]===255 && data[1]===216 && data.at(-2)===255 && data.at(-1)===217,'Expected a batch of JPEG frames')
       await new Promise((resolve,reject)=>j.proc.stdin.write(data,err=>err?reject(err):resolve()))
       j.busy=false
       return {ok:true}
@@ -378,7 +378,7 @@ http.createServer(async(req,res)=>{
     }
     if(path==='/account'||path.startsWith('/account/')||['/queue','/begin','/frame','/finish','/cancel','/recover'].includes(path)){
       req.user=await ledger.lookup(req)
-      if(path==='/account'&&req.method==='GET')return res.end(JSON.stringify(await ledger.status(req.user,true)))
+      if(path==='/account'&&req.method==='GET')return res.end(JSON.stringify({...await ledger.status(req.user,true),maxSeconds:maxLength}))
       if(path==='/account/admin'&&req.method==='GET')return res.end(JSON.stringify({...await ledger.admin(req.user),running:jobs.size,waiting:waiting.size}))
       requireOK(req.user,'Sign in to export.',401)
       if(path==='/account/payments'&&req.method==='GET')return res.end(JSON.stringify(await ledger.payment.history(req.user)))

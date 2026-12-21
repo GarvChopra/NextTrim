@@ -11,7 +11,7 @@ import {templates,data,asset,authorize} from './library.js'
 import {draw,plan} from './motion.js'
 import {reels,modes,interpret} from './reels.js'
 
-export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,generate,sync,editor,analyze,parse}){
+export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,generate,sync,editor,analyze,parse,importSceneClips}){
  const root=document.querySelector('.edit'),$=s=>root.querySelector(s)
  const layout=$('.editor'),left=layout.firstElementChild,right=layout.lastElementChild
  const tools=$('#stack'),type=$('#typography'),stage=$('.stage')
@@ -129,6 +129,19 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   }
  }
  const activeScene=()=>Math.max(0,plan(p).findLastIndex(s=>a.currentTime>=s.at))
+ async function putVideosInScenes(files,first=activeScene()){
+  const timeline=p.timeline
+  try{
+   const items=await importSceneClips(p,clips(),first,files,()=>track.isConnected&&p.timeline===timeline&&!document.querySelector('progress'))
+   if(items){change(items,first);chooseScene(first)}
+  }catch(error){toast(error.message)}
+ }
+ function pickSceneClips(first=activeScene()){
+  const picker=document.createElement('input')
+  picker.type='file';picker.accept='video/*';picker.multiple=true
+  picker.onchange=()=>putVideosInScenes(picker.files,first)
+  picker.click()
+ }
  function chooseScene(index,passive=false){
   const s=plan(p)[index]
   if(!s)return
@@ -146,7 +159,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   }
   const duplicate=document.createElement('button')
   duplicate.textContent='Duplicate'
-  duplicate.disabled=clips().length>=12||s.next-s.at<.24
+  duplicate.disabled=clips().length>=60||s.next-s.at<.24
   duplicate.onclick=()=>{
    const items=clips()
    const original=items[index]
@@ -636,7 +649,17 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  confirm.textContent='Export MP4'
  const release=$('#cta').closest('details')
  release.open=true
- outputBox.append($('#ratio').parentElement,$('#resolution').parentElement,confirm,$('#all'))
+ const filename=document.createElement('label')
+ filename.textContent='File name'
+ const fileInput=document.createElement('input')
+ fileInput.maxLength=80
+ fileInput.value=p.exportName||'NextTrim'
+ fileInput.onchange=()=>{
+  p.exportName=fileInput.value.replace(/[<>:"/\\|?*]/g,'-').trim()||'NextTrim'
+  fileInput.value=p.exportName
+ }
+ filename.append(fileInput)
+ outputBox.append($('#ratio').parentElement,$('#resolution').parentElement,filename,confirm,$('#all'))
  exportSettings.remove()
  root.append(outputBox)
  $('#export').onclick=()=>{
@@ -810,6 +833,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   }
   if(name==='Uploads'){
    search.remove()
+   action('Add clips to scenes',()=>pickSceneClips())
    action('Cover artwork',()=>$('#cover').click())
    action('Scene image',()=>$('#scenes').children[activeScene()].querySelector('input').click())
    action('Background image',()=>$('#background').click())
@@ -817,7 +841,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    const drop=document.createElement('button')
    drop.type='button'
    drop.onclick=()=>{const picker=$('#batch');picker.value='';picker.click()}
-   drop.className='importZone';drop.innerHTML='<strong>+ Add at playhead</strong>Drop images, audio or video onto the timeline'
+   drop.className='importZone';drop.innerHTML='<strong>+ Add an overlay or audio track</strong>Drop media here to add a separate layer'
    drop.ondragover=e=>e.preventDefault()
    drop.ondrop=e=>{e.preventDefault();layers.importFiles(e.dataTransfer.files)}
    actions.prepend(drop)
@@ -845,6 +869,12 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   let filter=''
   const tier=document.createElement('select')
   if(name==='Templates'){
+   const voice=document.createElement('button')
+   voice.type='button'
+   voice.dataset.go='voice'
+   voice.textContent='New voiceover edit · Creator'
+   voice.title='Start a new project with narration and video clips'
+   actions.prepend(voice)
    tier.ariaLabel='Template access'
    for(const label of ['All plans','Free','Creator'])tier.add(new Option(label))
    tier.onchange=()=>paint()
@@ -907,6 +937,25 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   const list=shelf.querySelector('.mediaRoll')
   if(!list)return
   list.replaceChildren()
+  for(const [i,scene] of plan(p).entries()){
+   const key='clip:'+scene.visual
+   const file=p.media[key],video=images[key]
+   if(!file||!video)continue
+   const item=document.createElement('button')
+   const thumb=document.createElement('canvas')
+   thumb.width=124;thumb.height=90
+   if(video.readyState>=2){
+    const scale=Math.max(124/video.videoWidth,90/video.videoHeight)
+    const w=video.videoWidth*scale,h=video.videoHeight*scale
+    thumb.getContext('2d').drawImage(video,(124-w)/2,(90-h)/2,w,h)
+   }
+   const label=document.createElement('b'),stamp=document.createElement('small')
+   label.textContent=file.name||'Video'
+   stamp.textContent='Scene '+(i+1)+' · '+(scene.at-p.start).toFixed(1)+'s'
+   item.append(thumb,label,stamp)
+   item.onclick=()=>{a.currentTime=scene.at;chooseScene(i)}
+   list.append(item)
+  }
   for(const layer of p.layers||[]){
    const item=document.createElement('button')
    item.draggable=true
@@ -937,6 +986,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   }
  }
  layers.addEventListener('layerchange',mediaRoll)
+ $('#preview').addEventListener('timelineedit',mediaRoll)
  root.addEventListener('dragend',()=>dragging=null)
  for(const target of [$('#track'),$('#preview')]){
   target.ondragover=e=>{if(dragging)e.preventDefault()}
@@ -1015,7 +1065,17 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  function seekWave(e){
   const rect=wave.getBoundingClientRect()
   const fraction=Math.max(0,Math.min(.9999,(e.clientX-rect.left)/rect.width))
-  a.currentTime=p.start+p.length*fraction
+  let target=p.start+p.length*fraction
+  if(!e.shiftKey&&p.analysis.beats){
+   const radius=Math.min(.055,8*p.length/rect.width)
+   const offset=(p.beatOffset||0)/1000
+   let nearest=radius
+   for(const beat of p.analysis.beats){
+    const at=beat+offset,distance=Math.abs(at-(p.start+p.length*fraction))
+    if(distance<nearest&&at>=p.start&&at<p.start+p.length){target=at;nearest=distance}
+   }
+  }
+  a.currentTime=target
  }
  // The Studio wave is the selected excerpt. A stale full-song click handler would override the seek.
  wave.onclick=null
@@ -1037,6 +1097,44 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  scroll.append(lanes)
  timeline.append(scroll)
  lanes.append(track,$('#lanes'),cues,sound)
+ const zoomTools=document.createElement('div')
+ zoomTools.className='timelineZoom'
+ zoomTools.innerHTML='<button aria-label="Zoom out">−</button><button title="Fit timeline">Fit</button><button aria-label="Zoom in">+</button>'
+ const [minus,fit,plus]=zoomTools.children
+ heading.append(zoomTools)
+ let zoom=1
+ function setZoom(value){
+  const anchor=Math.max(0,Math.min(1,(a.currentTime-p.start)/p.length))
+  const x=Math.max(0,Math.min(scroll.clientWidth,anchor*lanes.offsetWidth-scroll.scrollLeft))
+  const maximum=Math.max(1,p.length*30*.8)
+  zoom=Math.max(1,Math.min(maximum,value))
+  lanes.style.width=zoom*100+'%'
+  scroll.scrollLeft=anchor*lanes.offsetWidth-x
+  minus.disabled=zoom===1
+  plus.disabled=zoom===maximum
+  fit.textContent=zoom===1?'Fit':'Fit · '+Number(zoom.toFixed(1))+'×'
+ }
+ minus.onclick=()=>setZoom(zoom/2)
+ plus.onclick=()=>setZoom(zoom*2)
+ fit.onclick=()=>setZoom(1)
+ setZoom(1)
+ scroll.addEventListener('wheel',event=>{
+  if(event.ctrlKey){
+   event.preventDefault()
+   setZoom(zoom*(event.deltaY<0?1.25:.8))
+  }else if(event.shiftKey&&zoom>1){
+   event.preventDefault()
+   scroll.scrollLeft+=event.deltaY||event.deltaX
+  }
+ },{passive:false})
+ root.addEventListener('keydown',event=>{
+  if(event.target.closest('input,select,textarea,[contenteditable]')||document.querySelector('dialog[open]'))return
+  const key=event.key.toLowerCase()
+  const modified=event.ctrlKey||event.metaKey
+  const action=modified?({z:event.shiftKey?redo:undo,y:redo,b:$('#split')})[key]:
+   ({'+':plus,'=':plus,'-':minus,'0':fit,s:$('#split')})[key]
+  if(action&&!event.altKey){event.preventDefault();action.click()}
+ })
  const marker=document.createElement('output')
  marker.className='dropTime';marker.hidden=true
  lanes.append(marker)
@@ -1067,7 +1165,14 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    clear()
    const id=event.dataTransfer.getData('application/x-nexttrim-layer')
    if(id)layers.shiftLayer(id,when(event))
-   else layers.importFiles(event.dataTransfer.files,when(event))
+   else {
+    const files=Array.from(event.dataTransfer.files)
+    if(files.length&&files.every(file=>file.type.startsWith('video/'))){
+     const time=p.start+when(event)
+     const index=Math.max(0,plan(p).findLastIndex(scene=>time>=scene.at))
+     putVideosInScenes(files,index)
+    }else layers.importFiles(files,when(event))
+   }
   })
  }
  lyricLane(cues,heading,p,a,scenes,save,toast)
@@ -1245,6 +1350,10 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  trackButton.after(lyricsButton)
  let currentShot,selectedJump
  const followScene=(time,force=false)=>{
+  if(zoom>1&&!a.paused){
+   const x=(time-p.start)/p.length*lanes.offsetWidth-scroll.scrollLeft
+   if(x>scroll.clientWidth||x<0)scroll.scrollLeft+=x-scroll.clientWidth*.12
+  }
   if(!force&&currentShot&&selectedJump?.isConnected&&time>=currentShot.at&&time<currentShot.next)return
   const shots=plan(p),i=Math.max(0,shots.findLastIndex(s=>time>=s.at)),jumps=track.querySelectorAll('.jump')
   currentShot=shots[i]
@@ -1257,7 +1366,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   $('#deleteScene').disabled=jumps.length===1
   selectedLabel.textContent='Scene '+(i+1)+' of '+jumps.length+' · '+shots[i].role
   if(!context.hidden)chooseScene(i,true)
-  if(!a.paused){
+  if(!a.paused&&zoom===1){
    const rect=jumps[i].getBoundingClientRect(),area=scroll.getBoundingClientRect()
    if(rect.right>area.right||rect.left<area.left)scroll.scrollLeft+=rect.left-area.left
   }

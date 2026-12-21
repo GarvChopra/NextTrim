@@ -54,6 +54,21 @@ Object.assign(process.env,{PROMOCUT_PORT:String(port),RAZORPAY_MODE:'off',SMTP_F
   assert(await page.isVisible('#layers input[aria-label="Crop zoom"]'))
   await page.waitForSelector('.mediaRoll button')
   await page.waitForFunction(()=>document.querySelector('#preview').layerHits?.length)
+  for(const [mode,key] of [['resize','size'],['rotate','rotation']]){
+   await page.waitForFunction(()=>document.querySelector('#preview').grips?.length===2)
+   const before=await field(key).inputValue()
+   const point=await page.locator('#preview').evaluate((canvas,mode)=>{
+    const r=canvas.getBoundingClientRect(),g=canvas.grips.find(g=>g.mode===mode)
+    const scale=Math.min(r.width/canvas.width,r.height/canvas.height)
+    return [r.x+r.width/2+(g.point.x-canvas.width/2)*scale,r.y+r.height/2+(g.point.y-canvas.height/2)*scale]
+   },mode)
+   await page.mouse.move(...point)
+   await page.mouse.down()
+   await page.mouse.move(point[0]+17,point[1],{steps:4})
+   await page.mouse.up()
+   await page.waitForFunction(([key,before])=>document.querySelector('#layers [data-layer-key="'+key+'"]').value!==before,[key,before])
+   await click('#layers button:has-text("Undo layer")')
+  }
   await drag('#preview',.5,.39)
   await page.waitForFunction(()=>document.querySelector('#preview').layerHits.some(h=>h.inverse.e>-.46*document.querySelector('#preview').width))
   const jump=page.locator('.jump').first()

@@ -1,5 +1,5 @@
 // Download the recognizer only when the user requests a transcript.
-self.onmessage=async ({data:{samples,language}})=>{
+self.onmessage=async ({data:{samples,language,wordTiming}})=>{
  let ready=false
  try{
   const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js')
@@ -14,7 +14,17 @@ self.onmessage=async ({data:{samples,language}})=>{
   })
   ready=true
   postMessage({status:'Extracting lyrics on your device…'})
-  const result=await recognize(samples,{chunk_length_s:30,stride_length_s:5,language,return_timestamps:true,task:'transcribe'})
+  const options={chunk_length_s:30,stride_length_s:5,language,return_timestamps:true,task:'transcribe'}
+  if(wordTiming){
+   try{
+    const words=await recognize(samples,{...options,return_timestamps:'word'})
+    if(words.chunks?.length&&words.chunks.every(w=>Number.isFinite(w.timestamp?.[0]))){
+     postMessage({chunks:words.chunks,wordTiming:true})
+     return
+    }
+   }catch{ /* Some decoders only provide segment timing. */ }
+  }
+  const result=await recognize(samples,options)
   postMessage({chunks:result.chunks||[]})
  }catch(error){
   console.warn('Speech recognition failed',error.message)

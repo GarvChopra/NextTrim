@@ -624,3 +624,15 @@ dialog.lineSheet>form{display:none}
  .edit #timeline #track .clipJoin{width:16px;height:16px;font-size:10px;top:0}
  .edit #timeline #track .jump:not([aria-current=true])~.clipJoin{display:none}
 }
+.songSetup .sceneUploads{display:grid;gap:7px;margin:14px 0;color:inherit}
+.songSetup .sceneUploads input{width:100%;min-width:0}
+.songSetup .sceneUploads small{color:#b9b4b5}
+.songSetup .songNames[hidden],.voiceMode [hidden]{display:none}
+.voiceMode{margin:12px 0}
+.voiceMode button{border:1px solid #ffffff30;padding:9px 14px;border-radius:30px}
+.voiceMode button[aria-pressed=true]{background:#ff613e;color:#120c0b}
+.voiceMode textarea,.voiceMode select{width:100%;margin:6px 0}
+.voiceMode small{color:#bbb}
+.timelineZoom{display:flex;gap:4px;align-items:center;margin-left:auto}
+.timelineZoom button{font-size:12px;padding:5px 9px;white-space:nowrap}
+@media(max-width:620px){.timelineZoom button{padding:5px}}
