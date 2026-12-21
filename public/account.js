@@ -1,3 +1,4 @@
+import {listedCreatorCount,creatorSongs} from './creator-assets.js'
 import {ask} from './decision.js'
 const box=document.createElement('dialog')
 box.id='accountPanel'
@@ -7,6 +8,11 @@ const sessions=new BroadcastChannel('nexttrim-session')
 sessions.onmessage=()=>refresh().catch(()=>{})
 window.addEventListener('pageshow',e=>{if(e.persisted)refresh().catch(()=>{})})
 const params=new URLSearchParams(location.search)
+const pendingOrders=new Map()
+function purchaseHistory(id){
+ if(!pendingOrders.has(id))pendingOrders.set(id,request("/account/payments").finally(()=>pendingOrders.delete(id)))
+ return pendingOrders.get(id)
+}
 let reset=params.get('token'),data,mode
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const button=(target,text,cls='')=>`<button type="button" class="${cls}" data-account="${target}">${text}</button>`
@@ -54,7 +60,7 @@ export async function allowAI(){
 export const ready=refresh().catch(()=>{})
 const refundPolicy='Successful purchases of export credits are final and non-refundable, whether used or unused, including accidental purchases and changes of mind, except where legally required. If payment is deducted but the transaction fails and purchased credits cannot be delivered, an eligible refund will be initiated within 5–7 business days after verification. Statutory consumer rights remain unaffected. Contact garvchopra0810@gmail.com.'
 const docs={
- privacy:['Privacy','We use account and sign-in details to operate NextTrim, and payment references to confirm purchases through Razorpay. Historical manual payment screenshots remain private. Signed-in projects are encrypted in this browser; guest drafts are shared on this device. Exports send frames and audio to the server. Completed downloads are available for 20 minutes. Payment history, transaction IDs, screenshots and review records are retained after account deletion. A pseudonymous email fingerprint and lifetime usage count remain to prevent repeat free allowances. Clear local site data to erase drafts. For privacy questions or requests, contact garvchopra0810@gmail.com. Retention periods and other legal details are pending review.'],
+ privacy:['Privacy','We use account and sign-in details to operate NextTrim, and payment references to confirm purchases through Razorpay. Historical manual payment screenshots remain private. Signed-in projects are encrypted in this browser; guest drafts are shared on this device. Exports send frames and audio to the server. Completed downloads are available for 20 minutes. Payment history, transaction IDs, screenshots and review records are retained after account deletion. A pseudonymous email fingerprint and lifetime usage count remain to prevent repeat free allowances. Clear local site data to erase drafts. If you allow optional analytics, Google Analytics uses cookies to help us count visits and page views. Change your choice using Analytics settings in the footer. For privacy questions or requests, contact garvchopra0810@gmail.com. Retention periods and other legal details are pending review.'],
  terms:['Terms','Use only media you have permission to edit and publish. Check attribution requirements before sharing. Back up your own files before clearing browser data.'],
  cancellation:['Cancellations','Creator is a one-time credit pack. There is no automatic renewal to cancel.'],
  refunds:['Refund Policy',refundPolicy],
@@ -92,7 +98,7 @@ export async function panel(target='home',message=''){
   const [f,c]=data.plans
   const creatorLabel=user=>'Current plan · '+user.remaining+' exports left'
   screen('Choose your plan',`<div class="acPlans"><section><small>FREE</small><h3>₹0</h3><b>${f.limit} lifetime exports</b><p>First ${f.clean} watermark-free<br>Small watermark after that<br>${f.resolution}p · Basic styles<br>Unlimited previews</p>${button(a?'close':'signup',a?'Keep editing':'Start free','outline')}</section>
-  <section><small>CREATOR</small><h3>₹${c.price}</h3><b>${c.limit} exports</b><p>${c.resolution}p · No watermark<br>All creative styles<br>Advanced motion<br>Custom branding<br>46 premium templates · 12 premium songs<br>NextTrim AI included</p>${a?.plan==='creator'?button('dashboard',creatorLabel(a),'primary'):button(a?'checkout':'login',a?'Buy Creator':'Log in to purchase','primary')}</section></div>
+  <section><small>CREATOR</small><h3>₹${c.price}</h3><b>${c.limit} exports</b><p>${c.resolution}p · No watermark<br>All creative styles<br>Advanced motion<br>Custom branding<br>${listedCreatorCount} premium templates · ${creatorSongs.length} premium songs<br>NextTrim AI included</p>${a?.plan==='creator'?button('dashboard',creatorLabel(a),'primary'):button(a?'checkout':'login',a?'Buy Creator':'Log in to purchase','primary')}</section></div>
   <p>Creator is a one-time purchase · No recurring charges.</p>
   <section class="acPlanAI"><b>NextTrim AI · Creator only</b>
    <ul><li>AI Director for edit suggestions</li><li>Video concepts and scene planning</li><li>Titles, descriptions and hashtags</li><li>Lyric extraction from audio</li></ul>
@@ -124,11 +130,11 @@ export async function panel(target='home',message=''){
   screen('My account',`<div class="acIdentity"><b>${esc(a.email[0].toUpperCase())}</b><div>${esc(a.email)}<p>${paid?'Creator':'Free'} · ${a.marked?'Watermarked':'Watermark-free'} exports</p></div></div>${nav}${mode==='dashboard'?balance+'<h4>Recent exports</h4>'+(recent||'<p>Your completed videos will appear here.</p>')+settings:'<div class="acLine"><h4>Payment history</h4>'+button('history','Refresh')+'</div>'}<div id="acOrders" aria-live="polite">Loading purchases…</div>`,message)
   const orders=box.querySelector('#acOrders'),full=mode==='history'
   try{
-   const payments=await request('/account/payments')
-   if(!orders.isConnected||!box.open)return
+   const payments=await purchaseHistory(a.id)
+   if(!orders.isConnected||!box.open||a.id!==account()?.id)return
    orders.innerHTML=(full?'':'<div class="acLine"><h4>Latest purchase</h4>'+button('history','Payment history ↗')+'</div>')+(payments.slice(0,full?100:1).map(p=>`<section class="acPayment"><div class="acLine"><b>Creator · ₹${p.amount}</b><strong>${({cancelled:'Checkout closed',pending:'Payment confirmation pending',paid:'Payment successful',approved:'Payment approved',failed:'Payment failed',rejected:'Payment rejected'})[p.status]||'Pending'}</strong></div><p>${new Date(p.submitted).toLocaleString()} · ${esc(p.utr||p.id)}${p.reason?'<br>'+esc(p.reason):''}</p></section>`).join('')||'<p>No purchases yet.</p>')
 
-  }catch{if(orders.isConnected)orders.innerHTML='Could not load purchases. '+button('history','Retry')}
+  }catch{if(orders.isConnected)orders.innerHTML='Could not load purchases. '+button(full?'history':'dashboard','Retry')}
   return
  }
 

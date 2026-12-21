@@ -92,6 +92,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   $('#worlds').dataset.scene=p.anime
   for(const el of root.querySelectorAll('[data-f]')){
    el.classList.toggle('active',el.dataset.f===p.format)
+   if(el.closest('[hidden],details:not([open])'))continue
    draw(el.querySelector('canvas'),{...p,layers:[],format:el.dataset.f},p.start+.74,images)
   }
   for(const tile of root.querySelectorAll('[data-pick]'))tile.setAttribute('aria-pressed',tile.dataset.value===p[tile.dataset.pick])
@@ -113,8 +114,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   }
   const cv=document.createElement('canvas')
   cv.width=200;cv.height=100
-  const project={...p,layers:[],format:b.dataset.f}
-  draw(cv,project,p.start+.74,images)
+  // Format thumbnails render on expansion.
   b.prepend(cv)
   b.onpointerenter=()=>{
    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
@@ -133,31 +133,47 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   const s=plan(p)[index]
   if(!s)return
   if(!passive){layout.classList.remove('hideRight');a.pause()}
-  const advancedOpen=context.querySelector('.sceneMotion')?.open
-  context.hidden=false;context.dataset.index=index
-  context.innerHTML='<div class=bar><small></small><button aria-label="Close scene panel">×</button></div><h3></h3><div class=row><button id=reroll>New take ↻</button><button id=replace>Replace image</button></div><details><summary>Scene backdrop</summary><div class=tiles></div></details><details class=sceneMotion><summary>Advanced motion</summary><div class=choices></div></details>'
-  context.querySelector('.sceneMotion').open=!!advancedOpen
+  inspectPanel(context);context.dataset.index=index
+  context.innerHTML='<div class=bar><small></small><button aria-label="Close scene panel">×</button></div><h3></h3><div class=row><button id=reroll>New take ↻</button><button id=replace>Replace image</button></div><details><summary>Scene backdrop</summary><div class=tiles></div></details><div class=sceneMotion><div class=choices></div></div>'
   context.querySelector('small').textContent='SCENE '+(index+1)+' / '+plan(p).length+' · '+(s.next-s.at).toFixed(1)+'s'
   context.querySelector('h3').textContent=s.role+' · '+s.visual
-  context.querySelector('button').onclick=()=>context.hidden=true
+  context.querySelector('button').remove()
   const update=patch=>{
    const next=clips()
    if(!next[index]){context.hidden=true;return}
    next[index]={...next[index],...patch}
    change(next);chooseScene(index)
   }
+  const duplicate=document.createElement('button')
+  duplicate.textContent='Duplicate'
+  duplicate.disabled=clips().length>=12||s.next-s.at<.24
+  duplicate.onclick=()=>{
+   const items=clips()
+   const original=items[index]
+   const copy={...original,weight:original.weight/2,image:crypto.randomUUID()}
+   const src='scene'+(original.image??original.source)
+   if(p.media[src]){
+    p.media['scene'+copy.image]=p.media[src]
+    images['scene'+copy.image]=images[src]
+   }
+   items.splice(index,1,{...original,weight:copy.weight},copy)
+   change(items,index+1)
+  }
+  $('#replace').after(duplicate)
   $('#reroll').onclick=()=>update({variation:s.variation+1,visual:null,ignoreImage:true})
   $('#replace').onclick=()=>$('#scenes').children[index].querySelector('input').click()
-  for(const [key,values] of [['camera',['push','pull','rise','left','right']],['transition',['wipe','flash','cut','dissolve']]]){
-   const group=context.querySelector('.choices')
-   group.insertAdjacentHTML('beforeend','<p>'+key+'</p>')
-   for(const value of ['auto',...values]){
-    const b=document.createElement('button');b.textContent=value
-    b.setAttribute('aria-pressed',(s.clip[key]||'auto')===value)
-    b.onclick=()=>update({[key]:value==='auto'?'':value});group.append(b)
-   }
+  const controlsForClip=context.querySelector('.sceneMotion')
+  function menu(title,key,values){
+   const label=document.createElement('label'),pick=document.createElement('select')
+   label.append(title,pick)
+   for(const [value,text] of values)pick.add(new Option(text,value))
+   pick.value=s.clip[key]||''
+   pick.onchange=()=>update({[key]:pick.value})
+   controlsForClip.querySelector('.choices').append(label)
   }
-  if(p.arrangement||p.design){
+  if(!p.design||p.design.startsWith('edit-'))menu('Camera','camera',[['','Template'],['push','Move in'],['pull','Move out'],['rise','Rise'],['left','Pan left'],['right','Pan right']])
+  if(index>0)menu('Transition','transition',[['','Template'],['cut','Cut'],['dissolve','Dissolve'],['wipe','Wipe'],['flash','Flash']])
+  {
    const button=document.createElement('button')
    button.textContent='Replace clip'
    button.onclick=()=>{
@@ -203,10 +219,10 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    const controls=document.createElement('div')
    controls.className='songMix'
    const ranges=[['zoomFrom','Start zoom %',100,200,100],['zoomTo','End zoom %',100,200,115],['focus','Focus X %',0,100,50]]
-   if(video)ranges.push(['offset','Clip start · s',0,Math.max(0,video.duration-.05),0])
+   if(video)ranges.push(['offset','Clip start · s',0,Math.max(0,video.duration-.05),0],['speed','Playback speed',.25,3,1])
    for(const [key,title,min,max,initial] of ranges){
     const label=document.createElement('label'),input=document.createElement('input')
-    Object.assign(input,{type:'number',min,max,step:key==='offset'?.05:1,value:s.clip[key]??initial})
+    Object.assign(input,{type:'number',min,max,step:key==='offset' ? .05 : key==='speed' ? .25 : 1,value:s.clip[key]??initial})
     label.append(title,input);controls.append(label)
     input.onchange=()=>update({[key]:Math.max(min,Math.min(max,+input.value))})
    }
@@ -215,7 +231,8 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    curve.value=s.clip.curve||'Smooth';curve.ariaLabel='Camera easing'
    curve.onchange=()=>update({curve:curve.value})
    controls.append(curve)
-   context.querySelector('.sceneMotion').append(controls)
+   if(s.clip&&(!p.design||p.design.startsWith('edit-')))controlsForClip.append(controls)
+   else if(video)controlsForClip.append(...[...controls.children].slice(3,-1))
   }
   const details=context.querySelector('details')
   if(p.design)details.hidden=true
@@ -335,17 +352,13 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  originalLeft.innerHTML='<summary>Style & song settings</summary>'
  for(const child of [...left.children])if(![shelf,assetPlayer,tools,controls].includes(child))originalLeft.append(child)
  left.append(originalLeft)
- left.insertBefore(tools,shelf)
- tools.addEventListener('toggle',()=>{
-  shelf.hidden=tools.open
-  if(tools.open){left.scrollTop=0;originalLeft.open=false}
- })
+ // Media is edited in the inspector so selecting a layer keeps the library and preview in place.
  const mixer=document.createElement('section')
  mixer.id='mixer'
  right.insertBefore(mixer,context.nextSibling)
  const label=document.createElement('div')
  label.className='mixHeading'
- label.innerHTML='<strong>Edit video</strong><button id=watchSample>▶ Watch demo</button>'
+ label.innerHTML='<strong>Customize</strong><button id=watchSample>▶ Watch demo</button>'
  mixer.append(label)
  function popup(markup){
   a.pause();assetPlayer.pause()
@@ -409,25 +422,31 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  const backgrounds=document.createElement('button')
  backgrounds.id='pickBackground'
  backgrounds.onclick=()=>library('Visuals')
- mixer.append(backgrounds)
  const level=$('#intensity').parentElement
- mixer.append(level)
  const formats=left.querySelector('.row:has([data-f])')
  formats.classList.add('formatStrip')
- mixer.append(formats)
  const advanced=document.createElement('details')
  advanced.id='advancedLook'
- advanced.innerHTML='<summary>Advanced · effects & motion</summary>'
+ advanced.innerHTML='<summary>Effects & motion</summary>'
  const words=$('#timing')
  words.addEventListener('addwords',()=>addWords())
- mixer.append(formats,mixGroup(...choices[0]),backgrounds,advanced)
+ const styleGroup=mixGroup(...choices[0])
  const quick=document.createElement('div')
  quick.className='quickTools'
- quick.innerHTML='<button id=addMedia>Add media</button><button id=editText>Edit text</button>'
- quick.append(words)
- mixer.insertBefore(quick,formats)
+ quick.innerHTML='<button id=editText>Text</button><button id=addMedia>Media</button><button id=trimSong>Trim song</button>'
+ quick.prepend(words)
+ mixer.append(quick,backgrounds,advanced)
+ const variations=document.createElement('details')
+ variations.className='studioVariations'
+ variations.innerHTML='<summary>Format & style</summary>'
+ backgrounds.after(variations)
+ variations.append(formats,styleGroup)
+ variations.ontoggle=()=>{
+  if(!variations.open)return
+  for(const el of formatTiles)draw(el.querySelector('canvas'),{...p,layers:[],format:el.dataset.f},p.start+.74,images)
+ }
+ const trimSong=$('#trimSong')
  $('#addMedia').onclick=()=>{library('Uploads');if(innerWidth<=950)left.scrollIntoView({block:'nearest'})}
- $('#editText').onclick=()=>{context.hidden=true;open(type);$(p.arrangement==='Tide'?'#color':'#overlay').focus()}
  for(const args of choices.slice(2))advanced.append(mixGroup(...args))
  advanced.prepend(level)
  right.append(assist)
@@ -447,7 +466,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  function updateMix(){
   if(root.querySelector('#endCard'))showScore()
   if($('#studioLyrics'))$('#studioLyrics').textContent=p.lines.length?'Edit lyrics':'+ Lyrics'
-  words.textContent=p.lines.length?'Lyrics ('+p.lines.length+')':'+ Lyrics'
+  words.textContent=p.lines.length?'Sync lyrics ('+p.lines.length+')':'+ Lyrics'
   backgrounds.textContent='Backdrop   ·   '+(p.timeline?.some(c=>c.visual)?'Custom scenes':p.fixBackdrop?p.setting:'Auto sequence')+'   ↗'
   for(const b of root.querySelectorAll('[data-mix]')){
    const current=p[b.dataset.mix]??choices.find(c=>c[0]===b.dataset.mix)?.[2][0]
@@ -468,7 +487,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  updateMix()
  // The familiar inspector remains available below the mixer.
  const exportSettings=document.createElement('details')
- exportSettings.innerHTML='<summary>Advanced · export settings</summary>'
+ exportSettings.innerHTML='<summary>Export settings</summary>'
  exportSettings.id='exportSettings'
  right.append(exportSettings)
  for(const child of [...right.children])if(![assist,context,mixer,exportSettings,dials].includes(child))exportSettings.append(child)
@@ -489,7 +508,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  exportSettings.querySelector('h3')?.remove()
  const timingPanel=document.createElement('details')
  timingPanel.id='cutTiming'
- timingPanel.innerHTML='<summary>Audio, timing & size</summary>'
+ timingPanel.innerHTML='<summary>Song trim & video size</summary>'
  const mix=document.createElement('div')
  mix.className='songMix'
  for(const [key,label,min,max,step,initial] of [
@@ -560,15 +579,25 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  function showScore(){
   const art=editions.some(v=>v.id===p.arrangement)
   root.classList.toggle('artMode',art)
+
+  const selected=p.design||p.marketTemplate||''
+  if(label.dataset.selected!==selected){
+   label.dataset.selected=selected
+   label.querySelector('strong').textContent=templates.find(entry=>entry.id===selected)?.title||'Customize'
+  }
   editionBar.hidden=!art
   artDetail.hidden=p.arrangement!=='Tide'
   for(const el of artDetail.querySelectorAll('input'))el.value=p[el.id]??(el.id==='depth'?100:65)
   for(const el of editionBar.children)el.setAttribute('aria-pressed',el.dataset.styleId===p.arrangement)
   $('#all').hidden=art||!!p.design
-  $('#editText').textContent=art?'Type & color':'Edit text'
+  $('#editText').textContent=art?'Type & color':'Text'
   for(const id of ['align','textY'])$('#'+id).parentElement.hidden=art
   $('#overlay').parentElement.hidden=p.arrangement==='Tide'
-  options.hidden=!p.arrangement||art&&p.arrangement!=='Press'
+  const promo=p.marketTemplate?.startsWith('t-promo-')||p.design?.startsWith('edit-')
+  backgrounds.hidden=!!p.design
+  options.hidden=!promo&&(!p.arrangement||art&&p.arrangement!=='Press')
+  callout.parentElement.hidden=p.design?.startsWith('edit-')&&p.format==='Lyric'
+  if(document.activeElement!==callout)callout.value=p.cta||''
   wordMode.parentElement.hidden=p.format!=='Lyric'||art
   for(const key of ['spectrum','grade','intro','lyricStyle'])root.querySelector('[data-mix="'+key+'"]')?.parentElement.toggleAttribute('hidden',art)
   root.classList.toggle('scored',!!p.arrangement)
@@ -597,8 +626,74 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  smallScreen.addEventListener('change',resizeBar)
  top.insertAdjacentHTML('beforeend','<button id=inspectToggle aria-label="Toggle inspector" title="Toggle inspector">◧</button>')
  $('#inspectToggle').onclick=()=>layout.classList.toggle('hideRight')
- $('#export').insertAdjacentHTML('beforebegin','<button id=exportSettingsLink>Output</button>')
- $('#exportSettingsLink').onclick=()=>{layout.classList.remove('hideRight');exportSettings.open=true;exportSettings.scrollIntoView({block:'nearest'})}
+ const outputBox=document.createElement('dialog')
+ outputBox.id='outputDialog'
+ outputBox.setAttribute('aria-label','Export video')
+ outputBox.innerHTML='<form method="dialog"><button aria-label="Close export settings">Close ×</button></form><h2>Export video</h2>'
+ const confirm=document.createElement('button')
+ confirm.id='confirmExport'
+ confirm.className='primary'
+ confirm.textContent='Export MP4'
+ const release=$('#cta').closest('details')
+ release.open=true
+ outputBox.append($('#ratio').parentElement,$('#resolution').parentElement,confirm,$('#all'))
+ exportSettings.remove()
+ root.append(outputBox)
+ $('#export').onclick=()=>{
+  a.pause()
+  assetPlayer.pause()
+  outputBox.showModal()
+ }
+ const inspector=document.createElement('div')
+ inspector.className='inspectorHead'
+ inspector.innerHTML='<strong></strong><button>Done</button>'
+ right.prepend(inspector)
+ const actions=document.createElement('div')
+ actions.className='inspectActions'
+ mixer.append(actions)
+ const layers=$('#layers')
+ const headers=new Map([[tools,'Layers'],[type,'Text & lyrics'],[timingPanel,'Music'],[advanced,'Effects & motion'],[variations,'Format & style'],[release,'Release details'],[context,'Scene'],[assist,'AI Director']])
+ const lyricMotion=advanced.querySelector('[data-mix="lyricStyle"]').parentElement
+ type.prepend(lyricMotion)
+ right.append(variations,advanced,release,tools)
+ for(const el of headers.keys()){
+  if(el.tagName==='DETAILS'){
+   el.open=true
+   el.querySelector('summary').hidden=true
+  }
+ }
+ function inspectPanel(el){
+  layout.classList.remove('hideRight')
+  if(el&&innerWidth<=620)layout.classList.add('mixFirst')
+  for(const tool of headers.keys())tool.hidden=tool!==el
+  tools.open=el===tools
+  if(!tools.open)toolbar.querySelector('[data-tool=layers]')?.setAttribute('aria-pressed','false')
+  if(el!==type)root.querySelector('.cueEdit:not([hidden]) [data-action=done]')?.click()
+  mixer.hidden=!!el
+  dials.hidden=!!el||!p.design
+  inspector.hidden=!el
+  inspector.querySelector('strong').textContent=headers.get(el)||''
+  if(el?.tagName==='DETAILS')el.open=true
+  if(el===variations)variations.ontoggle()
+  right.scrollTop=0
+ }
+ inspector.querySelector('button').onclick=()=>inspectPanel(null)
+ for(const el of [variations,advanced,release]){
+  const b=document.createElement('button')
+  b.textContent=headers.get(el)
+  b.onclick=()=>inspectPanel(el)
+  actions.append(b)
+ }
+ inspectPanel(null)
+ $('#editText').onclick=()=>{
+  inspectPanel(type)
+  $(p.arrangement==='Tide'?'#color':'#overlay').focus()
+ }
+ trimSong.onclick=()=>{
+  inspectPanel(timingPanel)
+  $('#scrub').focus({preventScroll:true})
+ }
+
 
  const sections=[
   ['Music','M9 17V5l11-2v12M9 17a3 3 0 1 1-3-3h3m11 1a3 3 0 1 1-3-3h3'],
@@ -610,6 +705,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   ['Uploads','M12 16V3m-5 5 5-5 5 5M3 14v6h18v-6'],
   ['Layers','M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5']
  ]
+ sections.unshift(...sections.splice(sections.findIndex(([name])=>name==='Templates'),1))
  for(const [name,path] of sections){
   const b=document.createElement('button')
   b.title=({Music:'Replace the soundtrack',Visuals:'Change the scene background',Templates:'Choose a starting style',Text:'Edit title, lyrics or text layers',Effects:'Add visual effects',Transitions:'Choose how scenes change',Uploads:'Add your files',Layers:'Edit overlay tracks and audio mix'})[name]
@@ -622,7 +718,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  const libraryItems={
   Music:data.music.map(t=>({...t,facet:t.kind})),
   Visuals:data.visuals.filter(v=>!v.fx).map(v=>({...v,facet:v.loop?'Motion':v.video?'Footage':'Images'})),
-  Templates:templates.map(t=>({...t,facet:t.genre==='Lyrics only'?t.genre:t.options.format})),
+  Templates:templates.map(t=>({...t,facet:['Music promos','Lyrics only'].includes(t.genre)?t.genre:t.options.format})),
   Text:['Editorial','Kinetic','Atmospheric'].map(lyricStyle=>({title:lyricStyle,options:{lyricStyle,format:'Lyric'}})),
   Effects:choices.filter(c=>['particles','texture','spectrum','atmosphere','grade'].includes(c[0])).flatMap(([key,facet,values])=>values.filter(v=>!['Auto','Off','Original'].includes(v)).map(value=>({title:value,facet,options:{[key]:value}}))),
   Transitions:['cut','wipe','flash','dissolve'].map(transition=>({title:transition,options:{transition}}))
@@ -649,6 +745,8 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
     await editor()
    }else if(item.options){
     if(template){
+     inspectPanel(null)
+     layout.classList.add('compact')
      setMix({design:null,marketTemplate:item.id,arrangement:null,selectedTemplate:true,setting:'automatic',fixBackdrop:false,mode:'Hybrid montage',intro:'Automatic',pace:'Balanced',...item.options})
      return
     }
@@ -677,18 +775,27 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   }catch{if(current())toast('Could not import this item. Try another asset.')}
  }
  function library(name){
-  if(name==='Templates'||name==='Text'||name==='Music')context.hidden=true
+  if(name==='Layers'){
+   a.pause()
+   inspectPanel(tools)
+   toolbar.querySelector('[data-tool=layers]').setAttribute('aria-pressed','true')
+   if(innerWidth<=950)right.scrollIntoView({block:'nearest'})
+   return
+  }
+  if(name==='Text')inspectPanel(type)
+  else if(name==='Music')inspectPanel(timingPanel)
+  else if(name==='Effects')inspectPanel(advanced)
+  else inspectPanel(null)
   if(left.classList.contains('showBoard'))modesBar.lastElementChild.click()
   layout.classList.remove('compact')
   for(const b of toolbar.children)b.setAttribute('aria-pressed',b.textContent===name)
   layout.classList.remove('mixFirst')
   left.scrollTop=0
-  tools.open=name==='Layers';shelf.hidden=tools.open
-  if(tools.open)return
+  shelf.hidden=false
   originalLeft.open=false
   shelf.innerHTML='<h3>'+name+'</h3><div class=shelfActions></div><input aria-label="Search '+name+'" type=search placeholder="Search '+name.toLowerCase()+'"><div class=facets></div><div class=shelfHint></div><div class=tiles></div>'
   shelf.id='browserTools'
-  if(name==='Templates')shelf.querySelector('h3').textContent='Choose a template'
+  shelf.dataset.section=name
   const search=shelf.querySelector('input'),gallery=shelf.querySelector('.tiles'),actions=shelf.querySelector('.shelfActions')
   const action=(title,fn)=>{const b=document.createElement('button');b.textContent=title;b.onclick=fn;actions.append(b)}
   if(name==='Templates'||name==='Visuals'){
@@ -707,15 +814,15 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    action('Scene image',()=>$('#scenes').children[activeScene()].querySelector('input').click())
    action('Background image',()=>$('#background').click())
    action('Video footage',()=>$('#footage').click())
-   const showLayers=()=>library('Layers')
-   const choose=()=>{const picker=$('#batch');picker.value='';picker.addEventListener('change',showLayers,{once:true});picker.click()}
    const drop=document.createElement('button')
-   drop.type='button';drop.onclick=choose
-   drop.className='importZone';drop.innerHTML='<strong>+ Choose files</strong>Drop images, audio or clips here'
+   drop.type='button'
+   drop.onclick=()=>{const picker=$('#batch');picker.value='';picker.click()}
+   drop.className='importZone';drop.innerHTML='<strong>+ Add at playhead</strong>Drop images, audio or video onto the timeline'
    drop.ondragover=e=>e.preventDefault()
-   drop.ondrop=e=>{e.preventDefault();$('#batch').dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:e.dataTransfer}));library('Layers')}
-   actions.append(drop)
-   for(const layer of p.layers||[])action(layer.file?.name||layer.text,()=>{library('Layers');$('.layerRows').children[p.layers.indexOf(layer)].click()})
+   drop.ondrop=e=>{e.preventDefault();layers.importFiles(e.dataTransfer.files)}
+   actions.prepend(drop)
+   gallery.className='mediaRoll'
+   mediaRoll()
    return
   }
   if(name==='Visuals'){
@@ -726,14 +833,14 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
     context.hidden=true
    })
   }
-  if(name==='Music'||name==='Uploads')action('Replace song',()=>left.querySelector('[data-go=edit]').click())
+  if(name==='Music')action('Replace song',()=>left.querySelector('[data-go=edit]').click())
   if(name==='Text'){
    action('Write or find lyrics',()=>addWords())
    action('Edit song & lyrics',()=>left.querySelector('[data-go=edit]').click())
    action('Edit title',()=>editTitle())
    action('+ Text layer',()=>{library('Layers');$('#layers button').click()})
    action('Lyrics & timing',()=>$('#timing').click())
-   action('Headline',()=>{layout.classList.remove('hideRight');open(type);$('#overlay').focus()})
+   action('Headline',()=>$('#editText').click())
   }
   let filter=''
   const tier=document.createElement('select')
@@ -743,9 +850,9 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    tier.onchange=()=>paint()
    search.after(tier)
   }
-  const items=libraryItems[name].slice().sort((a,b)=>Number(!!b.options?.arrangement&&b.options.arrangement!=='Sleeve')-Number(!!a.options?.arrangement&&a.options.arrangement!=='Sleeve')||score(b)-score(a))
+  const items=libraryItems[name].slice().sort((a,b)=>Number(b.genre==='Music promos')-Number(a.genre==='Music promos')||Number(!!b.options?.arrangement&&b.options.arrangement!=='Sleeve')-Number(!!a.options?.arrangement&&a.options.arrangement!=='Sleeve')||score(b)-score(a))
   const filters=shelf.querySelector('.facets')
-  for(const facet of ['',...new Set([...(name==='Templates'?['Lyrics only']:[]),...items.map(i=>i.facet).filter(Boolean)])]){
+  for(const facet of ['',...new Set([...(name==='Templates'?['Music promos','Lyrics only']:[]),...items.map(i=>i.facet).filter(Boolean)])]){
    const b=document.createElement('button');b.textContent=facet||'All';b.dataset.facet=facet
    b.onclick=()=>{filter=facet;paint()};filters.append(b)
   }
@@ -796,6 +903,40 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   search.oninput=paint;paint()
  }
 
+ function mediaRoll(){
+  const list=shelf.querySelector('.mediaRoll')
+  if(!list)return
+  list.replaceChildren()
+  for(const layer of p.layers||[]){
+   const item=document.createElement('button')
+   item.draggable=true
+   item.setAttribute('aria-pressed',layers.dataset.layer===layer.id)
+   item.ondragstart=e=>{
+    e.dataTransfer.effectAllowed='move'
+    e.dataTransfer.setData('application/x-nexttrim-layer',layer.id)
+   }
+   item.onclick=()=>layers.querySelector('.layerRows')?.children[p.layers.indexOf(layer)]?.click()
+   const thumb=document.createElement('canvas')
+   thumb.width=124;thumb.height=90
+   const ctx=thumb.getContext('2d'),source=images[layer.id]
+   if(source&&(layer.kind==='video'||layer.kind==='image')){
+    const w=source.videoWidth||source.width,h=source.videoHeight||source.height
+    const fit=Math.max(thumb.width/w,thumb.height/h)
+    if(w&&h)ctx.drawImage(source,(124-w*fit)/2,(90-h*fit)/2,w*fit,h*fit)
+   }else{
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 42px Arial';ctx.fillStyle='#ffe6d8'
+    ctx.fillText(layer.kind==='audio'?'♫':'Aa',62,45)
+   }
+   const label=document.createElement('span')
+   label.textContent=layer.file?.name||layer.text
+   const stamp=document.createElement('small')
+   stamp.textContent=layer.start.toFixed(1)+' – '+layer.end.toFixed(1)+'s'
+   item.title='Drag to move this layer on the timeline'
+   item.append(thumb,label,stamp)
+   list.append(item)
+  }
+ }
+ layers.addEventListener('layerchange',mediaRoll)
  root.addEventListener('dragend',()=>dragging=null)
  for(const target of [$('#track'),$('#preview')]){
   target.ondragover=e=>{if(dragging)e.preventDefault()}
@@ -806,10 +947,55 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    use(dragging,i===-1?undefined:i);dragging=null
   }
  }
+ layers.addEventListener('selectlayer',()=>library('Layers'))
  library('Templates')
  const timeline=document.createElement('section')
  timeline.id='timeline'
  const track=$('#track'),heading=track.previousElementSibling
+ let draggedScene
+ track.addEventListener('dragstart',event=>{
+  const jump=event.target.closest('.jump')
+  if(!jump)return
+  draggedScene=Number(jump.parentElement.dataset.scene)
+  event.dataTransfer.effectAllowed='move'
+  event.dataTransfer.setData('text/plain',String(draggedScene))
+ })
+ track.addEventListener('dragend',()=>{draggedScene=undefined})
+ track.addEventListener('dragover',event=>{
+  if(draggedScene!==undefined)event.preventDefault()
+ })
+ track.addEventListener('drop',event=>{
+  if(draggedScene===undefined)return
+  event.preventDefault()
+  const dest=Number(event.target.closest('[data-scene]')?.dataset.scene)
+  const items=clips()
+  if(items[dest]&&dest!==draggedScene){
+   a.pause()
+   items.splice(dest,0,items.splice(draggedScene,1)[0])
+   change(items,dest)
+  }
+  draggedScene=undefined
+ })
+ track.addEventListener('click',event=>{
+  const join=event.target.closest('.clipJoin')
+  if(!join)return
+  const next=Number(join.parentElement.dataset.scene)+1
+  const items=clips()
+  const box=popup('<h3>Transition to scene '+(next+1)+'</h3><div class="joinChoices"></div>')
+  for(const effect of ['cut','wipe','dissolve','flash']){
+   const choice=document.createElement('button')
+   choice.textContent=effect
+   choice.setAttribute('aria-pressed',effect===(items[next].transition||p.transition))
+   choice.onclick=()=>{
+    box.close()
+    items[next]={...items[next],transition:effect}
+    change(items)
+    a.currentTime=Math.max(p.start,plan(p)[next].at-.4)
+    a.play().catch(()=>toast('Press Preview to watch the cut.'))
+   }
+   box.querySelector('.joinChoices').append(choice)
+  }
+ })
  track.before(timeline)
  timeline.append(heading,track,$('#lanes'))
  const cues=document.createElement('div')
@@ -819,7 +1005,26 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  timeline.append(sound)
  const wave=$('#wave')
  sound.append(wave)
- wave.onclick=e=>a.currentTime=p.start+p.length*e.offsetX/wave.clientWidth
+ wave.tabIndex=0
+ wave.setAttribute('aria-label','Seek in song using arrow keys')
+ wave.onkeydown=e=>{
+  if(!['ArrowRight','ArrowLeft'].includes(e.key))return
+  e.preventDefault()
+  a.currentTime=Math.max(p.start,Math.min(p.start+p.length-.001,a.currentTime+(e.key==='ArrowRight' ? .25 : -.25)))
+ }
+ function seekWave(e){
+  const rect=wave.getBoundingClientRect()
+  const fraction=Math.max(0,Math.min(.9999,(e.clientX-rect.left)/rect.width))
+  a.currentTime=p.start+p.length*fraction
+ }
+ // The Studio wave is the selected excerpt. A stale full-song click handler would override the seek.
+ wave.onclick=null
+ wave.onpointerdown=e=>{
+  if(e.button!==0)return
+  inspectPanel(timingPanel)
+  wave.setPointerCapture(e.pointerId);seekWave(e)
+ }
+ wave.onpointermove=e=>{if(wave.hasPointerCapture(e.pointerId))seekWave(e)}
  const readout=$('#clock')
  heading.prepend(readout)
  heading.querySelector('h3').after(Object.assign(document.createElement('button'),{id:'credits'}))
@@ -832,7 +1037,45 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  scroll.append(lanes)
  timeline.append(scroll)
  lanes.append(track,$('#lanes'),cues,sound)
+ const marker=document.createElement('output')
+ marker.className='dropTime';marker.hidden=true
+ lanes.append(marker)
+ for(const area of [lanes,$('#preview')]){
+  const accepts=event=>[...event.dataTransfer.types].some(type=>type==='Files'||type==='application/x-nexttrim-layer')
+  const when=event=>{
+   const rect=lanes.getBoundingClientRect()
+   const value=area===lanes?(event.clientX-rect.left)/rect.width*p.length:a.currentTime-p.start
+   return Math.max(0,Math.min(p.length-.05,value))
+  }
+  const clear=()=>{marker.hidden=true;area.classList.remove('acceptMedia')}
+  area.addEventListener('dragover',event=>{
+   if(!accepts(event))return
+   event.preventDefault()
+   event.dataTransfer.dropEffect=event.dataTransfer.types.includes('Files')?'copy':'move'
+   area.classList.add('acceptMedia')
+   if(area===lanes){
+    const t=when(event)
+    marker.hidden=false;marker.style.left=(100*t/p.length)+'%'
+    marker.textContent=t.toFixed(2)+'s'
+    marker.classList.toggle('flip',t>p.length*.8)
+   }
+  })
+  area.addEventListener('dragleave',e=>{if(!area.contains(e.relatedTarget))clear()})
+  area.addEventListener('drop',event=>{
+   if(!accepts(event))return
+   event.preventDefault()
+   clear()
+   const id=event.dataTransfer.getData('application/x-nexttrim-layer')
+   if(id)layers.shiftLayer(id,when(event))
+   else layers.importFiles(event.dataTransfer.files,when(event))
+  })
+ }
  lyricLane(cues,heading,p,a,scenes,save,toast)
+ cues.addEventListener('click',e=>{if(e.target.closest('[data-line]'))inspectPanel(type)})
+ timeline.addEventListener('click',e=>{
+  if(e.isTrusted&&e.target.closest('.cueEdit [data-action=done]')&&!type.hidden)inspectPanel(null)
+ })
+ $('#preview').addEventListener('click',()=>{if(!tools.open)inspectPanel(type)})
  const cards=$('#scenes')
  cards.previousElementSibling.remove()
  left.prepend(cards)
@@ -860,6 +1103,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    if(name==='AI Director'&&!await (await import('./account.js')).allowAI())return
    for(const el of modesBar.children)el.setAttribute('aria-pressed',el===btn)
    layout.classList.remove('compact','hideRight')
+   inspectPanel(name==='AI Director'?assist:null)
    assist.open=name==='AI Director'
    left.classList.toggle('showBoard',name==='Storyboard')
    left.scrollTop=0
@@ -887,7 +1131,57 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  }
  const scrubber=$('#scrub')
  const excerpt=timingPanel
- excerpt.append($('#suggest'),scrubber,$('#here'))
+ const cutStart=document.createElement('label')
+ cutStart.textContent='Start in song'
+ const cutValue=document.createElement('output')
+ const overview=document.createElement('canvas')
+ overview.width=720;overview.height=124
+ overview.className='songOverview'
+ overview.setAttribute('aria-hidden','true')
+ overview.title='Drag the selected part of your song or click to recenter it.'
+ const peaks=p.analysis.waveform
+ const updateTrim=()=>{
+  const t=Number(scrubber.value)
+  cutValue.textContent=t.toFixed(2)+' – '+(t+p.length).toFixed(2)+' s'
+  const ctx=overview.getContext('2d'),w=overview.width,h=overview.height,duration=p.analysis.duration
+  const x=t*w/duration,width=p.length*w/duration
+  ctx.fillStyle='#111319';ctx.fillRect(0,0,w,h)
+  ctx.fillStyle='#19302e';ctx.fillRect(x,0,width,h)
+  for(let j=0;j<w;j+=5){
+   const height=Math.max(3,(peaks[Math.floor(peaks.length*j/w)]||0)*(h-14))
+   ctx.fillStyle=j>=x&&j<x+width?'#afe1d0':'#50565d'
+   ctx.fillRect(j,(h-height)/2,3,height)
+  }
+  ctx.strokeStyle='#ff9873';ctx.lineWidth=4;ctx.strokeRect(x,2,width,h-4)
+ }
+ const songAt=event=>{
+  const rect=overview.getBoundingClientRect()
+  return p.analysis.duration*(event.clientX-rect.left)/rect.width
+ }
+ overview.onpointerdown=event=>{
+  if(event.button!==0||!event.isPrimary)return
+  a.pause()
+  const point=songAt(event)-p.start,grip=point>=0&&point<=p.length?point:p.length/2
+  overview.setPointerCapture(event.pointerId)
+  overview.onpointermove=e=>{
+   if(e.pointerId!==event.pointerId)return
+   scrubber.value=songAt(e)-grip
+   scrubber.dispatchEvent(new Event('input',{bubbles:true}))
+  }
+  overview.onlostpointercapture=()=>{
+   overview.onpointermove=null
+   overview.onlostpointercapture=null
+   scrubber.dispatchEvent(new Event('change',{bubbles:true}))
+  }
+  overview.onpointermove(event)
+ }
+ cutStart.append(cutValue,overview,scrubber)
+ $('#length').addEventListener('change',updateTrim)
+ excerpt.prepend(cutStart,$('#here'),$('#suggest'))
+ scrubber.addEventListener('input',updateTrim)
+ excerpt.addEventListener('toggle',updateTrim)
+ excerpt.addEventListener('click',()=>requestAnimationFrame(updateTrim))
+ updateTrim()
 
  $('#wide').textContent='Fullscreen';$('#wide').title='Preview in fullscreen'
  const wide=$('#wide')
@@ -899,11 +1193,18 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  $('.viewerHead').append(exit)
  heading.querySelector('h3').textContent='Timeline'
  $('#split').textContent='Split';$('#split').title='Split the scene at the playhead'
- $('#timing').title='Set lyric timing and accent words'
+ $('#timing').title='Write, import or find lyrics'
  const sceneTools=document.createElement('div')
  sceneTools.className='sceneTools'
+ sceneTools.hidden=true
+ const sceneVisibility=new MutationObserver(()=>{sceneTools.hidden=context.hidden})
+ sceneVisibility.observe(context,{attributes:true,attributeFilter:['hidden']})
  sceneTools.innerHTML='<button id=earlier title="Move selected scene earlier">← Earlier</button><button id=later title="Move selected scene later">Later →</button><button id=deleteScene title="Delete selected scene and extend its neighbor">Delete scene</button>'
- heading.querySelector('.row').append(sceneTools)
+ const editScene=document.createElement('button')
+ editScene.id='editScene'
+ editScene.textContent='Edit scene'
+ editScene.onclick=()=>chooseScene(activeScene())
+ heading.querySelector('.row').append(editScene,sceneTools)
  function moveScene(by){
   const i=activeScene(),items=clips()
   if(!items[i+by])return
@@ -942,9 +1243,13 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  lyricsButton.id='studioLyrics';lyricsButton.onclick=()=>addWords()
  lyricsButton.textContent=p.lines.length?'Edit lyrics':'+ Lyrics'
  trackButton.after(lyricsButton)
+ let currentShot,selectedJump
  const followScene=(time,force=false)=>{
+  if(!force&&currentShot&&selectedJump?.isConnected&&time>=currentShot.at&&time<currentShot.next)return
   const shots=plan(p),i=Math.max(0,shots.findLastIndex(s=>time>=s.at)),jumps=track.querySelectorAll('.jump')
-  if(!jumps[i])return
+  currentShot=shots[i]
+  selectedJump=jumps[i]
+  if(!currentShot||!jumps[i])return
   if(!force&&jumps[i].getAttribute('aria-current')==='true')return
   jumps.forEach((b,n)=>b.setAttribute('aria-current',String(i===n)))
   $('#earlier').disabled=i===0
@@ -1021,16 +1326,17 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  }
  let press
  preview.addEventListener('pointermove',e=>{
-  if(e.pointerType==='mouse')preview.style.cursor=overTitle(e)?'text':''
+  if(e.pointerType==='mouse')preview.style.cursor=preview.pickLayer?.(e)?'move':overTitle(e)?'text':''
  })
  preview.addEventListener('pointerdown',e=>{
   press=null
-  if(e.button!==0||!overTitle(e))return
+  if(e.button!==0||preview.pickLayer?.(e)||!overTitle(e))return
   e.stopImmediatePropagation()
   press={x:e.clientX,y:e.clientY}
  },true)
  preview.addEventListener('pointercancel',()=>press=null)
  preview.addEventListener('click',e=>{
+  if(preview.pickLayer?.(e)){press=null;return}
   const hit=press?Math.hypot(e.clientX-press.x,e.clientY-press.y)<12:overTitle(e)
   press=null
   if(hit){e.stopImmediatePropagation();editTitle()}

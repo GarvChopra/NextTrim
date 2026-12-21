@@ -1,0 +1,18 @@
+#analytics-choice {
+  position: fixed;
+  z-index: 90;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  width: min(24rem, calc(100% - 2rem));
+  box-sizing: border-box;
+  padding: 1rem;
+  border: 1px solid #4e4540;
+  border-radius: 12px;
+  background: #1e1a19;
+  color: #fff4ec;
+  box-shadow: 0 6px 28px #0008;
+}
+#analytics-choice p { margin: .5rem 0 1rem; line-height: 1.45; }
+#analytics-choice div { display: flex; gap: .5rem; flex-wrap: wrap; }
+#analytics-choice button { min-height: 44px; padding: .55rem .8rem; }
+#analytics-settings { margin-left: .75rem; text-decoration: underline; }

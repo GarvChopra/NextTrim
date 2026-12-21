@@ -1,7 +1,8 @@
+import {recordAnalyticsView} from './analytics.js'
 import {sculpture} from './sculpture.js'
 import {account,ready,panel} from './account.js'
 const $=s=>document.querySelector(s),menu=$('#profile')
-let pending=false
+let pending=false,queuedNavigation
 function toggle(show){
  menu.hidden=!show
  for(const el of document.querySelectorAll('#person,#more'))el.setAttribute('aria-expanded',String(show))
@@ -76,6 +77,7 @@ const dispose=landing()
 let visible={nt:'home',draft:null}
 export function trackPage(state){
  visible=state
+ recordAnalyticsView(state.nt)
  if(state.nt==='home')document.getElementById(state.anchor||'opening')?.scrollIntoView()
 }
 function jump(anchor){
@@ -89,20 +91,32 @@ document.addEventListener('click',async e=>{
  const section=e.target.closest('[data-section]')?.dataset.section
  if(section&&$('#exhibit'))return jump(section)
  const b=e.target.closest('[data-go],[data-film],[data-sample]')
- if(!b||pending)return
+ if(!b)return
+ if(pending){
+  if(b.dataset.go)queuedNavigation=b
+  return
+ }
  if(b.dataset.go==='templates'&&$('#templates'))return jump('templates')
  if(b.dataset.go==='showcase'&&$('#showcase'))return jump('showcase')
  if(b.dataset.go==='home'&&$('#opening'))return jump()
  pending=true
  const timer=setTimeout(()=>{$('aside').textContent='Opening…'},180)
  try{
+  await traversal
   const app=await import('./app.js')
   if(!b.isConnected)return
   if(b.dataset.go)await app.navigate(b)
   else await app.openFilm(b)
   if(!$('#opening'))dispose()
  }catch(err){console.error(err);$('aside').textContent='Could not open this view. Please retry.'}
- finally{pending=false;clearTimeout(timer);if($('aside').textContent==='Opening…')$('aside').textContent=''}
+ finally{
+  pending=false
+  clearTimeout(timer)
+  if($('aside').textContent==='Opening…')$('aside').textContent=''
+  const next=queuedNavigation
+  queuedNavigation=null
+  if(next&&next!==b&&next.isConnected)next.click()
+ }
 })
 function dashboard(){if($('.home #opening')&&account())$('#links [data-go=projects]').click()}
 function syncHeader(){
@@ -117,6 +131,7 @@ const initial=history.state
 if(!initial?.nt){
  if(['#showcase','#templates','#about','#contact'].includes(location.hash))visible.anchor=location.hash.slice(1)
  history.replaceState(visible,'')
+ recordAnalyticsView('home')
 }
 let traversal=Promise.resolve()
 function revisit(state){

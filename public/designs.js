@@ -1,3 +1,4 @@
+import {musicEdit} from './cut-frame.js'
 import {filmFrame} from './cinema.js'
 const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>1-(1-clamp(x))**3
 const {sin,cos,PI}=Math
@@ -303,6 +304,7 @@ export function renderDesign(canvas,p,time,images={}){
   if(typeof f==='string'){
    c.fillStyle=ink;c.fillRect(0,0,w,h);c.fillStyle=paper;c.font='38px Arial';c.textAlign='center';c.fillText(f,w/2,h/2,w*.92);return 0
   }
+  if(f.score.direction){musicEdit(c,p,time,w,h,f,pulse);return pulse}
   photography(c,f,p,time,w,h,pulse)
   lyrics(c,p,f,time,w,h,pulse)
  }finally{c.restore()}

@@ -35,7 +35,20 @@ function correlate(src,out){
  await login(p)
  await p.waitForSelector(".projectIntro")
   if(!custom){
+   await p.evaluate(()=>{
+    const decode=Image.prototype.decode
+    const delay=new Promise(resolve=>window.allowImages=resolve)
+    Image.prototype.decode=async function(){
+     if(document.querySelector('.openingStudio'))await delay
+     return decode.call(this)
+    }
+   })
    await click('header [data-go=studio]')
+   await p.waitForSelector('.openingStudio')
+   assert(!await p.isVisible('.edit'))
+   await p.evaluate(()=>window.allowImages())
+   await p.waitForSelector('.cutDesk')
+   assert(!await p.isVisible('.openingStudio'))
    await p.waitForSelector('.sampleBadge')
    await click('.lookTile:has-text("Petal fall")')
    await p.waitForTimeout(350)
@@ -84,12 +97,13 @@ function correlate(src,out){
    await click('#redo')
    assert.equal(await count(),initial)
    await p.locator('#track .jump').nth(1).click()
-   await click('.sceneMotion summary')
-   await click('#context .choices button:has-text("wipe")')
-   await p.waitForSelector('#context .choices button[aria-pressed=true]:has-text("wipe")')
+   await p.locator('#context').getByLabel('Transition').selectOption('wipe')
+   assert.equal(await p.locator('#context').getByLabel('Transition').inputValue(),'wipe')
+   if(!await p.isVisible('#editText'))await click('.inspectorHead button')
    await click('#editText')
    await p.fill('#overlay','OUT FRIDAY')
    await p.selectOption('#font','Georgia')
+   await click('.inspectorHead button')
    await click('#timing')
    await p.click('#allLines')
    await p.locator('.oneLine summary').nth(1).click()
@@ -97,7 +111,7 @@ function correlate(src,out){
    await p.locator('.wordCues').nth(1).locator('button').first().click()
    await shot('lyrics')
    const resumeAt=await time()
-   await click('dialog form button')
+   await click('dialog[open] form button')
    await p.waitForFunction(()=>!document.querySelector('dialog').open)
    assert.ok(Math.abs(await time()-resumeAt)<.05)
    await click('[data-tool=styles]')
@@ -122,17 +136,18 @@ function correlate(src,out){
    await shot('scene')
    console.log('PASS invalid audio/image recovery, scene actions, lyrics, playhead, resume',pos)
   }
-  await click('#exportSettingsLink')
+  await click('#export')
   await p.selectOption('#resolution','360')
   const start=+await p.inputValue('#scrub')
   const started=Date.now()
   if(custom){
    await p.route('**/queue?*',r=>r.abort(),{times:1})
-   await click('#export')
+   await click('#confirmExport')
    await p.waitForSelector('aside:has-text("retry")')
    assert.equal(begins,0)
   }
-  await p.evaluate(()=>{const b=document.querySelector('#export');b.click();b.click()})
+  if(!await p.isVisible('#confirmExport'))await click('#export')
+  await p.evaluate(()=>{const b=document.querySelector('#confirmExport');b.click();b.click()})
   await p.waitForSelector('.campaign video',{timeout:150000})
   assert.equal(begins,1)
   const [download]=await Promise.all([p.waitForEvent('download'),click('a[download]')])

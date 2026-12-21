@@ -1,3 +1,4 @@
+import {renderPromo} from './promo-frame.js'
 import {verseFrame} from './verse.js'
 import {filmPlan} from './cinema.js'
 import {renderDesign} from './designs.js'
@@ -15,7 +16,7 @@ export function preload(){
   img.src='/'+name+(i===5?'.webp':'.jpg')
   await img.decode()
   art[i]=img
- }))
+ })).catch(error=>{pending=null;throw error})
 }
 const tau=2*Math.PI,clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>1-(1-clamp(x))**4
 const palettes=['#80cbff','#fe49af','#ffd2bb','#7bffe8','#ff6535','#80ffe1','#ffca91']
@@ -125,6 +126,13 @@ export function draw(canvas,p,time,images={}){
  const cache=[p.beatOffset,p.arrangement,p.instructions,p.grade,p.setting,p.mode,p.pace,p.fixBackdrop,p.atmosphere,a,p.timeline,p.start,p.length,p.lines,p.anime,p.pack,p.lines.length,p.lyrics,p.format,p.style,p.genre,p.mood,p.variations?.join()]
  if(!key||cache.some((v,i)=>key[i]!==v)){key=cache;cached=plan(p)}
  const index=Math.max(0,cached.findLastIndex(s=>s.at<=time)),s=cached[index],ai=s.ai
+ if(p.marketTemplate?.startsWith('t-promo-')){
+  const override=s.clip?.visual||s.variation||p.fixBackdrop
+  const plate=override?art[backgrounds.indexOf(s.visual)] : null
+  const beat=renderPromo(c,p,time,images,s,index,plate)
+  paintLayers(c,p,t,images,beat)
+  return
+ }
  const i=s.source??index
  const local=Math.max(0,time-s.at),u=clamp(local/(s.next-s.at)),remain=s.next-time
  const frame=Math.floor(time*50),e=a.energy[frame]||0

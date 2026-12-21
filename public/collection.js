@@ -1,3 +1,4 @@
+import {edits} from './music-edits.js'
 const films=[
  ['Last Platform','Cinema',false,'ffe6a2'],
  ['Between Tides','Cinema',false,'ffd69d'],
@@ -65,7 +66,7 @@ export const collection=films.map(([title,genre,premium,color],index)=>{
  return {id,title,genre,premium,mood:({Anime:'Dreamy',Cinema:'Cinematic',Street:'Bold',Romance:'Tender',Vintage:'Nostalgic',Noir:'Nocturnal',Editorial:'Graphic'})[genre]||'Energetic',tags:'Original film lyrics '+genre,
  options:{marketTemplate:id,design:id,timeline:null,arrangement:null,format:'Lyric',style:'Cinematic',color:'#'+color,intensity:68,tempoScale:100,artScale:100,textScale:100,font:'Auto',setting:'automatic',fixBackdrop:false}}
 })
-export const designs=new Map(collection.map(a=>[a.id,a]))
+export const designs=new Map([...collection,...edits].map(a=>[a.id,a]))
 export function artControls(p){
  return '<div class="artDials">'+[['tempoScale','Cut speed',50,175],['artScale','Camera zoom',100,145],['textScale','Lyric size',65,130]].map(([k,name,min,max])=>'<label>'+name+'<input type="range" aria-label="'+name+'" min="'+min+'" max="'+max+'" data-key="'+k+'" value="'+(p[k]??100)+'"></label>').join('')+'</div>'
 }

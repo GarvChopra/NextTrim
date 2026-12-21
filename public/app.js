@@ -124,21 +124,21 @@ function syncClip(project,time,rendering=false){
  if(!scene||time>=scene.next)return
  const video=images['clip:'+scene.visual]
  if(!video?.duration)return
- const target=((scene.clip.offset||0)+time-scene.at)%video.duration
+ const target=((scene.clip.offset||0)+(time-scene.at)*(scene.clip.speed||1))%video.duration
  if(rendering)return seek(video,target)
  if(!video.seeking&&Math.abs(video.currentTime-target)>.015)video.currentTime=target
 }
 async function loadImages(){
- await preload()
- const loaded=images={}
- for(const layer of p.layers||[]){
-  if(images!==loaded)return
-  if(layer.file)loaded[layer.id]=await media(layer.kind,layer.file)
+ const project=p,loaded=images={}
+ const queue=Object.entries(project.media).map(([id,file])=>[id,id.startsWith('clip:')?'video':id,file])
+ for(const layer of project.layers||[])if(layer.file)queue.push([layer.id,layer.kind,layer.file])
+ async function decode(){
+  while(queue.length&&images===loaded&&project===p){
+   const [id,kind,file]=queue.shift()
+   loaded[id]=await media(kind,file)
+  }
  }
- for(const [k,b] of Object.entries(p.media)){
-  if(images!==loaded)return
-  loaded[k]=await media(k.startsWith('clip:')?'video':k,b)
- }
+ await Promise.all([preload(),decode(),decode(),decode()])
 }
 const lyrics='We left the city open\nWith all the windows down\nSilver on the water\nAnd no one else around\nStay here in the afterglow\nWhere the hours disappear\nLet the empty roads unfold\nKeep the morning near'
 let sample
@@ -487,7 +487,7 @@ async function editor(){
  p.grade??='Original'
  p.atmosphere??='Off'
  const undo=[],redo=[]
- screen(`<section class="page edit"><div class=bar><small>ADVANCED STUDIO · ${p.demo?'SAMPLE · ':''}${esc(p.title)}</small>
+ screen(`<section class="page edit" aria-busy="true"><div class=bar><small>ADVANCED STUDIO · ${p.demo?'SAMPLE · ':''}${esc(p.title)}</small>
  <div class=row><button id=save>Save project</button><button id=results>Campaign & copy →</button><button id=export class=primary>Export MP4 ↗</button></div></div>
  <h3>${esc(p.title)} &nbsp; <code>${p.analysis.bpm} BPM · ${p.analysis.duration.toFixed(1)}s</code></h3>
  <div class=editor><div class=panel><small>COMPOSITION</small><details id=stack><summary>Layers & audio mix</summary><div id=layers></div></details><h3>Video format</h3>
@@ -506,7 +506,27 @@ async function editor(){
  <label>My templates<select id=looks></select></label><div class=row><button id=storeLook>Save as template</button><button id=loadLook>Apply</button></div></details>
  <details><summary>Release details</summary>${field('cta','Call to action')+field('date','Date','date')+field('link','Streaming link')}</details>
  <button class=outline id=all>Export core campaign</button></div></div><div class=bar><h3>Timeline</h3><div class=row><button id=undo disabled>Undo</button><button id=redo disabled>Redo</button><button id=split>Split at playhead</button></div></div><div id=track></div><div id=lanes></div><h3>Storyboard</h3><div id=scenes></div></section>`)
- audio=$('audio');audio.src=url(p.song);await loadImages();if(!$('#preview'))return
+ const studio=$('.edit'),draft=p
+ const pending=document.createElement('div')
+ pending.className='openingStudio'
+ pending.setAttribute('role','status')
+ pending.textContent='Opening Studio…'
+ studio.before(pending)
+ audio=studio.querySelector('.stage audio')
+ audio.src=url(p.song)
+ try{await loadImages()}catch{
+  if(studio.isConnected){
+   pending.textContent='Could not open this media. '
+   const retry=document.createElement('button')
+   retry.textContent='Retry'
+   retry.onclick=editor
+   pending.append(retry)
+  }
+  return
+ }
+ if(!studio.isConnected||p!==draft)return
+ pending.remove()
+ studio.removeAttribute('aria-busy')
  const cv=$('#preview'),scrub=$('#scrub'),a=audio; $('#wave').onclick=e=>a.currentTime=p.analysis.duration*e.offsetX/e.target.clientWidth
  function sync(reset=false){
  const position=a.currentTime
@@ -560,7 +580,11 @@ async function editor(){
  cv.onclick=e=>{
   if($('#stack').open&&p.layers.length)return
   $('#typography').open=true
-  $('#textY').value=p.textY=Math.round(100*e.offsetY/cv.clientHeight)
+  const rect=cv.getBoundingClientRect()
+  const height=Math.min(rect.width/cv.width,rect.height/cv.height)*cv.height
+  const y=(e.clientY-rect.top-(rect.height-height)/2)/height
+  if(y<0||y>1)return
+  $('#textY').value=p.textY=Math.round(100*y)
   $('#overlay').focus()
   save()
  }
@@ -609,7 +633,12 @@ async function editor(){
   const i=Number(e.target.dataset.trim)
   if(!Number.isInteger(i))return
   const items=clips(),total=items[i].weight+items[i+1].weight
-  const weight=total*Number(e.target.value)/100
+  const shot=plan(p)[i]
+ const target=shot.at+total*p.length*Number(e.target.value)/100
+ const near=(p.analysis.beats||[]).map(t=>t+(p.beatOffset||0)/1000)
+  .filter(t=>Math.abs(t-target)<.08&&t>shot.at+.1&&t<shot.at+total*p.length-.1)
+  .sort((a,b)=>Math.abs(a-target)-Math.abs(b-target))[0]
+ const weight=((near??target)-shot.at)/p.length
   items[i]={...items[i],weight}
   items[i+1]={...items[i+1],weight:total-weight}
   change(items)
@@ -659,10 +688,20 @@ async function editor(){
  a.onplay=()=>{if(cv.isConnected)$('#play').textContent='Ⅱ Pause'}
  a.onpause=()=>{if(cv.isConnected)$('#play').textContent='▶ Preview'}
  a.onended=()=>{if(!dialog.open&&cv.isConnected)a.currentTime=p.start}
- $('#export').onclick=()=>render([p.format]);$('#all').onclick=()=>render(formats.slice(0,3))
+ $('#confirmExport').onclick=()=>{ $('#outputDialog').close();render([p.format]) }
+ $('#all').onclick=()=>{ $('#outputDialog').close();render(formats.slice(0,3)) }
  let last=0
+ let dirty=true
+ let waveStart,waveEnd,waveSource,excerptWave
+ const invalidate=()=>{dirty=true}
+ for(const event of ['input','click','change','pointermove','timelineedit']){
+  main.querySelector('.edit').addEventListener(event,invalidate)
+ }
+ a.addEventListener('seeked',invalidate)
+ a.addEventListener('pause',invalidate)
  function tick(now){
- if(!busy&&now-last>(a.paused?78:32)){
+ if(!busy&&now-last>(a.paused?(dirty?15:250):32)){
+ dirty=false
  last=now
  let t=a.currentTime
  if(!dialog.open){
@@ -673,7 +712,7 @@ async function editor(){
  }
  if(dialog.open)a.volume=(p.volume??100)/100
  const v=images.footage
- if(!p.design&&v&&(p.arrangement||p.format==='Cinematic'||p.style==='Anime Cinematic')&&!v.seeking){
+ if(!p.design&&v&&(p.marketTemplate?.startsWith('t-promo-')||p.arrangement||p.format==='Cinematic'||p.style==='Anime Cinematic')&&!v.seeking){
   const target=sourceTime(v,p,t)
   if(Math.abs(v.currentTime-target)>.032)v.currentTime=target
  }
@@ -684,8 +723,15 @@ async function editor(){
  $('#track').style.setProperty('--cursor',cursor)
  $('#lyricLane').style.setProperty('--cursor',cursor)
  const wave=p.analysis.waveform
- waveform(wave.slice(Math.floor(p.start*wave.length/p.analysis.duration),Math.ceil((p.start+p.length)*wave.length/p.analysis.duration)),(t-p.start)/p.length)
- if(p.arrangement){
+ if(waveSource!==wave||waveStart!==p.start||waveEnd!==p.start+p.length){
+  waveSource=wave
+  waveStart=p.start
+  waveEnd=p.start+p.length
+  const scale=wave.length/p.analysis.duration
+  excerptWave=wave.slice(Math.floor(waveStart*scale),Math.ceil(waveEnd*scale))
+ }
+ waveform(excerptWave,(t-p.start)/p.length)
+ if(p.arrangement||p.design){
   const ctx=$('#wave').getContext('2d')
   ctx.fillStyle='#fff9e3'
   for(const beat of p.analysis.beats){
@@ -854,7 +900,7 @@ async function render(list,force=false){
  if(!retry&&user.remaining<list.length)return panel('pricing','This export needs '+list.length+' credit(s). You have '+user.remaining+' left. Editing and previews are still available.')
  busy=true;$('#export').disabled=$('#all').disabled=true;audio.pause();for(const asset of Object.values(images))asset.pause?.();let id,ticket,stop=false
  modal.innerHTML='<h3></h3><canvas id="encoding" width=320 height=180></canvas><progress></progress><p>Keep this tab open while encoding.</p><button>Cancel export</button><button id="writeCopy">Edit campaign text while exporting</button><div id="writing" hidden><label>Description<textarea rows=5></textarea></label><label>Instagram caption<textarea rows=4></textarea></label></div>'
- $('dialog form').hidden=true;modal.querySelector('button').onclick=()=>stop=true;dialog.oncancel=e=>{e.preventDefault();stop=true};dialog.showModal()
+ dialog.querySelector('form').hidden=true;modal.querySelector('button').onclick=()=>stop=true;dialog.oncancel=e=>{e.preventDefault();stop=true};dialog.showModal()
  $('#writeCopy').onclick=()=>{
   const writing=$('#writing')
   writing.hidden=!writing.hidden
@@ -906,7 +952,7 @@ async function render(list,force=false){
  if(stop)throw Error('Export cancelled')
  const t=start+i/30,v=images.footage
  if(project.design)await prepareFilm(project,t,images)
- else if(v&&(p.arrangement||format==='Cinematic'||p.style==='Anime Cinematic'))await seek(v,sourceTime(v,p,t))
+ else if(v&&(p.marketTemplate?.startsWith('t-promo-')||p.arrangement||format==='Cinematic'||p.style==='Anime Cinematic'))await seek(v,sourceTime(v,p,t))
  await syncClip(project,t,true)
  if(hasVideoLayers)await syncLayers(p,images,t-start,false,true)
  draw(cv,project,t,images)
@@ -945,7 +991,7 @@ async function render(list,force=false){
  }
  dialog.close();results()
  }catch(e){if(stop){p.pendingExport=null;await save().catch(()=>{})}if(ticket)await post('/queue?leave&id='+ticket).catch(()=>{});if(id)await post('/cancel?id='+id).catch(()=>{});toast(stop?'Export cancelled':(e.message||'Export failed')+' · Select Export MP4 to retry.')}
- finally{refresh().catch(()=>{});busy=false;if($('#export'))$('#export').disabled=$('#all').disabled=false;dialog.close();dialog.oncancel=null;$('dialog form').hidden=false;modal.innerHTML=''}
+ finally{refresh().catch(()=>{});busy=false;if($('#export'))$('#export').disabled=$('#all').disabled=false;dialog.close();dialog.oncancel=null;dialog.querySelector('form').hidden=false;modal.innerHTML=''}
 }
 function offline(){
  const {title:t,artist:a,genre:g,mood:m,date,link}=p,by=a?' by '+a:'',song=t+by
@@ -966,10 +1012,13 @@ function results(){
   }
   return `<section class=cutPlayer data-format="${k}">
    <video controls playsinline preload="metadata" src="${src}"></video>
-   <div class=bar><strong>${name(k)}</strong><code>${width} × ${height} · ${length.toFixed(1)}s</code></div>
-   <div class=row><a class=primary href="${src}" download="NextTrim-${k}.mp4">Download MP4 ↓</a><button data-still>Save frame</button><button data-edit=${k}>Edit</button><button data-redo=${k}>Regenerate</button>${compare}</div>
-   <div class=cutChapters>${(cuts||[]).map((s,i)=>`<button data-time="${s}" title="Preview scene ${i+1}">${i+1} · ${s.toFixed(1)}s</button>`).join('')}</div>
-   ${cuts?.length?'<button class="rerender" disabled>Select a scene to regenerate</button>':''}
+   <div class=cutInfo><strong>${name(k)}</strong><code>${width} × ${height} · ${Number(length.toFixed(1))}s</code></div>
+   <div class=cutActions><a class=primary href="${src}" download="NextTrim-${k}.mp4">Download MP4 ↓</a><button data-still>Save frame</button><button data-edit=${k}>Edit</button><button data-redo=${k}>Regenerate</button>${compare}</div>
+   ${cuts?.length?`<details class="sceneOptions">
+    <summary>Scenes (${cuts.length})</summary>
+    <div class=cutChapters>${cuts.map((s,i)=>`<button data-time="${s}" aria-pressed="false" title="Preview at ${Number(s.toFixed(1))}s">Scene ${i+1}</button>`).join('')}</div>
+    <button class="rerender" hidden></button>
+   </details>`:''}
    </section>`
  }
  screen(`<section class="page campaign"><div class=bar><small>CAMPAIGN · ${p.demo?'SAMPLE':'STUDIO'}</small><button data-go=studio>← Back to editor</button></div><h2>${esc(p.title)}</h2>
@@ -1013,7 +1062,7 @@ function results(){
   const index=[...b.parentElement.children].indexOf(b)
   for(const el of b.parentElement.children)el.setAttribute('aria-pressed',el===b)
   if(again){
-   again.disabled=false;again.textContent='Regenerate scene '+(index+1)
+   again.hidden=false;again.textContent='Regenerate scene '+(index+1)
    again.onclick=async()=>{
     const shots=plan(p)
     if(!shots[index]||Math.abs(shots[index].at-p.start-Number(b.dataset.time))>.01)return toast('Timing changed. Export your current edit first.')
@@ -1031,8 +1080,8 @@ function results(){
   v.src=old?b.dataset.now:b.dataset.old
   b.textContent=old?'View previous':'View latest'
   const section=b.closest('section')
-  section.querySelector('.cutChapters').hidden=!old
-  if(section.querySelector('.rerender'))section.querySelector('.rerender').hidden=!old
+  const options=section.querySelector('.sceneOptions')
+  if(options)options.hidden=!old
   const download=section.querySelector('a')
   download.href=v.src;download.textContent=old?'Download MP4 ↓':'Download previous ↓'
   v.play().catch(()=>{})
@@ -1121,7 +1170,7 @@ async function browse(section){
   a.beats=Array.from({length:Math.ceil(a.duration*a.bpm/60)},(_,i)=>60*i/a.bpm)
  }
  libraryCache.set(item.song.name,a)
- const film=p?.marketTemplate?.startsWith('t-verse-')?{marketTemplate:p.marketTemplate,format:'Lyric',selectedTemplate:true,color:p.color,font:p.font,textScale:p.textScale}:p?.design?{design:p.design,marketTemplate:p.design,selectedTemplate:true,format:'Lyric',color:p.color,font:p.font,textScale:p.textScale,artScale:p.artScale,tempoScale:p.tempoScale}:{}
+ const film=p?.marketTemplate?.startsWith('t-promo-')?{marketTemplate:p.marketTemplate,format:'Release',selectedTemplate:true,color:p.color,font:p.font,textScale:p.textScale,hideTitle:p.hideTitle}:p?.marketTemplate?.startsWith('t-verse-')?{marketTemplate:p.marketTemplate,format:'Lyric',selectedTemplate:true,color:p.color,font:p.font,textScale:p.textScale}:p?.design?{design:p.design,marketTemplate:p.design,selectedTemplate:true,format:p.format||'Lyric',color:p.color,font:p.font,textScale:p.textScale,artScale:p.artScale,tempoScale:p.tempoScale}:{}
  p={...fresh(),...item,...film,media:item.cover?{cover:item.cover}:{},analysis:a,start:a.start,length:Math.min(15,a.duration)}
  delete p.cover
  if(p.lyrics)p.lines=parse(p.lyrics,a.duration)
@@ -1148,12 +1197,23 @@ function scenes(){
  $('#lyricLane')?.render?.()
  shots.forEach((scene,i)=>{
  const block=document.createElement('div')
+ block.dataset.scene=i
  block.style.flexGrow=scene.next-scene.at
  const next=shots[i+1]
  block.innerHTML='<button class="jump">'+(i+1)+' · '+(scene.next-scene.at).toFixed(1)+'s</button>'
 
  if(next)block.innerHTML+='<input title="Drag to change the scene boundary" aria-label="Trim boundary '+(i+1)+'" type=range min=5 max=95 data-trim="'+i+'" value="'+100*(scene.next-scene.at)/(next.next-scene.at)+'">'
- block.querySelector('.jump').onclick=()=>audio.currentTime=(scene.at+scene.next)/2
+ const jump=block.querySelector('.jump')
+ jump.onclick=()=>audio.currentTime=(scene.at+scene.next)/2
+ jump.draggable=true
+ jump.setAttribute('aria-label','Scene '+(i+1)+', '+(scene.next-scene.at).toFixed(1)+' seconds')
+ if(next){
+  const join=document.createElement('button')
+  join.className='clipJoin'
+  join.title=join.ariaLabel='Transition after scene '+(i+1)
+  join.textContent='⋈'
+  block.append(join)
+ }
  track.append(block)
  const card=document.createElement('div')
  card.innerHTML=`<button class=shot><canvas width=220 height=160></canvas>${scene.at.toFixed(1)}s · ${esc(scene.role+' · '+(scene.visual==='illustration'?worlds[scene.world]:scene.visual))}</button><button class=variant>New take ↻</button><label>Replace image<input type=file accept="image/png,image/jpeg,image/webp"></label>`
@@ -1199,9 +1259,9 @@ export async function navigate(b){
  case 'demo':p=await demo();p.format=b.dataset.format||'Audio';if(b.dataset.format)p.style=styles[[0,1,4,2][formats.indexOf(p.format)]];editor();break
  case 'showcase':home('showcase');break
  case 'ideas':ideas();break
- case 'market':browse(b.dataset.section);break
+ case 'market':await browse(b.dataset.section);break
  case 'settings':settings();break
- case 'projects':projects();break
+ case 'projects':await projects();break
  case 'home':home();break
  case 'edit':create(true);break
  case 'studio':if(!p?.song)p=await demo();editor();break
