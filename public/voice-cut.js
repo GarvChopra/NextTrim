@@ -1,4 +1,5 @@
 import {parse,transcribe} from './lyrics.js'
+import {footage} from './cut-track.js'
 
 // Keep supplied timestamps. Plain narration is grouped into short phrases
 // and distributed by word count across the selected excerpt.
@@ -46,43 +47,52 @@ export async function narration(project,script,language,signal,notice){
  return {lines,lyrics:text,original:text,lyricSource:source,lyricPermission:false,transcriptReviewed:false}
 }
 
-export function sequence(project,lines,count){
+export function sequence(project,lines,count,durations=[]){
  const {start,length}=project
  const edges=[start]
+ const total=durations.reduce((n,d)=>n+d,0)
+ let consumed=0
  for(let i=1;i<count;i++){
-  const ideal=start+length*i/count
-  const radius=length/count*.35
+  consumed+=durations[i-1]||0
+  const ideal=start+length*(total?consumed/total:i/count)
+  const radius=total?Math.min(.45,length*Math.min(durations[i-1],durations[i])/total*.22):length/count*.35
   const near=lines.map(line=>line.start).filter(t=>Math.abs(t-ideal)<radius)
   edges.push(near.sort((a,b)=>Math.abs(a-ideal)-Math.abs(b-ideal))[0]??ideal)
  }
  edges.push(start+length)
- return edges.slice(0,-1).map((at,i)=>({source:i%4,image:i,weight:(edges[i+1]-at)/length,transition:i%3===1?'flash':'cut'}))
+ return edges.slice(0,-1).map((at,i)=>{
+  const span=edges[i+1]-at
+  const speed=durations[i]/span
+  const clip={source:i%4,image:i,weight:span/length,transition:i%3===1?'flash':'cut'}
+  // Use the full take for a modest slowdown. Very short clips loop at normal speed.
+  if(speed>=.5)return {...clip,speed:Math.min(1,speed),fitVoice:true}
+  return clip
+ })
+}
+
+// Turn a long continuous take into editable shots without repeating the opening.
+export function voiceShots(p,items,lines){
+ if(items.length!==1||p.length<7)return items
+ const take=items[0],count=Math.min(45,Math.round(p.length/3.6))
+ let elapsed=0
+ return sequence(p,lines,count).map((shot,i)=>{
+  const offset=elapsed*(take.speed||1)
+  elapsed+=shot.weight*p.length
+  const [zoomFrom,zoomTo]=[[100,108],[116,109],[103,103],[111,122],[108,100]][i%5]
+  return {...take,source:shot.source,image:i,weight:shot.weight,offset,zoomFrom,zoomTo,transition:'cut'}
+ })
 }
 
 export function drawVoice(c,p,time,images,scene){
  const {width:w,height:h}=c.canvas
  const video=images['clip:'+scene.visual]
- const elapsed=time-scene.at
- const u=Math.max(0,Math.min(1,elapsed/(scene.next-scene.at)))
+ if(!footage(c,p,time,video,scene,true))return
  c.save()
- c.fillStyle='#100f13'
- c.fillRect(0,0,w,h)
- if(video?.videoWidth&&video.readyState>=2){
-  const zoom=1+(.07*u+.045*Math.exp(-elapsed*12))*(p.intensity??65)/65
-  const scale=Math.max(w/video.videoWidth,h/video.videoHeight)*zoom
-  const width=video.videoWidth*scale,height=video.videoHeight*scale
-  const x=(w-width)*(scene.clip.focus??50)/100
-  c.drawImage(video,x,(h-height)/2,width,height)
- }
  const shade=c.createLinearGradient(0,h*.32,0,h)
  shade.addColorStop(0,'#0000')
  shade.addColorStop(1,'#060611b8')
  c.fillStyle=shade
  c.fillRect(0,0,w,h)
- if(scene.clip.transition==='flash'&&elapsed<.09){
-  c.fillStyle='rgba(255,224,199,'+(.32*(1-elapsed/.09))+')'
-  c.fillRect(0,0,w,h)
- }
  const line=p.lines.find(l=>l.start<=time&&time<l.end)
  if(line&&p.format==='Lyric'){
   const words=line.text.trim().split(/\s+/)

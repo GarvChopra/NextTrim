@@ -2,6 +2,8 @@ import {verseDemo} from './verse.js'
 import {lyricLane} from './lyric-lane.js'
 import {timeGrid,snapTime} from './time-grid.js'
 import {ask} from './decision.js'
+import {appendMedia,fitMedia,thumbnail} from './cut-track.js'
+import {recorder} from './recorder.js'
 import {studioLyrics} from './studio-lyrics.js'
 import {warmShot} from './cinema.js'
 import {creatorAsset,creatorSongs} from './creator-assets.js'
@@ -130,17 +132,31 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   }
  }
  const activeScene=()=>Math.max(0,plan(p).findLastIndex(s=>a.currentTime>=s.at))
- async function putVideosInScenes(files,first=activeScene()){
+ async function addClips(files,reuse){
+  if(!files.length)return
+  a.pause()
   const timeline=p.timeline
+  const existing=timeline?.[0]?.main||p.marketTemplate==='voice-cut'||timeline?.some(c=>p.media['clip:'+c.visual])?clips():[]
+  const left=p.length*(1-existing.reduce((n,c)=>n+c.weight,0))
+  const fit=left<files.length*.25
+  if(fit&&!await ask('Timeline full','Fit all clips into the selected audio? This shortens existing clips. Cancel to keep their timing.','Fit all clips'))return
+  const current=()=>track.isConnected&&p.timeline===timeline&&!document.querySelector('progress')
   try{
-   const items=await importSceneClips(p,clips(),first,files,()=>track.isConnected&&p.timeline===timeline&&!document.querySelector('progress'))
-   if(items){change(items,first);chooseScene(first)}
+   let items
+   if(reuse&&current()){
+    if(existing.length>=60)return toast('The timeline can hold up to 60 clips.')
+    items=appendMedia(p,existing,[images[reuse].duration||3],fit)
+    Object.assign(items.at(-1),{visual:reuse.slice(5),ignoreImage:true,offset:0})
+   }else items=await importSceneClips(p,existing,existing.length,files,current,d=>appendMedia(p,existing,d,fit))
+   if(!items)return toast('Timeline changed. Please add the clips again.')
+   change(items,existing.length);chooseScene(existing.length)
+   track.children[existing.length]?.scrollIntoView({block:'nearest',inline:'nearest'})
   }catch(error){toast(error.message)}
  }
- function pickSceneClips(first=activeScene()){
+ function pickSceneClips(){
   const picker=document.createElement('input')
-  picker.type='file';picker.accept='video/*';picker.multiple=true
-  picker.onchange=()=>putVideosInScenes(picker.files,first)
+  picker.type='file';picker.accept='video/*,image/png,image/jpeg,image/webp,image/avif';picker.multiple=true
+  picker.onchange=()=>addClips(picker.files)
   picker.click()
  }
  function chooseScene(index,passive=false){
@@ -170,7 +186,8 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
     p.media['scene'+copy.image]=p.media[src]
     images['scene'+copy.image]=images[src]
    }
-   items.splice(index,1,{...original,weight:copy.weight},copy)
+   if(original.main&&items.reduce((n,c)=>n+c.weight,0)+original.weight<=1.000001)items.splice(index+1,0,{...copy,weight:original.weight})
+   else items.splice(index,1,{...original,weight:copy.weight},copy)
    change(items,index+1)
   }
   $('#replace').after(duplicate)
@@ -185,7 +202,19 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    pick.onchange=()=>update({[key]:pick.value})
    controlsForClip.querySelector('.choices').append(label)
   }
-  if(!p.design||p.design.startsWith('edit-'))menu('Camera','camera',[['','Template'],['push','Move in'],['pull','Move out'],['rise','Rise'],['left','Pan left'],['right','Pan right']])
+  const footage=s.clip.main||p.marketTemplate==='voice-cut'
+  if(footage){
+   $('#reroll').hidden=true
+   context.querySelector('details').hidden=true
+   if(s.clip.main){
+    const label=document.createElement('label'),input=document.createElement('input')
+    const available=1-clips().reduce((n,c,i)=>n+(i===index?0:c.weight),0)
+    Object.assign(input,{type:'number',min:.1,max:available*p.length,step:.01,value:+(s.next-s.at).toFixed(2)})
+    input.ariaLabel='Clip duration'
+    input.onchange=()=>update({weight:Math.min(available,Math.max(.1,+input.value)/p.length)})
+    label.append('Duration · seconds',input);controlsForClip.prepend(label)
+   }
+  }else if(!p.design||p.design.startsWith('edit-'))menu('Camera','camera',[['','Template'],['push','Move in'],['pull','Move out'],['rise','Rise'],['left','Pan left'],['right','Pan right']])
   if(index>0)menu('Transition','transition',[['','Template'],['cut','Cut'],['dissolve','Dissolve'],['wipe','Wipe'],['flash','Flash']])
   {
    const button=document.createElement('button')
@@ -204,7 +233,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
       const visual='Take '+crypto.randomUUID()
       p.media['clip:'+visual]=file
       images['clip:'+visual]=video
-      update({visual,ignoreImage:true,offset:0})
+      update({visual,ignoreImage:true,offset:0,...(p.marketTemplate==='voice-cut'?{speed:1,fitVoice:false}:{})})
      }catch{toast('Choose a playable video clip under 150 MB.')}
     }
     picker.click()
@@ -229,23 +258,23 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
     context.querySelector('h3').after(phrase)
    }
    const video=images['clip:'+s.visual]
-   if(video)context.querySelector('h3').textContent=s.role+' · Video clip'
+   if(video)context.querySelector('h3').textContent=p.media['clip:'+s.visual]?.name||s.role
    const controls=document.createElement('div')
    controls.className='songMix'
    const ranges=[['zoomFrom','Start zoom %',100,200,100],['zoomTo','End zoom %',100,200,115],['focus','Focus X %',0,100,50]]
-   if(video)ranges.push(['offset','Clip start · s',0,Math.max(0,video.duration-.05),0],['speed','Playback speed',.25,3,1])
+   if(video?.duration)ranges.push(['offset','Clip start · s',0,Math.max(0,video.duration-.05),0],['speed','Playback speed',.25,3,1])
    for(const [key,title,min,max,initial] of ranges){
     const label=document.createElement('label'),input=document.createElement('input')
-    Object.assign(input,{type:'number',min,max,step:key==='offset' ? .05 : key==='speed' ? .25 : 1,value:s.clip[key]??initial})
+    Object.assign(input,{type:'number',min,max,step:(key==='offset'||key==='speed') ? .01 : 1,value:+Number(s.clip[key]??initial).toFixed(2)})
     label.append(title,input);controls.append(label)
-    input.onchange=()=>update({[key]:Math.max(min,Math.min(max,+input.value))})
+    input.onchange=()=>update({[key]:Math.max(min,Math.min(max,+input.value)),...((key==='speed'||key==='offset')&&s.clip.fitVoice?{fitVoice:false}:{})})
    }
    const curve=document.createElement('select')
    for(const effect of ['Smooth','Linear','Ease out'])curve.add(new Option(effect,effect))
    curve.value=s.clip.curve||'Smooth';curve.ariaLabel='Camera easing'
    curve.onchange=()=>update({curve:curve.value})
    controls.append(curve)
-   if(s.clip&&(!p.design||p.design.startsWith('edit-')))controlsForClip.append(controls)
+   if(footage||s.clip&&(!p.design||p.design.startsWith('edit-')))controlsForClip.append(controls)
    else if(video)controlsForClip.append(...[...controls.children].slice(3,-1))
   }
   const details=context.querySelector('details')
@@ -333,6 +362,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   }
   if(/this scene|selected scene/i.test(prompt)){
    const i=activeScene(),clipsNow=clips()
+   if(clipsNow[i]?.main||p.marketTemplate==='voice-cut')return toast('Use Replace clip to change your imported footage.')
    clipsNow[i]={...clipsNow[i],visual:patch.setting||(/energetic/i.test(prompt)?'Velocity':undefined),camera:patch.pack?.scenes?.[clipsNow[i].source]?.camera||'push',variation:(clipsNow[i].variation||0)+1,ignoreImage:true}
    patch={timeline:clipsNow}
    output.textContent='Scene '+(i+1)+' · '+(clipsNow[i].visual||'New take')+' · '+clipsNow[i].camera
@@ -771,13 +801,14 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
     if(template){
      inspectPanel(null)
      layout.classList.add('compact')
-     setMix({design:null,marketTemplate:item.id,arrangement:null,selectedTemplate:true,setting:'automatic',fixBackdrop:false,mode:'Hybrid montage',intro:'Automatic',pace:'Balanced',...item.options})
+     setMix({design:null,marketTemplate:item.id,arrangement:null,timeline:null,selectedTemplate:true,setting:'automatic',fixBackdrop:false,mode:'Hybrid montage',intro:'Automatic',pace:'Balanced',...item.options})
      return
     }
     if(index!=null&&item.options.transition)change(clips().map((c,i)=>i===index?{...c,transition:item.options.transition}:c))
     else setMix(item.options)
    }else{
     const target=index??activeScene()
+    if(!item.video&&(p.timeline?.[0]?.main||p.marketTemplate==='voice-cut'))return toast('Use Replace image or Replace clip on the timeline.')
     const all=index==null&&$('#allVisuals')?.checked
     const request=++visualRequest
     const visual=item.video?item.title:item.loop||item.art
@@ -834,17 +865,18 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   }
   if(name==='Uploads'){
    search.remove()
-   action('Add clips to scenes',()=>pickSceneClips())
+   action('Add overlay or audio',()=>{const picker=$('#batch');picker.value='';picker.click()})
+   action('Record voice',()=>$('#recordVoice').click())
    action('Cover artwork',()=>$('#cover').click())
    action('Scene image',()=>$('#scenes').children[activeScene()].querySelector('input').click())
    action('Background image',()=>$('#background').click())
    action('Video footage',()=>$('#footage').click())
    const drop=document.createElement('button')
    drop.type='button'
-   drop.onclick=()=>{const picker=$('#batch');picker.value='';picker.click()}
-   drop.className='importZone';drop.innerHTML='<strong>+ Add an overlay or audio track</strong>Drop media here to add a separate layer'
+   drop.onclick=pickSceneClips
+   drop.className='importZone';drop.innerHTML='<strong>+ Add clips</strong>Videos and photos go on the timeline in order'
    drop.ondragover=e=>e.preventDefault()
-   drop.ondrop=e=>{e.preventDefault();layers.importFiles(e.dataTransfer.files)}
+   drop.ondrop=e=>{e.preventDefault();addClips(e.dataTransfer.files)}
    actions.prepend(drop)
    gallery.className='mediaRoll'
    mediaRoll()
@@ -854,6 +886,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    search.insertAdjacentHTML('afterend','<label class=visualScope><input type=checkbox id=allVisuals> Apply to all scenes</label>')
    action('Restore auto sequence',()=>{
     visualRequest++
+    if(p.timeline?.[0]?.main||p.marketTemplate==='voice-cut')return toast('Choose a template to return to an automatic sequence.')
     setMix({setting:'automatic',fixBackdrop:false,timeline:p.timeline?.map(({visual,ignoreImage,...clip})=>clip)??null})
     context.hidden=true
    })
@@ -938,23 +971,20 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   const list=shelf.querySelector('.mediaRoll')
   if(!list)return
   list.replaceChildren()
-  for(const [i,scene] of plan(p).entries()){
-   const key='clip:'+scene.visual
+  const shots=plan(p)
+  for(const key of Object.keys(p.media).filter(k=>k.startsWith('clip:'))){
+   const i=shots.findIndex(scene=>'clip:'+scene.visual===key)
    const file=p.media[key],video=images[key]
    if(!file||!video)continue
    const item=document.createElement('button')
    const thumb=document.createElement('canvas')
    thumb.width=124;thumb.height=90
-   if(video.readyState>=2){
-    const scale=Math.max(124/video.videoWidth,90/video.videoHeight)
-    const w=video.videoWidth*scale,h=video.videoHeight*scale
-    thumb.getContext('2d').drawImage(video,(124-w)/2,(90-h)/2,w,h)
-   }
+   thumbnail(thumb,video)
    const label=document.createElement('b'),stamp=document.createElement('small')
    label.textContent=file.name||'Video'
-   stamp.textContent='Scene '+(i+1)+' · '+(scene.at-p.start).toFixed(1)+'s'
+   stamp.textContent=i<0?'Add back to timeline':'Clip '+(i+1)+' · '+(shots[i].next-shots[i].at).toFixed(1)+'s'
    item.append(thumb,label,stamp)
-   item.onclick=()=>{a.currentTime=scene.at;chooseScene(i)}
+   item.onclick=()=>{if(i<0)return addClips([file],key);a.currentTime=shots[i].at;chooseScene(i)}
    list.append(item)
   }
   for(const layer of p.layers||[]){
@@ -1210,10 +1240,8 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    if(id)layers.shiftLayer(id,when(event))
    else {
     const files=Array.from(event.dataTransfer.files)
-    if(files.length&&files.every(file=>file.type.startsWith('video/'))){
-     const time=p.start+when(event)
-     const index=Math.max(0,plan(p).findLastIndex(scene=>time>=scene.at))
-     putVideosInScenes(files,index)
+    if(files.length&&files.every(file=>/^(video|image)\//.test(file.type))&&(files.length>1||files[0].type.startsWith('video/')||event.target.closest('#track'))){
+     addClips(files)
     }else layers.importFiles(files,when(event))
    }
   })
@@ -1363,6 +1391,26 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  editScene.textContent='Edit scene'
  editScene.onclick=()=>chooseScene(activeScene())
  heading.querySelector('.row').append(editScene,sceneTools)
+ const append=document.createElement('button'),fitTrack=document.createElement('button')
+ append.id='appendClip';append.textContent='+ Clips';append.onclick=pickSceneClips
+ fitTrack.id='fitClips';fitTrack.textContent='Fit to audio'
+ fitTrack.onclick=()=>change(fitMedia(clips()),activeScene())
+ heading.querySelector('.row').prepend(append,fitTrack)
+ const mic=document.createElement('button')
+ mic.id='recordVoice';mic.textContent='● Voice';mic.title='Record from the playhead · use headphones'
+ const record=recorder(stage,a,layers,p,toast)
+ mic.onclick=async()=>{
+  try{
+   const access=await fetch('/account/creator-asset?id=voice-cut',{method:'POST'})
+   if(!mic.isConnected)return
+   if(!access.ok)return toast('Sign in with Creator to record voiceovers.')
+   await record()
+  }catch{toast('Unable to start recording. Check your connection.')}
+ }
+ append.after(mic)
+ const updateFit=()=>{fitTrack.hidden=!p.timeline?.[0]?.main||plan(p).at(-1).next>=p.start+p.length-.005}
+ updateFit()
+ $('#preview').addEventListener('timelineedit',updateFit)
  const layerSplit=document.createElement('button')
  layerSplit.textContent='Split layer'
  layerSplit.onclick=()=>layers.querySelector('[data-layer-action=split]')?.click()
@@ -1390,10 +1438,10 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   const i=activeScene(),items=clips()
   if(items.length<2)return
   a.pause()
-  if(!await ask('Delete scene?','Delete scene '+(i+1)+'? The adjacent scene will fill its time. You can undo this.','Delete scene'))return
+  if(!items[i].main&&!await ask('Delete scene?','Delete scene '+(i+1)+'? The adjacent scene will fill its time. You can undo this.','Delete scene'))return
   const [removed]=items.splice(i,1)
   const j=Math.min(i,items.length-1)
-  items[j]={...items[j],weight:items[j].weight+removed.weight}
+  if(!removed.main)items[j]={...items[j],weight:items[j].weight+removed.weight}
   change(items,j)
  }
  const badge=$('.viewerHead small')
@@ -1433,7 +1481,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   $('#earlier').disabled=i===0
   $('#later').disabled=i===jumps.length-1
   $('#deleteScene').disabled=jumps.length===1
-  selectedLabel.textContent='Scene '+(i+1)+' of '+jumps.length+' · '+shots[i].role
+  selectedLabel.textContent=shots[i].clip.main?'Clip '+(i+1)+' of '+jumps.length:'Scene '+(i+1)+' of '+jumps.length+' · '+shots[i].role
   if(!context.hidden)chooseScene(i,true)
   if(!a.paused&&zoom===1){
    const rect=jumps[i].getBoundingClientRect(),area=scroll.getBoundingClientRect()

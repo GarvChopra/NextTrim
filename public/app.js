@@ -1,5 +1,6 @@
 import {ask} from './decision.js'
 import {snapTime} from './time-grid.js'
+import {appendMedia,poster,thumbnail} from './cut-track.js'
 import {prepareFilm,loadFilm} from './cinema.js'
 import {authorize} from './library.js'
 import {creatorAsset} from './creator-assets.js'
@@ -23,14 +24,24 @@ const assets={cover:'Cover artwork',background:'Background',artistImage:'Artist 
 let p,images={},audio,raf,urls=[],notice,busy=false
 const db=new Promise((ok,no)=>{let r=indexedDB.open('promocut',1);r.onupgradeneeded=()=>r.result.createObjectStore('songs',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})
 let writes=Promise.resolve()
+let pendingDraft
 window.addEventListener('nt-login',()=>{
  if(p){p.id=crypto.randomUUID();p.pendingExport=null}
  if(main.querySelector('.projects'))projects()
 })
 function store(action,arg){
  const owner=account()
- const snapshot=action==='put'?structuredClone(arg):arg
+ // Only combine adjacent writes for this exact draft and owner, never across
+ // reads, account changes, deletes or an in-flight database transaction.
+ if(action==='put'&&pendingDraft?.source===arg&&pendingDraft.owner===owner?.id){
+  pendingDraft.snapshot=structuredClone(arg)
+  return pendingDraft.result
+ }
+ const request=action==='put'?{source:arg,owner:owner?.id,snapshot:structuredClone(arg)}:null
+ pendingDraft=request
  const op=writes.then(async()=>{
+  if(pendingDraft===request)pendingDraft=null
+  const snapshot=request?request.snapshot:arg
   await ready
   if(account()===undefined)await refresh()
   if(owner!==undefined&&owner?.id!==account()?.id)throw Error('Session changed. Save your project again.')
@@ -60,6 +71,7 @@ function store(action,arg){
   return user?Promise.all(mine.map(r=>cipher.open(r))):mine
  })
  writes=op.catch(()=>{})
+ if(request)request.result=op
  return op
 }
 function toast(s){clearTimeout(notice);$('aside').textContent=s;notice=setTimeout(()=>$('aside').textContent='',4800)}
@@ -72,10 +84,12 @@ window.addEventListener('unhandledrejection',event=>{
  toast(error instanceof TypeError?'Something went wrong. Please retry the action.':error.message||'Please try again.')
 })
 function url(b){const u=URL.createObjectURL(b);urls.push(u);return u}
+const preparedClips=new WeakMap()
 let flushEdit
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushEdit?.()})
 window.addEventListener('pagehide',()=>flushEdit?.())
 function screen(html,home=false,section,anchor){
+ stopClip()
  flushEdit?.()
  disposeHome?.();disposeHome=null;
  main.querySelectorAll("audio,video").forEach(m=>m.pause());$('aside').textContent='';
@@ -101,24 +115,28 @@ function screen(html,home=false,section,anchor){
  trackPage(state)
 }
 const fresh=()=>({id:crypto.randomUUID(),hideTitle:true,title:'',artist:'',genre:'',mood:'',date:'',link:'',instructions:'',language:'',lyrics:'',lines:[],media:{},exports:{},anime:'Melancholic',style:styles[0],format:'Audio',lyricStyle:'Editorial',font:'Auto',color:'#ff553b',intensity:65,start:0,length:15,ratio:'9:16',resolution:720,cta:'New single'})
-async function importSceneClips(project, items, first, files, isCurrent){
+async function importSceneClips(project, items, first, files, isCurrent,buildSequence){
  const selected=Array.from(files)
  if(!selected.length)return
- if(selected.length>items.length-first)throw Error('Choose up to '+(items.length-first)+' clips for the remaining scenes.')
+ if(selected.length+first>60)throw Error('The timeline can hold up to 60 clips.')
  const clips=[]
  for(const file of selected){
   if(!file.size||file.size>150*1048576)throw Error('Each clip must be under 150 MB.')
-  const video=await media('video',file).catch(()=>null)
-  if(!video||!Number.isFinite(video.duration)||video.duration<.1)throw Error('Could not play '+file.name+'. Try an MP4 clip.')
+  const still=/^image\/(jpeg|png|webp|avif)$/.test(file.type)
+  if(!still&&!file.type.startsWith('video/'))throw Error('Choose videos, JPG, PNG, AVIF or WebP images.')
+  const video=await media(still?'image':'video',file).catch(()=>null)
+  if(!video||!still&&(!Number.isFinite(video.duration)||video.duration<.1))throw Error('Could not open '+file.name+'. Try an MP4 or JPG.')
+  if(!isCurrent())return
   clips.push({file,video,key:'Clip '+crypto.randomUUID()})
  }
  if(!isCurrent())return
- const updated=items.slice()
+ const updated=buildSequence?buildSequence(clips.map(c=>c.video.duration||3)):items.slice()
  clips.forEach(({file,video,key},i)=>{
   project.media['clip:'+key]=file
   const index=first+i
-  updated[index]={...items[index],visual:key,ignoreImage:true,offset:0}
+  updated[index]={...updated[index],visual:key,ignoreImage:true,offset:0}
   if(project.inStudio)images['clip:'+key]=video
+  else preparedClips.set(file,video)
  })
  return updated
 }
@@ -137,6 +155,12 @@ async function media(k,b){
   el.muted=true;el.playsInline=true
   el.addEventListener('seeked',()=>{if(!busy&&audio?.paused)$('#preview')?.dispatchEvent(new Event('decodedframe'))})
   await new Promise((ok,no)=>{el.onloadeddata=ok;el.onerror=no;el.src=url(b)})
+  // Some decoders report loadeddata before a paused frame is drawable.
+  // Prime one frame before publishing this source to the timeline.
+  if(k==='video'&&el.duration>=.1&&!poster(el)){
+   await seek(el,.02)
+   poster(el)
+  }
  }
  else{
   const local=URL.createObjectURL(b)
@@ -144,24 +168,46 @@ async function media(k,b){
  }
  return el
 }
-function syncClip(project,time,rendering=false){
- if(project.design||!project.timeline?.some(clip=>clip.visual&&images['clip:'+clip.visual]))return
- const scene=plan(project).findLast(s=>time>=s.at)
- if(!scene||time>=scene.next)return
- const video=images['clip:'+scene.visual]
- if(!video?.duration)return
- const target=((scene.clip.offset||0)+(time-scene.at)*(scene.clip.speed||1))%video.duration
- if(rendering)return seek(video,target)
- if(!video.seeking&&Math.abs(video.currentTime-target)>.015)video.currentTime=target
+let runningClip
+function stopClip(){
+ runningClip?.pause()
+ runningClip=null
 }
-async function loadImages(){
+function syncClip(project,time,rendering=false){
+ const main=project.timeline?.[0]?.main
+ const voice=main||project.marketTemplate==='voice-cut'
+ if((project.design&&!main)||!project.timeline?.some(clip=>clip.visual&&images['clip:'+clip.visual]))return stopClip()
+ const scene=plan(project).findLast(s=>time>=s.at)
+ const video=scene&&(main||time<scene.next)&&images['clip:'+scene.visual]
+ if(runningClip!==video||!voice||rendering||audio.paused)stopClip()
+ if(!video?.duration)return
+ const speed=scene.clip.speed||1
+ const position=(scene.clip.offset||0)+(Math.min(time,scene.next-.001)-scene.at)*speed
+ const target=scene.clip.fitVoice?Math.min(video.duration-.001,position):position%video.duration
+ if(rendering)return seek(video,target)
+ // Seeking before every draw puts the decoder back in HAVE_METADATA.
+ // Let the muted video play continuously, with narration as the master clock.
+ if(voice&&!audio.paused&&!dialog.open&&time<scene.next){
+  const starting=runningClip!==video
+  runningClip=video
+  video.muted=true
+  if(video.playbackRate!==speed)video.playbackRate=speed
+  const drift=Math.abs(video.currentTime-target)
+  if(!video.seeking&&drift>(starting?.025:.12))video.currentTime=target
+  if(video.paused&&!(video.ended&&target>=video.duration-.05))video.play().catch(()=>{})
+  return
+ }
+ stopClip()
+ if(!video.seeking&&Math.abs(video.currentTime-target)>.025)video.currentTime=target
+}
+async function loadImages(prepared=new Map()){
  const project=p,loaded=images={}
- const queue=Object.entries(project.media).map(([id,file])=>[id,id.startsWith('clip:')?'video':id,file])
+ const queue=Object.entries(project.media).map(([id,file])=>[id,id.startsWith('clip:')?(file.type.startsWith('image/')?'image':'video'):id,file])
  for(const layer of project.layers||[])if(layer.file)queue.push([layer.id,layer.kind,layer.file])
  async function decode(){
   while(queue.length&&images===loaded&&project===p){
    const [id,kind,file]=queue.shift()
-   loaded[id]=await media(kind,file)
+   loaded[id]=prepared.get(file)||await media(kind,file)
   }
  }
  await Promise.all([preload(),decode(),decode(),decode()])
@@ -300,7 +346,7 @@ function create(editing=false){
  <p class=lede>${editing?'Update your track, lyrics and release details.':'Choose your song and the part you want to use.'}</p>
  ${editing?'':'<div class="voiceMode"><button type=button id=voiceMode aria-pressed=false>Voiceover edit · Creator</button><div hidden id=voiceScript><label>Speech language<select id=spoken><option value=en>English</option><option value=hi>Hindi</option></select></label><label>Script (optional)<textarea id=narration rows=3 placeholder="Leave blank to transcribe your voiceover"></textarea></label><small>Pasted scripts use estimated timing. Check captions in Studio.</small></div></div>'}
  <label id=drop><span class=uploadIcon aria-hidden=true>↑</span><strong>Drop your song here</strong><span class=choose>Choose audio</span><input id=audio type=file accept="audio/*,.m4a"><span>MP3, WAV, M4A · Up to 150 MB</span></label><div id=info role=status></div>
- ${editing?'':'<label class=sceneUploads><span>Video clips (optional)</span><input id=starterClips type=file accept="video/*" multiple><small>Clips fill scenes in the order you choose.</small></label>'}
+ ${editing?'':'<div class=sceneUploads><label><span>Clips & photos (optional)</span><input id=starterClips type=file accept="video/*,image/jpeg,image/png,image/webp,image/avif" multiple></label><div id=clipList></div><small>Choose more files to append them in order.</small></div>'}
  <div id=excerpt hidden>
  <div class=cutHeader><div>Song section <output id=cut for="startAt duration"></output></div>
  <label>Length<select id=duration></select></label></div>
@@ -311,11 +357,34 @@ function create(editing=false){
  </div>
  <div class="pair songNames">${field('title','Song name *')+field('artist','Artist name *')}</div>
  ${extra}
+ <label id=omitCaption hidden><input type=checkbox> Edit without captions</label>
+ <output id=buildStatus role=status></output>
  <div class=songActions>${editing?'<button id=next>Creative direction</button>':''}
  <button class=primary id=quick>${editing?'Back to Studio':'Continue to Studio'} →</button></div></section>`)
  bind()
  const duration=$('#duration'),submit=$('#quick')
  const voiceMode=$('#voiceMode')
+ const files=[]
+ function showFiles(){
+  const list=$('#clipList')
+  list.replaceChildren()
+  files.forEach((file,i)=>{
+   const row=document.createElement('div'),name=document.createElement('span')
+   name.textContent=(i+1)+'. '+file.name
+   row.append(name)
+   for(const [label,title,delta] of [['↑','Earlier',-1],['↓','Later',1],['×','Remove',0]]){
+    const button=document.createElement('button')
+    button.type='button';button.textContent=label;button.ariaLabel=title+' '+file.name
+    button.disabled=!files[i+delta]
+    button.onclick=()=>{files.splice(i,1);if(delta)files.splice(i+delta,0,file);showFiles()}
+    row.append(button)
+   }
+   list.append(row)
+  })
+ }
+ if(!editing)$('#starterClips').onchange=e=>{
+  files.push(...e.target.files);e.target.value='';showFiles()
+ }
  let voice=false,job
  if(voiceMode)voiceMode.onclick=async()=>{
   if(!voice&&account()?.plan!=='creator'&&!await allowAI())return
@@ -324,7 +393,8 @@ function create(editing=false){
   voiceMode.setAttribute('aria-pressed',voice)
   voiceMode.textContent=voice?'✓ Voiceover edit · Creator':'Voiceover edit · Creator'
   $('#voiceScript').hidden=!voice
-  $('.sceneUploads span').textContent=voice?'Video clips (1–12 required)':'Video clips (optional)'
+  $('.sceneUploads span').textContent=voice?'Clips & photos (1–12 required)':'Clips & photos (optional)'
+  $('#omitCaption').hidden=!voice
   $('.songNames').hidden=voice
   $('#drop strong').textContent=voice?'Drop your voiceover here':'Drop your song here'
   $('.songSetup .lede').textContent=voice?'Add narration and 1–12 clips for a vertical trailer.':'Choose your song and the part you want to use.'
@@ -332,11 +402,10 @@ function create(editing=false){
   if(voice&&p.song){p.start=0;p.length=p.analysis.duration;info()}
  }
  async function buildVoice(){
-  const files=Array.from($('#starterClips').files)
   if(!files.length||files.length>12)return toast('Choose 1–12 video clips.')
   const project=p,controller=job=new AbortController()
   const current=()=>project===p&&submit.isConnected&&!controller.signal.aborted
-  const status=$('#info'),report=message=>{if(current())status.textContent=message}
+  const status=$('#buildStatus'),report=message=>{if(current())status.textContent=message}
   const inputs=[...$('.songSetup').querySelectorAll('input,textarea,select,button')].filter(el=>!el.disabled)
   inputs.forEach(el=>el.disabled=true)
   const cancel=document.createElement('button')
@@ -350,15 +419,28 @@ function create(editing=false){
    const voiceCut=await loadVoiceCut()
    if(!current())return
    report('Preparing captions…')
-   const caption=await voiceCut.narration(project,$('#narration').value.trim(),$('#spoken').value,controller.signal,report)
+   let caption={lines:[],lyrics:'',original:'',lyricSource:null}
+   if(!$('#omitCaption input').checked){
+    const script=$('#narration').value.trim()
+    const speech=new AbortController()
+    const skip=document.createElement('button')
+    skip.textContent='Skip captions and edit'
+    skip.onclick=()=>speech.abort()
+    if(!script)cancel.before(skip)
+    try{
+     caption=await voiceCut.narration(project,script,$('#spoken').value,AbortSignal.any([controller.signal,speech.signal]),report)
+    }catch(error){
+     if(!speech.signal.aborted)throw error
+    }finally{skip.remove()}
+   }
    if(!current())return
    report('Placing your clips…')
-   const items=voiceCut.sequence(project,caption.lines,files.length)
-   const timeline=await importSceneClips(project,items,0,files,current)
-   if(!timeline||!current())return
+   const assigned=await importSceneClips(project,[],0,files,current,durations=>voiceCut.sequence(project,caption.lines,files.length,durations))
+   if(!assigned||!current())return
+   const timeline=voiceCut.voiceShots(project,assigned,caption.lines)
    Object.assign(project,caption,{timeline,marketTemplate:'voice-cut',selectedTemplate:true,design:null,arrangement:null,ratio:'9:16',format:'Lyric',hideTitle:true,title:project.title||'Voiceover edit',artist:project.artist||'Narrator',color:'#ffb344',textY:67})
    return editor()
-  }catch(error){report(error.message+' You can paste your script and retry.')}
+  }catch(error){report(error.message+' Paste a script or choose Edit without captions.')}
   finally{job=null;inputs.forEach(el=>el.disabled=false);cancel.remove()}
  }
  submit.disabled=!p.song
@@ -412,6 +494,7 @@ function create(editing=false){
  slider.max=Math.max(0,a.duration-p.length);slider.value=p.start
  const display=()=>{
  $('#cut').textContent=stamp(p.start)+' – '+stamp(p.start+p.length)
+ $('#buildStatus').textContent=p.length>maxSeconds()+.01?'You can edit the full track. Export limit on this server is '+maxSeconds()+'s.':''
  waveform(a.waveform,audio.currentTime/a.duration,p.start/a.duration,(p.start+p.length)/a.duration)
  }
  slider.oninput=()=>{p.start=Math.min(+slider.value,a.duration-p.length);audio.currentTime=p.start;display()}
@@ -486,12 +569,11 @@ function create(editing=false){
  if(!p.selectedTemplate&&!p.inStudio)p.style=/anime/i.test(hint)?'Anime Cinematic':/dance|rock|fast|energetic/i.test(hint)?'Energetic':/pop|love|soft|romantic/i.test(hint)?'Dreamy':/electro|techno/i.test(hint)?'Futuristic':/jazz|retro/i.test(hint)?'Vintage film':p.style
 
  if(p.instructions&&p.appliedInstructions!==p.instructions){Object.assign(p,interpret(p.instructions,p));p.appliedInstructions=p.instructions}
- const files=$('#starterClips')?.files
  if(files?.length){
   const project=p
   submit.disabled=true
   try{
-   const items=await importSceneClips(project,plan(project).map(scene=>scene.clip),0,files,()=>p===project&&submit.isConnected)
+   const items=await importSceneClips(project,[],0,files,()=>p===project&&submit.isConnected,d=>appendMedia(project,[],d))
    if(!items)return
    p.timeline=items
   }catch(error){return toast(error.message)}
@@ -589,6 +671,16 @@ async function editor(){
  p.grade??='Original'
  p.atmosphere??='Off'
  const undo=[],redo=[]
+ // Quick Create already decoded these files to validate their duration.
+ // Hand their object URLs across navigation once, then let Studio own them.
+ const prepared=new Map()
+ for(const file of Object.values(p.media)){
+  const element=preparedClips.get(file)
+  if(!element)continue
+  preparedClips.delete(file)
+  prepared.set(file,element)
+  urls=urls.filter(src=>src!==element.src)
+ }
  screen(`<section class="page edit" aria-busy="true"><div class=bar><small>ADVANCED STUDIO · ${p.demo?'SAMPLE · ':''}${esc(p.title)}</small>
  <div class=row><button id=save>Save project</button><button id=results>Campaign & copy →</button><button id=export class=primary>Export MP4 ↗</button></div></div>
  <h3>${esc(p.title)} &nbsp; <code>${p.analysis.bpm} BPM · ${p.analysis.duration.toFixed(1)}s</code></h3>
@@ -616,7 +708,8 @@ async function editor(){
  studio.before(pending)
  audio=studio.querySelector('.stage audio')
  audio.src=url(p.song)
- try{await loadImages()}catch{
+ for(const el of prepared.values())if(el.tagName==='VIDEO')urls.push(el.src)
+ try{await loadImages(prepared)}catch{
   if(studio.isConnected){
    pending.textContent='Could not open this media. '
    const retry=document.createElement('button')
@@ -728,6 +821,7 @@ async function editor(){
   change(items,index+1)
  }
  const track=$('#track')
+ track.change=change
  function trimBoundary(i,time){
   const items=clips(),shot=plan(p)[i]
   const total=items[i].weight+items[i+1].weight
@@ -811,7 +905,13 @@ async function editor(){
   scenes()
   scheduleSave()
  }
- $('#save').onclick=async()=>{try{await save();toast('Saved to My Projects')}catch{toast('Save failed. Check browser storage and try again.')}}
+ $('#save').onclick=async e=>{
+  const button=e.currentTarget,caption=button.textContent
+  button.disabled=true;button.textContent='Saving…'
+  try{await save();if(button.isConnected)toast('Saved to My Projects')}
+  catch{toast('Save failed. Check browser storage and try again.')}
+  finally{button.disabled=false;button.textContent=caption}
+ }
  $('#direct').onclick=direction;$('#results').onclick=results
  $('#timing').onclick=timing
  $('#suggest').onclick=()=>{p.start=p.length===30?p.analysis.start30:p.analysis.start;sync(true);scenes();save()}
@@ -823,7 +923,7 @@ async function editor(){
   a.play().catch(e=>{if(e.name!=='AbortError')toast('Cannot play audio. Try another track.')})
  }
  a.onplay=()=>{if(cv.isConnected)$('#play').textContent='Ⅱ Pause'}
- a.onpause=()=>{if(cv.isConnected)$('#play').textContent='▶ Preview'}
+ a.onpause=()=>{if(cv.isConnected){stopClip();$('#play').textContent='▶ Preview'}}
  a.onended=()=>{if(!dialog.open&&cv.isConnected)a.currentTime=p.start}
  $('#confirmExport').onclick=()=>{ $('#outputDialog').close();render([p.format]) }
  $('#all').onclick=()=>{ $('#outputDialog').close();render(formats.slice(0,3)) }
@@ -1043,7 +1143,7 @@ async function render(list,force=false){
    p.lyricPermission=true
   }
  }
- if(!p.design&&p.arrangement!=='Type'&&list.includes('Lyric')&&!p.lines.some(r=>r.text.trim()&&r.end>p.start&&r.start<p.start+p.length&&r.end>r.start))return toast('Add timed lyrics within this cut first.')
+ if(!p.design&&p.marketTemplate!=='voice-cut'&&p.arrangement!=='Type'&&list.includes('Lyric')&&!p.lines.some(r=>r.text.trim()&&r.end>p.start&&r.start<p.start+p.length&&r.end>r.start))return toast('Add timed lyrics within this cut first.')
  if(!force){
   list=list.filter(format=>{
    const file=p.exports[format]?.file
@@ -1052,6 +1152,7 @@ async function render(list,force=false){
   if(!list.length)return results()
  }
  const lockedAssets=[p.marketSong,p.design||p.marketTemplate].filter(creatorAsset)
+ if(p.layers?.some(l=>l.role==='voice')&&!lockedAssets.includes('voice-cut'))lockedAssets.push('voice-cut')
  const premium=lockedAssets.length>0||['Tide','Type','Press'].includes(p.arrangement)||p.media?.logo||p.layers?.some(l=>l.mask&&l.mask!=='None'||l.turn||(l.finishScale??100)!==100||l.ease&&l.ease!=='Linear')
  const current=p
  checking=true
@@ -1116,7 +1217,7 @@ async function render(list,force=false){
  for(let i=0;i<N;i++){
  if(stop)throw Error('Export cancelled')
  const t=start+i/30,v=images.footage
- if(project.design)await prepareFilm(project,t,images)
+ if(project.design&&!project.timeline?.[0]?.main)await prepareFilm(project,t,images)
  else if(v&&(p.marketTemplate?.startsWith('t-promo-')||p.arrangement||format==='Cinematic'||p.style==='Anime Cinematic'))await seek(v,sourceTime(v,p,t))
  await syncClip(project,t,true)
  if(hasVideoLayers)await syncLayers(p,images,t-start,false,true)
@@ -1395,11 +1496,12 @@ function scenes(){
  panel.append(card)
  const key='scene'+(scene.clip?.image??scene.source??i)
  const time=(scene.at+scene.next)/2
- if(!p.design)draw(card.querySelector('canvas'),p,time,images)
+ if(clipFile)thumbnail(card.querySelector('canvas'),images['clip:'+scene.visual])
+ else if(!p.design)draw(card.querySelector('canvas'),p,time,images)
  const thumb=document.createElement('canvas')
  thumb.width=132;thumb.height=64
  thumb.getContext('2d').drawImage(card.querySelector('canvas'),0,0,132,64)
- if(p.design){
+ if(p.design&&!clipFile){
   const frame=images['scene'+scene.clip.image]
   const poster=frame&&!scene.clip.ignoreImage?frame:new Image()
   const paint=()=>{for(const cv of [thumb,card.querySelector('canvas')])cv.getContext('2d').drawImage(poster,0,0,cv.width,cv.height)}
@@ -1423,9 +1525,24 @@ function scenes(){
  let img
  try{img=await media(key,f)}catch{e.target.value='';return toast('Cannot read this image. Try another JPG, PNG or WebP.')}
  if(!card.isConnected||busy)return
+ if(scene.clip.main||p.marketTemplate==='voice-cut'){
+  const visual='Still '+crypto.randomUUID()
+  p.media['clip:'+visual]=f;images['clip:'+visual]=img
+  track.change(p.timeline.map((c,n)=>i===n?{...c,visual,ignoreImage:true,offset:0}:c),i)
+  return
+ }
  p.media[key]=f;images[key]=img;if(p.timeline)p.timeline=p.timeline.map((c,n)=>i===n?{...c,visual:null,ignoreImage:false}:c);audio.currentTime=time;scenes();save();toast('Scene image updated')
  }
  })
+ const gap=p.start+p.length-shots.at(-1).next
+ if(gap>.005){
+  const tail=document.createElement('button')
+  tail.className='clipGap';tail.style.flexGrow=gap
+  tail.textContent='+ Add clip · '+gap.toFixed(1)+'s'
+  tail.title='Last frame holds here. Add a clip or use Fit to audio.'
+  tail.onclick=()=>$('#appendClip').click()
+  track.append(tail)
+ }
 }
 
 export async function navigate(b){
