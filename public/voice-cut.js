@@ -20,6 +20,7 @@ export async function narration(project,script,language,signal,notice,cloud=fals
   const result=await transcribe(project,signal,language,notice,true,true,cloud)
   hint=result?.hint
   source=cloud?'Groq transcript':'Local transcript'
+  notice?.('Synchronizing captions…')
   if(result?.words){
    lines=[]
    let phrase=[]
@@ -35,6 +36,7 @@ export async function narration(project,script,language,signal,notice,cloud=fals
     phrase.push({token,end})
     line.text=phrase.map(w=>w.token).join(' ')
     line.wordTimes.push(at)
+    if(Number.isFinite(word.confidence)){line.confidence??=[];line.confidence.push(word.confidence)}
     line.end=Math.max(end,at+.01)
    }
    lines.forEach((line,i)=>{line.end=Math.min(line.end,lines[i+1]?.start??start+length)})
@@ -111,7 +113,7 @@ export function drawVoice(c,p,time,images,scene){
   c.shadowOffsetY=size*.06
   for(let row=0;row<2;row++){
    const index=first+row*2
-   const pair=words.slice(index,index+2).map(word=>word.toUpperCase())
+   const pair=words.slice(index,index+2)
    const widths=pair.map(word=>c.measureText(word).width)
    const total=widths.reduce((sum,width)=>sum+width,0)+(pair.length>1?size*.24:0)
    c.save()
@@ -122,7 +124,7 @@ export function drawVoice(c,p,time,images,scene){
    pair.forEach((word,i)=>{
     const active=index+i===current
     c.fillStyle=active?p.color:'#fff'
-    const lift=active?size*.12*Math.exp(-Math.max(0,time-times[current])*16):0
+    const lift=active&&p.captionMotion!=='Still'?size*.12*Math.exp(-Math.max(0,time-times[current])*16):0
     c.fillText(word,x,-lift)
     x+=widths[i]+size*.24
    })

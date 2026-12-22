@@ -345,28 +345,67 @@ function create(editing=false){
  screen(`<section class="page create songSetup ${editing?'songEdit':''}">
  <h2>${editing?'Edit song & lyrics':'Quick Create'}</h2>
  <p class=lede>${editing?'Update your track, lyrics and release details.':'Choose your song and the part you want to use.'}</p>
- ${editing?'':'<div class="voiceMode"><button type=button id=voiceMode aria-pressed=false>Voiceover edit · Creator</button><div hidden id=voiceScript><label>Captions<select id=spoken>'+captionOptions+'</select></label>'+fastCaptionChoice()+'<label>Script (optional)<textarea id=narration rows=3 placeholder="Leave blank to transcribe your voiceover"></textarea></label><small>Auto writes Hindi in Roman letters and keeps English as spoken. Pasted scripts use estimated timing.</small></div></div>'}
+ ${editing?'':'<div class="voiceMode" role="group" aria-label="What are you making?"><button type=button id=musicMode aria-pressed=true><b>Music video</b></button><button type=button id=voiceMode aria-pressed=false><b>Voiceover <em>Creator</em></b></button></div><div class="quickLayout"><div class="quickMedia">'}
  <label id=drop><span class=uploadIcon aria-hidden=true>↑</span><strong>Drop your song here</strong><span class=choose>Choose audio</span><input id=audio type=file accept="audio/*,.m4a"><span>MP3, WAV, M4A · Up to 150 MB</span></label><div id=info role=status></div>
- ${editing?'':'<div class=sceneUploads><label><span>Clips & photos (optional)</span><input id=starterClips type=file accept="video/*,image/jpeg,image/png,image/webp,image/avif" multiple></label><div id=clipList></div><small>Choose more files to append them in order.</small></div>'}
+
+ <video id="sourcePreview" hidden playsinline preload="auto" aria-label="Narrated clip preview"></video>
  <div id=excerpt hidden>
  <div class=cutHeader><div>Song section <output id=cut for="startAt duration"></output></div>
  <label>Length<select id=duration></select></label></div>
  <canvas id=wave width=1200 height=60></canvas>
  <input type=range id=startAt aria-label="Excerpt start" step=.01 min=0>
  <button type=button id=audition>▶ Play selection</button>
- <audio preload=auto></audio>
  </div>
+ ${editing?'':`
+ <div class="sceneUploads">
+  <label><span>Add clips or photos</span><input id="starterClips" type="file" accept="video/*,image/jpeg,image/png,image/webp,image/avif" multiple></label>
+  <div id="clipList"></div>
+ </div>
+ </div><div class="quickSettings">
+ <div hidden id="voiceScript">
+  <h3>Captions</h3>
+  <div class="captionModes" role="group" aria-label="Caption source">
+   <button type="button" data-caption="auto" aria-pressed="true">Auto captions</button>
+   <button type="button" data-caption="script" aria-pressed="false">Add script</button>
+  </div>
+  <label id="omitCaption"><input type="checkbox"> No captions</label>
+  <div id="autoFields">
+   <label>Language<select id="spoken">${captionOptions}</select></label>
+   <small>Hindi speech appears in Roman letters in Auto mode.</small>
+   ${fastCaptionChoice()}
+   <label>Names & terms (optional)<input id="captionTerms" maxlength="600" placeholder="Names, brands or technical terms"></label>
+  </div>
+  <div id="scriptFields" hidden>
+   <label>Your script<textarea id="narration" rows="7" placeholder="Paste or type what you say in the recording"></textarea></label>
+   <small>Timing is estimated. Adjust it in Studio.</small>
+  </div>
+ </div>`}
  <div class="pair songNames">${field('title','Song name *')+field('artist','Artist name *')}</div>
  ${extra}
- <label id=omitCaption hidden><input type=checkbox> Edit without captions</label>
+
  <output id=buildStatus role=status></output>
  <div class=songActions>${editing?'<button id=next>Creative direction</button>':''}
- <button class=primary id=quick>${editing?'Back to Studio':'Continue to Studio'} →</button></div></section>`)
+ <button class=primary id=quick>${editing?'Back to Studio':'Continue to Studio'} →</button></div>${editing?'':'</div></div>'}</section>`)
  bind()
  const duration=$('#duration'),submit=$('#quick')
  const voiceMode=$('#voiceMode')
  const files=[]
+ let sourceVideo
+ let captionMode='auto'
+ function refreshUpload(){
+  if(editing)return
+  $('.sceneUploads span').textContent=voice&&!files.length?'Add clips or photos':'Add clips or photos (optional)'
+  $('#drop .choose').textContent=p.song?'Replace file':voice?'Choose video or audio':'Choose audio'
+  $('#drop>span:last-child').textContent=voice?'MP4, MOV, WebM or audio · Up to 150 MB':'MP3, WAV, M4A · Up to 150 MB'
+  const guide=files.includes(p.song)
+   ?'Your video includes the voice. Check the clip below.'
+   :'Upload a video with speech, or pair a voice recording with clips or photos.'
+  $('.songSetup .lede').textContent=voice?guide:'Choose your song and the part you want to use.'
+  const action={auto:'Generate captions',script:'Use script in Studio',off:'Open in Studio'}[captionMode]
+  submit.textContent=(voice?action:'Continue to Studio')+' →'
+ }
  function showFiles(){
+  refreshUpload()
   const list=$('#clipList')
   list.replaceChildren()
   files.forEach((file,i)=>{
@@ -384,26 +423,63 @@ function create(editing=false){
   })
  }
  if(!editing)$('#starterClips').onchange=e=>{
-  files.push(...e.target.files);e.target.value='';showFiles()
+  const additions=Array.from(e.target.files)
+  e.target.value=''
+  if(files.length+additions.length>12)return toast('Choose up to 12 clips or photos in total.')
+  files.push(...additions)
+  showFiles()
  }
  let voice=false,job
- if(voiceMode)voiceMode.onclick=async()=>{
+ if(voiceMode){
+  $('#musicMode').onclick=()=>setMode(false)
+  voiceMode.onclick=()=>setMode(true)
+  const omit=$('#omitCaption input')
+  omit.onchange=()=>{
+   const selected=$('#voiceScript [data-caption][aria-pressed=true]')
+   captionMode=omit.checked?'off':selected.dataset.caption
+   $('#autoFields').hidden=captionMode!=='auto'
+   $('#scriptFields').hidden=captionMode!=='script'
+   refreshUpload()
+  }
+  $('#voiceScript').onclick=e=>{
+   const button=e.target.closest('[data-caption]')
+   if(!button||job)return
+   omit.checked=false
+   captionMode=button.dataset.caption
+   for(const option of document.querySelectorAll('#voiceScript [data-caption]')){
+    option.setAttribute('aria-pressed',option===button)
+   }
+   $('#autoFields').hidden=captionMode!=='auto'
+   $('#scriptFields').hidden=captionMode!=='script'
+   if(captionMode==='script')$('#narration').focus()
+   refreshUpload()
+  }
+ }
+ async function setMode(next){
+  if(voice===next||job||$('#info').hasAttribute('aria-busy'))return
   if(!voice&&account()?.plan!=='creator'&&!await allowAI())return
   if(!voiceMode.isConnected)return
-  voice=!voice
+  voice=next
+  player.pause()
+  if(!voice)player.hidden=true
+  $('#audio').accept=voice?'audio/*,video/mp4,video/webm,video/quicktime':'audio/*,.m4a'
+  $('.songSetup').classList.toggle('voiceSetup',voice)
   voiceMode.setAttribute('aria-pressed',voice)
-  voiceMode.textContent=voice?'✓ Voiceover edit · Creator':'Voiceover edit · Creator'
+  $('#musicMode').setAttribute('aria-pressed',!voice)
   $('#voiceScript').hidden=!voice
-  $('.sceneUploads span').textContent=voice?'Clips & photos (1–12 required)':'Clips & photos (optional)'
-  $('#omitCaption').hidden=!voice
+  $('.cutHeader div').firstChild.textContent=voice?'Voice section ':'Song section '
   $('.songNames').hidden=voice
-  $('#drop strong').textContent=voice?'Drop your voiceover here':'Drop your song here'
-  $('.songSetup .lede').textContent=voice?'Add narration and 1–12 clips for a vertical trailer.':'Choose your song and the part you want to use.'
-  submit.textContent=voice?'Create voiceover edit →':'Continue to Studio →'
+  $('#drop strong').textContent=voice?'Choose a video or voice recording':'Drop your song here'
+  refreshUpload()
   if(voice&&p.song){p.start=0;p.length=p.analysis.duration;info()}
  }
  async function buildVoice(){
-  if(!files.length||files.length>12)return toast('Choose 1–12 video clips.')
+  if(!files.length||files.length>12){$('#starterClips').focus();return toast('Add a clip or photo to show while your voice plays.')}
+  const script=captionMode==='script'?$('#narration').value.trim():''
+  if(captionMode==='script'&&!script){
+   $('#narration').focus()
+   return toast('Paste your script or select Auto captions.')
+  }
   const project=p,controller=job=new AbortController()
   const current=()=>project===p&&submit.isConnected&&!controller.signal.aborted
   const status=$('#buildStatus'),report=message=>{if(current())status.textContent=message}
@@ -419,10 +495,10 @@ function create(editing=false){
    if(!access.ok)return panel('pricing','Voiceover edits require Creator.')
    const voiceCut=await loadVoiceCut()
    if(!current())return
-   report('Preparing captions…')
+   project.captionVocabulary=$('#captionTerms').value.trim()
+   report('Preparing audio…')
    let caption={lines:[],lyrics:'',original:'',lyricSource:null}
-   if(!$('#omitCaption input').checked){
-    const script=$('#narration').value.trim()
+   if(captionMode!=='off'){
     const speech=new AbortController()
     const skip=document.createElement('button')
     skip.textContent='Skip captions and edit'
@@ -440,8 +516,9 @@ function create(editing=false){
    if(!assigned||!current())return
    const timeline=voiceCut.voiceShots(project,assigned,caption.lines)
    Object.assign(project,caption,{timeline,marketTemplate:'voice-cut',selectedTemplate:true,design:null,arrangement:null,ratio:'9:16',format:'Lyric',hideTitle:true,title:project.title||'Voiceover edit',artist:project.artist||'Narrator',color:'#ffb344',textY:67})
+   report('Preparing preview…')
    return editor()
-  }catch(error){report(error.message+' Paste a script or choose Edit without captions.')}
+  }catch(error){report(error.message+' Choose Add script or No captions to continue.')}
   finally{job=null;inputs.forEach(el=>el.disabled=false);cancel.remove()}
  }
  submit.disabled=!p.song
@@ -465,7 +542,7 @@ function create(editing=false){
   $('#'+key).setAttribute('list',list.id)
  }
  }
- const player=audio=$('.songSetup audio')
+ const player=audio=$('#sourcePreview')
  const play=$('#audition')
  const stamp=t=>Math.floor(Math.round(t*10)/600)+':'+(Math.round(t*10)%600/10).toFixed(1).padStart(4,'0')
  play.onclick=()=>{
@@ -481,7 +558,9 @@ function create(editing=false){
  }
  player.onplay=()=>{play.textContent='Ⅱ Pause';cancelAnimationFrame(stopFrame);checkEnd()}
  audio.onpause=()=>play.textContent='▶ Play selection'
- function info(){audio.src=url(p.song)
+ function info(){
+ audio.hidden=!voice||!/^video\//.test(p.song.type)
+ audio.src=url(p.song)
  const a=p.analysis,slider=$('#startAt')
  $('#excerpt').hidden=false
  duration.replaceChildren()
@@ -505,12 +584,15 @@ function create(editing=false){
  display()
  $('#drop').classList.add('ready');$('#info').textContent=(p.song.name||'Sample track')+' · '+stamp(a.duration)}
  if(p.song)info()
+ refreshUpload()
  let version=0
  async function upload(file){
  if(!file||job)return
  const panel=$("#info");let n=++version;lyricUI?.cancel();submit.disabled=true;if(editing)$('#next').disabled=true;panel.setAttribute('aria-busy','true');panel.textContent='Finding tempo and highlights…'
  try{
- if(file.size>150*1048576||!file.name.match(/\.(mp3|wav|m4a|ogg|aac|flac)$/i))throw Error()
+ const narratedVideo=voice&&/\.(mp4|webm|mov)$/i.test(file.name)
+ if(narratedVideo&&files.length>=12&&!files.includes(sourceVideo))return toast('Remove a clip to make room for your video.')
+ if(file.size>150*1048576||!narratedVideo&&!file.name.match(/\.(mp3|wav|m4a|ogg|aac|flac)$/i))throw Error()
  const [a,meta]=await Promise.all([analyze(file),metadata(file)])
  if(!panel.isConnected||n!==version)return
  if(a.duration<1)throw Error()
@@ -524,6 +606,11 @@ function create(editing=false){
   if(replacing||!p[key]){p[key]=value||'';if($('#'+key))$('#'+key).value=p[key]}
  }
  p.markers=[];p.beatOffset=0;p.analysis=a;p.pendingExport=null;p.copyDraft=null;p.credit=null;p.pack=null;if(!replacing)p.timeline=null;p.marketSong=null;p.song=file;p.demo=false;p.start=a.start;p.length=Math.min(15,a.duration);p.lines=[];p.exports={}
+ const previous=files.indexOf(sourceVideo)
+ if(previous>=0)files.splice(previous,1)
+ sourceVideo=narratedVideo?file:null
+ if(sourceVideo)files.unshift(sourceVideo)
+ if(!editing)showFiles()
  if(voice||p.marketTemplate==='voice-cut'){p.start=0;p.length=a.duration}
  info()
  if(editing)await lyricUI.load(meta)
@@ -551,7 +638,7 @@ function create(editing=false){
  async function prepare(quick){
  if(submit.disabled)return toast('Finishing song analysis. You can stop lyric lookup to continue.')
  lyricUI?.cancel()
- if(!p.song)return toast('Choose a song first.')
+ if(!p.song)return toast(voice?'Choose a video or voice recording first.':'Choose a song first.')
  if(voice)return buildVoice()
  p.title=p.title.trim()
  if(!p.title){$('#title').focus();return toast('Enter the song name.')}

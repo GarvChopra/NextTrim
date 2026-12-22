@@ -27,6 +27,7 @@ Object.assign(process.env,{PROMOCUT_PORT:'4742',RAZORPAY_MODE:'off',SMTP_FROM:''
   await p.waitForSelector('#voiceMode[aria-pressed=true]')
   assert.equal(await p.inputValue('#spoken'),'auto')
   assert.deepEqual(await p.locator('#spoken option').evaluateAll(items=>items.map(o=>o.value)),['auto','hinglish','en','hi'])
+  if(!process.env.VOICE_TEST_FILE)await p.click('[data-caption=script]')
   if(!process.env.VOICE_TEST_FILE)await p.fill('#narration','The city is quiet. Tomorrow we start again.')
   await p.setInputFiles('#starterClips',['public/cuts/17.mp4','public/cuts/170.mp4'])
   await p.setInputFiles('#audio',process.env.VOICE_TEST_FILE||'public/demo.wav')

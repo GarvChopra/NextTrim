@@ -82,7 +82,8 @@ async function serve(req,res,path){
 // Local-only recognition. Neither model nor executable is supplied by a request.
 const voiceBin=process.env.NEXTTRIM_WHISPER_BIN
 const voiceModel=process.env.NEXTTRIM_WHISPER_MODEL
-const voiceReady=!renderHost&&!!voiceBin&&!!voiceModel&&existsSync(voiceBin)&&existsSync(voiceModel)
+const ct2Ready=!renderHost&&existsSync(process.env.NEXTTRIM_CT2_PYTHON||'')&&existsSync(join(process.env.NEXTTRIM_CT2_MODEL||'','model.bin'))&&!!process.env.NEXTTRIM_CT2_MODEL
+const voiceReady=ct2Ready||!renderHost&&!!voiceBin&&!!voiceModel&&existsSync(voiceBin)&&existsSync(voiceModel)
 let listening=false
 function wavHeader(pcm){
   const wav=Buffer.alloc(44)
@@ -129,7 +130,7 @@ async function cloudTranscript(req,res,q){
 }
 async function localTranscript(req,res,language='auto'){
  requireOK(['auto','en','hi'].includes(language),'Invalid speech language.',400)
- requireOK(voiceReady&&req.session&&req.socket.remoteAddress==='127.0.0.1','Local transcription disabled.',404)
+ requireOK(voiceReady&&req.socket.remoteAddress==='127.0.0.1','Local transcription disabled.',404)
  requireOK(!listening&&!jobs.size,'Local processor is busy.',429)
  limit('transcript',4,60000)
  listening=true
@@ -146,6 +147,10 @@ async function localTranscript(req,res,language='auto'){
   dir=await mkdtemp(join(tmpdir(),'nexttrim-speech-'))
   const file=join(dir,'voice.wav'),out=join(dir,'result')
   await writeFile(file,Buffer.concat([wavHeader(pcm),pcm]),{mode:0o600})
+  if(ct2Ready){
+   const {recognizeLocal}=await import('./tools/caption-process.mjs')
+   return await recognizeLocal(file,language,controller.signal)
+  }
   await promisify(execFile)(voiceBin,['-m',voiceModel,'-l',language,'-ng','-t','3','-ojf','-of',out,'-f',file],
     {timeout:300000,windowsHide:true,signal:controller.signal,maxBuffer:2097152})
   const raw=JSON.parse(await readFile(out+'.json','utf8'))

@@ -1,3 +1,4 @@
+import {captionReview} from './caption-review.js'
 import {verseDemo} from './verse.js'
 import {lyricLane} from './lyric-lane.js'
 import {timeGrid,snapTime} from './time-grid.js'
@@ -431,8 +432,9 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    frame()
   }catch{box.close();toast('Demo unavailable. Try again later.')}
  }
+ let refreshTranscript
  function addWords(patch={}){
-  studioLyrics(p,popup,()=>setMix({...patch,format:'Lyric'}),message=>{if(root.isConnected)toast(message)})
+  studioLyrics(p,popup,()=>{setMix({...patch,format:'Lyric'});refreshTranscript?.()},message=>{if(root.isConnected)toast(message)})
  }
  const choices=[
   ['style','Style',['Cinematic','Anime Cinematic','Dreamy','Vintage film','Futuristic','Energetic','Minimal editorial']],
@@ -830,6 +832,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   }catch{if(current())toast('Could not import this item. Try another asset.')}
  }
  function library(name){
+  refreshTranscript=null
   if(name==='Layers'){
    a.pause()
    inspectPanel(tools)
@@ -1029,7 +1032,22 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   }
  }
  layers.addEventListener('selectlayer',()=>library('Layers'))
- library('Templates')
+ function openTranscript(){
+  shelf.hidden=false;originalLeft.open=false;layout.classList.remove('compact')
+  shelf.id='browserTools';shelf.dataset.section='Transcript'
+  refreshTranscript=captionReview(shelf,p,a,apply,()=>addWords())
+  shelf.insertAdjacentHTML('beforeend','<div class="captionControls"><label>Position<select data-caption="textY"><option value="25">Upper</option><option value="50">Center</option><option value="67">Lower</option><option value="78">Bottom safe area</option></select></label><label>Highlight<input type="color" data-caption="color"></label><label>Motion<select data-caption="captionMotion"><option>Lift</option><option>Still</option></select></label><label>Font<select data-caption="font"><option>Auto</option><option>Georgia</option><option>Arial</option></select></label></div>')
+  for(const el of shelf.querySelectorAll('[data-caption]')){
+   const key=el.dataset.caption
+   el.value=p[key]??el.value
+   el.oninput=()=>apply({[key]:key==='textY'?Number(el.value):el.value})
+  }
+ }
+ if(p.marketTemplate==='voice-cut'){
+  const button=document.createElement('button')
+  button.textContent='Transcript';button.type='button';button.onclick=openTranscript;toolbar.prepend(button)
+  openTranscript()
+ }else library('Templates')
  const timeline=document.createElement('section')
  timeline.id='timeline'
  const track=$('#track'),heading=track.previousElementSibling
