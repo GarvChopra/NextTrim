@@ -1,4 +1,5 @@
 const {chromium}=require('playwright')
+const {login}=require('./login.cjs')
 const assert=require('node:assert/strict')
 process.env.PROMOCUT_PORT='4296'
 process.env.FREE_ACCOUNT_CONFIRMED='false'
@@ -10,7 +11,10 @@ process.env.FREE_ACCOUNT_CONFIRMED='false'
   p.setDefaultTimeout(6000)
   p.on('pageerror',e=>console.log(e.message))
   await p.goto('http://127.0.0.1:4296/')
-  await p.click('footer [data-go=demo]')
+  await login(p)
+  await p.waitForSelector('.projectIntro')
+  if(!await p.isVisible('#links [data-go=studio]'))await p.click('#person:visible,#more:visible')
+  await p.click('header [data-go=studio]:visible, #profile [data-go=studio]:visible')
   const cv=p.locator('#preview')
   await cv.scrollIntoViewIfNeeded()
   await p.waitForFunction(()=>document.querySelector('#preview')?.titleAreas?.length)

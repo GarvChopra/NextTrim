@@ -1,4 +1,5 @@
 import {ask} from './decision.js'
+import {snapTime} from './time-grid.js'
 import {prepareFilm,loadFilm} from './cinema.js'
 import {authorize} from './library.js'
 import {creatorAsset} from './creator-assets.js'
@@ -132,7 +133,11 @@ async function media(k,b){
   return track
  }
  const video=k==='footage'||k==='video',el=video?document.createElement('video'):new Image()
- if(video){el.muted=true;el.playsInline=true;await new Promise((ok,no)=>{el.onloadeddata=ok;el.onerror=no;el.src=url(b)})}
+ if(video){
+  el.muted=true;el.playsInline=true
+  el.addEventListener('seeked',()=>{if(!busy&&audio?.paused)$('#preview')?.dispatchEvent(new Event('decodedframe'))})
+  await new Promise((ok,no)=>{el.onloadeddata=ok;el.onerror=no;el.src=url(b)})
+ }
  else{
   const local=URL.createObjectURL(b)
   try{el.src=local;await el.decode()}finally{URL.revokeObjectURL(local)}
@@ -434,7 +439,7 @@ function create(editing=false){
  for(const [key,value] of Object.entries({title:taggedName,artist:meta.artist,genre:meta.genre})){
   if(replacing||!p[key]){p[key]=value||'';if($('#'+key))$('#'+key).value=p[key]}
  }
- p.beatOffset=0;p.analysis=a;p.pendingExport=null;p.copyDraft=null;p.credit=null;p.pack=null;if(!replacing)p.timeline=null;p.marketSong=null;p.song=file;p.demo=false;p.start=a.start;p.length=Math.min(15,a.duration);p.lines=[];p.exports={}
+ p.markers=[];p.beatOffset=0;p.analysis=a;p.pendingExport=null;p.copyDraft=null;p.credit=null;p.pack=null;if(!replacing)p.timeline=null;p.marketSong=null;p.song=file;p.demo=false;p.start=a.start;p.length=Math.min(15,a.duration);p.lines=[];p.exports={}
  if(voice||p.marketTemplate==='voice-cut'){p.start=0;p.length=a.duration}
  info()
  if(editing)await lyricUI.load(meta)
@@ -679,20 +684,10 @@ async function editor(){
   editor()
  }
  layerPanel(p,images,cv,a,media,save,toast)
- cv.onclick=e=>{
-  if($('#stack').open&&p.layers.length)return
-  $('#typography').open=true
-  const rect=cv.getBoundingClientRect()
-  const height=Math.min(rect.width/cv.width,rect.height/cv.height)*cv.height
-  const y=(e.clientY-rect.top-(rect.height-height)/2)/height
-  if(y<0||y>1)return
-  $('#textY').value=p.textY=Math.round(100*y)
-  $('#overlay').focus()
-  save()
- }
  const clips=()=>plan(p).map((scene,i)=>scene.clip||{source:i,weight:(scene.next-scene.at)/p.length})
- const snapshot=()=>({items:p.timeline,time:a.currentTime})
- function applyTimeline(items,time=a.currentTime){
+ const snapshot=()=>({items:p.timeline,time:a.currentTime,markers:p.markers})
+ function applyTimeline(items,time=a.currentTime,markers=p.markers){
+  p.markers=markers
   p.timeline=items
   a.currentTime=time
   $('#undo').disabled=!undo.length
@@ -701,18 +696,18 @@ async function editor(){
   cv.dispatchEvent(new Event('timelineedit'))
   save()
  }
- function change(items,focus){
+ function change(items,focus,markers){
   undo.push(snapshot())
   if(undo.length>200)undo.shift()
   redo.length=0
   const scene=Number.isInteger(focus)&&plan({...p,timeline:items})[focus]
-  applyTimeline(items,scene?(scene.at+scene.next)/2:a.currentTime)
+  applyTimeline(items,scene?(scene.at+scene.next)/2:a.currentTime,markers)
  }
  function restore(from,to){
   if(!from.length)return
   to.push(snapshot())
-  const {items,time}=from.pop()
-  applyTimeline(items,Math.max(p.start,Math.min(time,p.start+p.length-.001)))
+  const {items,time,markers}=from.pop()
+  applyTimeline(items,Math.max(p.start,Math.min(time,p.start+p.length-.001)),markers||[])
  }
  $('#undo').onclick=()=>restore(undo,redo)
  $('#redo').onclick=()=>restore(redo,undo)
@@ -732,19 +727,58 @@ async function editor(){
   items.splice(index,1,{...clip,weight},{...clip,image,offset,weight:clip.weight-weight})
   change(items,index+1)
  }
- $('#track').onchange=e=>{
-  const i=Number(e.target.dataset.trim)
-  if(!Number.isInteger(i))return
-  const items=clips(),total=items[i].weight+items[i+1].weight
-  const shot=plan(p)[i]
- const target=shot.at+total*p.length*Number(e.target.value)/100
- const near=(p.analysis.beats||[]).map(t=>t+(p.beatOffset||0)/1000)
-  .filter(t=>Math.abs(t-target)<.08&&t>shot.at+.1&&t<shot.at+total*p.length-.1)
-  .sort((a,b)=>Math.abs(a-target)-Math.abs(b-target))[0]
- const weight=((near??target)-shot.at)/p.length
+ const track=$('#track')
+ function trimBoundary(i,time){
+  const items=clips(),shot=plan(p)[i]
+  const total=items[i].weight+items[i+1].weight
+  const weight=(time-shot.at)/p.length
+  if(weight<=0||weight>=total||Math.abs(weight-items[i].weight)<.000001)return
   items[i]={...items[i],weight}
   items[i+1]={...items[i+1],weight:total-weight}
   change(items)
+ }
+ track.onpointerdown=e=>{
+  const handle=e.target.closest('[data-trim]')
+  if(!handle||e.button!==0||!e.isPrimary)return
+  const i=Number(handle.dataset.trim),shots=plan(p),shot=shots[i]
+  const left=handle.parentElement,right=left.nextElementSibling
+  const end=shots[i+1].next,width=track.getBoundingClientRect().width
+  if(end-shot.at<=.2)return
+  const bubble=document.createElement('output')
+  bubble.className='trimReadout'
+  track.append(bubble)
+  a.pause()
+  let time=shot.next
+  handle.setPointerCapture(e.pointerId)
+  function paint(){
+   left.style.flexGrow=time-shot.at
+   right.style.flexGrow=end-time
+   bubble.style.left=100*(time-p.start)/p.length+'%'
+   bubble.textContent=(time-p.start).toFixed(2)+' s'
+  }
+  paint()
+  handle.onpointermove=ev=>{
+   const target=shot.next+(ev.clientX-e.clientX)*p.length/width
+   time=Math.max(shot.at+.1,Math.min(end-.1,snapTime(p,target,width,[],ev.shiftKey)))
+   paint()
+   a.currentTime=time-.001
+  }
+  handle.onpointercancel=()=>{time=shot.next;paint()}
+  handle.onlostpointercapture=()=>{
+   bubble.remove()
+   handle.onpointermove=handle.onpointercancel=handle.onlostpointercapture=null
+   if(handle.isConnected)trimBoundary(i,time)
+  }
+ }
+ track.onkeydown=e=>{
+  if(!e.target.matches('[data-trim]')||!['ArrowLeft','ArrowRight'].includes(e.key))return
+  e.preventDefault()
+  const i=Number(e.target.dataset.trim),shots=plan(p)
+  const t=shots[i].next+(e.key==='ArrowLeft'?-1:1)/30
+  if(t<shots[i].at+.1||t>shots[i+1].next-.1)return
+  a.pause();a.currentTime=t-.001
+  trimBoundary(i,t)
+  track.children[i].querySelector('[data-trim]').focus({preventScroll:true})
  }
  sync(true);scenes()
  bind(k=>{
@@ -801,6 +835,7 @@ async function editor(){
   main.querySelector('.edit').addEventListener(event,invalidate)
  }
  a.addEventListener('seeked',invalidate)
+ cv.addEventListener('decodedframe',invalidate)
  a.addEventListener('pause',invalidate)
  function tick(now){
  if(!busy&&now-last>(a.paused?(dirty?15:250):32)){
@@ -823,9 +858,6 @@ async function editor(){
  syncLayers(p,images,t-p.start,!a.paused)
  draw(cv,p,t,images)
  cv.decorateSelection?.()
- const cursor=Math.max(0,Math.min(100,(t-p.start)/p.length*100))+'%'
- $('#track').style.setProperty('--cursor',cursor)
- $('#lyricLane').style.setProperty('--cursor',cursor)
  const wave=p.analysis.waveform
  if(waveSource!==wave||waveStart!==p.start||waveEnd!==p.start+p.length){
   waveSource=wave
@@ -989,7 +1021,7 @@ async function post(path,body){
 }
 const renderFiles=new WeakMap()
 function exportKey(format){
- const {analysis,exports,pendingExport,updated,copyDraft,exportName,...inputs}=p
+ const {analysis,exports,pendingExport,updated,copyDraft,exportName,markers,...inputs}=p
  return JSON.stringify({...inputs,format},(_,value)=>{
   if(!(value instanceof Blob))return value
   if(!renderFiles.has(value))renderFiles.set(value,crypto.randomUUID())
@@ -1333,6 +1365,7 @@ function scenes(){
  panel.innerHTML=''
  const shots=plan(p)
  const track=$('#track')
+ track.refreshGrid?.(shots)
  track.replaceChildren()
  $('#lyricLane')?.render?.()
  shots.forEach((scene,i)=>{
@@ -1342,7 +1375,7 @@ function scenes(){
  const next=shots[i+1]
  block.innerHTML='<button class="jump">'+(i+1)+' · '+(scene.next-scene.at).toFixed(1)+'s</button>'
 
- if(next)block.innerHTML+='<input title="Drag to change the scene boundary" aria-label="Trim boundary '+(i+1)+'" type=range min=5 max=95 data-trim="'+i+'" value="'+100*(scene.next-scene.at)/(next.next-scene.at)+'">'
+ if(next)block.innerHTML+='<button title="Drag to trim · Arrow keys move one frame" aria-label="Trim boundary '+(i+1)+'" data-trim="'+i+'"></button>'
  const jump=block.querySelector('.jump')
  jump.onclick=()=>audio.currentTime=(scene.at+scene.next)/2
  const clipFile=p.media['clip:'+scene.visual]
