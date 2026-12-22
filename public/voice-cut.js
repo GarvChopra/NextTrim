@@ -1,13 +1,15 @@
-import {parse,transcribe} from './lyrics.js'
+import {captionText} from './caption-language.js'
+import {languageOf,parse,transcribe} from './lyrics.js'
 import {footage} from './cut-track.js'
 
 // Keep supplied timestamps. Plain narration is grouped into short phrases
 // and distributed by word count across the selected excerpt.
 export async function narration(project,script,language,signal,notice){
  const {start,length}=project
- let lines,source,text
+ let lines,source,text,hint
  if(script){
-  const words=script.split(/\s+/)
+  if(language==='hinglish'||(language==='auto'&&/[\u0900-\u097f]/u.test(script)))hint='hinglish'
+  const words=captionText(script,hint).split(/\s+/)
   lines=[]
   for(let i=0;i<words.length;i+=4){
    lines.push({start:start+length*i/words.length,end:start+length*Math.min(words.length,i+4)/words.length,text:words.slice(i,i+4).join(' ')})
@@ -16,6 +18,7 @@ export async function narration(project,script,language,signal,notice){
   text=lines.map(line=>line.text).join('\n')
  }else{
   const result=await transcribe(project,signal,language,notice,true,true)
+  hint=result?.hint
   source='Local transcript'
   if(result?.words){
    lines=[]
@@ -44,7 +47,7 @@ export async function narration(project,script,language,signal,notice){
   }
  }
  if(!lines.length)throw Error('Paste your script to create captions.')
- return {lines,lyrics:text,original:text,lyricSource:source,lyricPermission:false,transcriptReviewed:false}
+ return {lines,language:languageOf(text,hint),lyrics:text,original:text,lyricSource:source,lyricPermission:false,transcriptReviewed:false}
 }
 
 export function sequence(project,lines,count,durations=[]){

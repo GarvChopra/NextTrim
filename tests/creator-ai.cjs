@@ -48,7 +48,6 @@ Object.assign(process.env,{PROMOCUT_PORT:'4416',RAZORPAY_MODE:'off',SMTP_URL:'',
   assert.equal((await bounds(0)).y,(await bounds(1)).y)
   await p.click('#accountPanel [data-account=close]')
   db.prepare('DELETE FROM memberships WHERE "user"=?').run(id)
-  db.close()
   await check(403)
   const upgrade=async locator=>{
    await locator.evaluate(el=>el.click())
@@ -66,7 +65,13 @@ Object.assign(process.env,{PROMOCUT_PORT:'4416',RAZORPAY_MODE:'off',SMTP_URL:'',
   await p.click('#open')
   await p.waitForSelector('#toolbox')
   await upgrade(p.getByRole('button',{name:'AI Director',exact:true}))
-  await p.click('#assistant summary')
+  // The hidden summary was replaced by a gated AI Director toolbar button.
+  // Revoke access after opening to exercise the separate proposal guard.
+  db.prepare("INSERT INTO memberships VALUES(?,'creator',?,?)").run(id,Date.now()-1000,Date.now()+900000)
+  await p.getByRole('button',{name:'AI Director',exact:true}).click()
+  await p.waitForSelector('#assistant textarea')
+  db.prepare('DELETE FROM memberships WHERE "user"=?').run(id)
+  db.close()
   await p.fill('#assistant textarea','Bold kinetic type')
   await upgrade(p.locator('#propose'))
   await p.click('#localEdit')
