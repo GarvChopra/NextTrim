@@ -84,7 +84,8 @@ const voiceBin=process.env.NEXTTRIM_WHISPER_BIN
 const voiceModel=process.env.NEXTTRIM_WHISPER_MODEL
 const voiceReady=!renderHost&&!!voiceBin&&!!voiceModel&&existsSync(voiceBin)&&existsSync(voiceModel)
 let listening=false
-async function localTranscript(req,res){
+async function localTranscript(req,res,language='auto'){
+ requireOK(['auto','en','hi'].includes(language),'Invalid speech language.',400)
  requireOK(voiceReady&&req.session&&req.socket.remoteAddress==='127.0.0.1','Local transcription disabled.',404)
  requireOK(!listening&&!jobs.size,'Local processor is busy.',429)
  limit('transcript',4,60000)
@@ -108,7 +109,7 @@ async function localTranscript(req,res){
   wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34)
   wav.write('data',36);wav.writeUInt32LE(pcm.length,40)
   await writeFile(file,Buffer.concat([wav,pcm]),{mode:0o600})
-  await promisify(execFile)(voiceBin,['-m',voiceModel,'-l','auto','-ng','-t','3','-ojf','-of',out,'-f',file],
+  await promisify(execFile)(voiceBin,['-m',voiceModel,'-l',language,'-ng','-t','3','-ojf','-of',out,'-f',file],
     {timeout:300000,windowsHide:true,signal:controller.signal,maxBuffer:2097152})
   const raw=JSON.parse(await readFile(out+'.json','utf8'))
   if(!['en','hi'].includes(raw.result?.language))return {text:''}
@@ -417,7 +418,7 @@ http.createServer(async(req,res)=>{
       const file=await ledger.recovery(req.user,q.get('id'))
       res.setHeader('Content-Type','video/mp4')
       return await pipeline(createReadStream(file),res)
-    }else if(path==='/local-transcript')result=await localTranscript(req,res)
+    }else if(path==='/local-transcript')result=await localTranscript(req,res,q.get('language')??'auto')
     else if(path==='/queue')result=await queue(req,q)
     else if(path==='/begin')result=await begin(req,q)
     else if(['/frame','/finish','/cancel'].includes(path))result=await handleJob(req,res,path,q)

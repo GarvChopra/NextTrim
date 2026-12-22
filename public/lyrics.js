@@ -1,3 +1,4 @@
+import {captionMode,captionText,speechCode} from './caption-language.js'
 import {ask} from './decision.js'
 const stamp=/\[(\d{1,3}):([0-5]?\d(?:[.:]\d{1,3})?)\]/g
 const wordStamp=/<(\d{1,3}):([0-5]?\d(?:\.\d{1,3})?)>/g
@@ -32,6 +33,7 @@ export function parse(text,duration){
 }
 
 export function languageOf(text,hint=''){
+ if(hint==='hinglish')return 'Hinglish'
  if(/^(hin?|hindi)$/i.test(hint))return 'Hindi'
  if(/^(eng?|english)$/i.test(hint))return 'English'
  if(/[\u0900-\u097f]/u.test(text))return 'Hindi (estimated)'
@@ -203,12 +205,10 @@ function browserTranscript(samples,language,signal,notice,wordTiming){
   worker.onmessage=({data})=>{
    if(data.status)return notice(data.status)
    if(data.error)return finish(reject,Error(data.error))
-   if(data.wordTiming)return finish(resolve,{words:data.chunks})
-   finish(resolve,timedTranscript(data.chunks,duration))
+   finish(resolve,data)
   }
-  const duration=samples.length/16000
-  notice('Loading speech model on this device…')
-  worker.postMessage({samples,language,wordTiming},[samples.buffer])
+  notice('Loading speech model · '+(language==='en'?'77':'250')+' MB on first use…')
+  worker.postMessage({samples,language:speechCode(language),wordTiming},[samples.buffer])
  })
 }
 
@@ -240,22 +240,25 @@ export async function transcribe(p,signal,language,notice,clip=false,wordTiming=
     for(let i=0;i<samples.length;i++)samples[i]+=data[i]/buffer.numberOfChannels
    }
    if(!samples.some(x=>Math.abs(x)>.003))return null
-   const text=await browserTranscript(samples,language,signal,notice,wordTiming)
-   if(text?.words)return text
-   return result(text,language)
+   const data=await browserTranscript(samples,language,signal,notice,wordTiming)
+   const hint=captionMode(language,data.language,data.chunks.map(chunk=>chunk.text).join(' '))
+   const chunks=data.chunks.map(chunk=>({...chunk,text:captionText(chunk.text,hint)}))
+   if(data.wordTiming)return {words:chunks,hint}
+   return result(timedTranscript(chunks,count/16000),hint)
   }
   const pcm=new Int16Array(count)
   for(let channel=0;channel<buffer.numberOfChannels;channel++){
    const data=buffer.getChannelData(channel).subarray(first,first+count)
    for(let i=0;i<pcm.length;i++)pcm[i]+=Math.trunc(Math.max(-1,Math.min(1,data[i]))*32767/buffer.numberOfChannels)
   }
-  const res=await fetch('/local-transcript',{method:'POST',body:pcm,signal})
+  const res=await fetch('/local-transcript?language='+speechCode(language),{method:'POST',body:pcm,signal})
   if(!res.ok)throw Error('Local speech recognition is unavailable or busy. Import LRC or enter lyrics manually.')
   const {text,language:hint}=await res.json()
-  return result(text,hint)
+  const mode=captionMode(language,hint,text)
+  return result(captionText(text,mode),mode)
  }
  if(wordTiming)return run()
- return p.audioId?cached([local?'voice3':'browser2',language,p.audioId,clip,start,length].join('.'),run):run()
+ return p.audioId?cached([local?'voice4':'browser3',language,p.audioId,clip,start,length].join('.'),run):run()
 }
 
 export function lyricsUI(p,root){
@@ -326,7 +329,6 @@ export function lyricsUI(p,root){
  }
  rights.onchange=()=>p.lyricPermission=rights.checked
  review.onchange=()=>p.transcriptReviewed=review.checked
- if(['localhost','127.0.0.1'].includes(location.hostname))import('./account.js').then(m=>m.account()?.plan==='creator'?fetch('/local-transcript'):null).then(r=>r?.ok?r.json():null).then(data=>{if(data?.ready)$('voiceLanguage').hidden=true}).catch(()=>{})
  display()
  return {
   cancel,
