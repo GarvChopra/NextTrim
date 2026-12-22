@@ -1,11 +1,11 @@
-import {captionOptions} from './caption-language.js'
+import {captionOptions,isTranscript} from './caption-language.js'
 import {ask} from './decision.js'
 import {snapTime} from './time-grid.js'
 import {appendMedia,poster,thumbnail} from './cut-track.js'
 import {prepareFilm,loadFilm} from './cinema.js'
 import {authorize} from './library.js'
 import {creatorAsset} from './creator-assets.js'
-import {maxSeconds,allowAI,account,ready,refresh,panel} from './account.js'
+import {fastCaptionChoice,maxSeconds,allowAI,account,ready,refresh,panel} from './account.js'
 import {vault} from './vault.js'
 import {films,project} from './showcase.js'
 import {embedded,languageOf,metadata,parse,lyricsUI} from './lyrics.js'
@@ -335,7 +335,7 @@ function create(editing=false){
  <label><input type=checkbox id=allowLookup checked> Auto-match tagged songs on LRCLIB</label>
  <p>Only title and artist are sent. Duration is checked here. Turn off for private releases.</p>
  <div class=row><button id=findLyrics>Find lyrics</button><button type=button id=voiceLyrics>Extract lyrics from audio</button><select id=voiceLanguage aria-label="Audio language">${captionOptions}</select><button type=button id=cancelLyrics hidden>Stop</button></div>
- <p>On device · Up to 5 minutes. First use downloads a speech model. Check the words before export.</p>
+ ${fastCaptionChoice()}<p>On device by default · Up to 5 minutes. First use downloads a speech model. Check the words before export.</p>
  <p id=lyricNotice role=status></p></div></details>
  <label>Lyrics · Optional<textarea rows=3 id=lyrics data-key=lyrics placeholder="Paste one line per row, or import timed LRC">${esc(p.lyrics)}</textarea></label>
  <div class=lyricTools><label id=reviewRow hidden><input id=checkWords type=checkbox> I reviewed the uncertain transcript.</label>
@@ -345,7 +345,7 @@ function create(editing=false){
  screen(`<section class="page create songSetup ${editing?'songEdit':''}">
  <h2>${editing?'Edit song & lyrics':'Quick Create'}</h2>
  <p class=lede>${editing?'Update your track, lyrics and release details.':'Choose your song and the part you want to use.'}</p>
- ${editing?'':'<div class="voiceMode"><button type=button id=voiceMode aria-pressed=false>Voiceover edit · Creator</button><div hidden id=voiceScript><label>Captions<select id=spoken>'+captionOptions+'</select></label><label>Script (optional)<textarea id=narration rows=3 placeholder="Leave blank to transcribe your voiceover"></textarea></label><small>Auto writes Hindi in Roman letters and keeps English as spoken. Pasted scripts use estimated timing.</small></div></div>'}
+ ${editing?'':'<div class="voiceMode"><button type=button id=voiceMode aria-pressed=false>Voiceover edit · Creator</button><div hidden id=voiceScript><label>Captions<select id=spoken>'+captionOptions+'</select></label>'+fastCaptionChoice()+'<label>Script (optional)<textarea id=narration rows=3 placeholder="Leave blank to transcribe your voiceover"></textarea></label><small>Auto writes Hindi in Roman letters and keeps English as spoken. Pasted scripts use estimated timing.</small></div></div>'}
  <label id=drop><span class=uploadIcon aria-hidden=true>↑</span><strong>Drop your song here</strong><span class=choose>Choose audio</span><input id=audio type=file accept="audio/*,.m4a"><span>MP3, WAV, M4A · Up to 150 MB</span></label><div id=info role=status></div>
  ${editing?'':'<div class=sceneUploads><label><span>Clips & photos (optional)</span><input id=starterClips type=file accept="video/*,image/jpeg,image/png,image/webp,image/avif" multiple></label><div id=clipList></div><small>Choose more files to append them in order.</small></div>'}
  <div id=excerpt hidden>
@@ -429,7 +429,7 @@ function create(editing=false){
     skip.onclick=()=>speech.abort()
     if(!script)cancel.before(skip)
     try{
-     caption=await voiceCut.narration(project,script,$('#spoken').value,AbortSignal.any([controller.signal,speech.signal]),report)
+     caption=await voiceCut.narration(project,script,$('#spoken').value,AbortSignal.any([controller.signal,speech.signal]),report,!!$('#voiceScript [data-fast-captions]')?.checked)
     }catch(error){
      if(!speech.signal.aborted)throw error
     }finally{skip.remove()}
@@ -1135,8 +1135,8 @@ async function render(list,force=false){
  if(busy||checking)return
  if(p.length>maxSeconds()+.01)return toast('Export limit is '+maxSeconds()+' seconds. Choose a shorter section under Trim song.')
  if((p.lyricSource||!p.demo)&&p.lyrics.trim()){
-  if(p.lyricSource==='Local transcript'&&!p.transcriptReviewed){
-   if(!await ask('Review transcription','Local transcription may be inaccurate. Have you reviewed and corrected these lyrics?','Reviewed'))return
+  if(isTranscript(p.lyricSource)&&!p.transcriptReviewed){
+   if(!await ask('Review transcription','Have you reviewed and corrected the transcribed lyrics?','Reviewed'))return
    p.transcriptReviewed=true
   }
   if(!p.lyricPermission){

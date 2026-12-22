@@ -1,8 +1,18 @@
-import {captionOptions} from './caption-language.js'
+import {fastCaptionChoice} from './account.js'
+import {captionOptions,isTranscript} from './caption-language.js'
 import {ask} from './decision.js'
 import {parse,lookup,languageOf,transcribe} from './lyrics.js'
 
-export function studioLyrics(p,popup,apply){
+// Each project owns its extraction. Closing the sheet only detaches its view.
+const extractions=new WeakMap()
+export function studioLyrics(p,popup,apply,notify=()=>{}){
+ let job=extractions.get(p)
+ const matches=task=>task.song===p.song&&task.start===p.start&&task.length===p.length
+ if(job&&!matches(job)){
+  job.controller.abort()
+  extractions.delete(p)
+  job=null
+ }
  const box=popup(`<h3 id="lyricHeading">Add lyrics</h3>
  <p class="lyricSong"></p>
  <div class="lyricLinks"><button id="searchLines">Find lyrics</button>
@@ -13,7 +23,7 @@ export function studioLyrics(p,popup,apply){
  <div class="lyricLinks"><button id="extractClip">Extract clip · Creator</button>
  <select id="clipLanguage" aria-label="Vocal language">${captionOptions}</select>
  <button id="stopSearch" hidden>Stop</button></div>
- <p role="status"></p><div id="songMatches"></div>
+ ${fastCaptionChoice()}<p role="status"></p><div id="songMatches"></div>
  <label>Write or paste your lyrics<textarea rows="6" aria-label="Song lyrics" placeholder="One line at a time&#10;Press Enter for the next line"></textarea></label>
  <div class="lyricScope"><span></span><select aria-label="Lyric placement"><option value="clip">Selected clip</option><option value="full">Full song</option></select></div>
  <p class="lyricHelp">Lines are spaced evenly. To set your own timing, play the clip and tap when each line starts.</p>
@@ -44,7 +54,7 @@ export function studioLyrics(p,popup,apply){
   request?.abort();version++;find.disabled=extract.disabled=q('#clipLanguage').disabled=false;halt.hidden=true
   choices.replaceChildren()
  }
- box.addEventListener('close',()=>{cancel();stop();audio.removeAttribute('src');audio.load();URL.revokeObjectURL(url)})
+ box.addEventListener('close',()=>{if(job&&job.view===showJob)job.view=null;cancel();stop();audio.removeAttribute('src');audio.load();URL.revokeObjectURL(url)})
  function buttons(){
   undo.disabled=reset.disabled=!times.length
   tap.disabled=audio.paused||times.length>=lines.length
@@ -58,7 +68,7 @@ export function studioLyrics(p,popup,apply){
   const keep=voiceDraft?input.value===voiceDraft.lyrics:existing&&input.value===original
   const clip=scope.value==='clip'&&!timed
   lines=keep?prior:parse(text,clip?p.length:p.analysis.duration)
-  const correcting=(existing&&source==='Your draft')||(source==='Local transcript'&&p.marketTemplate==='voice-cut'&&(voiceDraft||existing))
+  const correcting=(existing&&source==='Your draft')||(isTranscript(source)&&p.marketTemplate==='voice-cut'&&(voiceDraft||existing))
   const preserve=correcting&&!keep&&clip&&lines.length===prior.length
   if(preserve){
    lines=lines.map(({text},i)=>{
@@ -74,7 +84,7 @@ export function studioLyrics(p,popup,apply){
   for(const el of [tap,q('.tapTools'),q('.lyricHelp')])el.hidden=!manual
   buttons()
  }
- input.oninput=()=>{if(source!=='Local transcript')source='Your draft';record=null;status.textContent='';update()}
+ input.oninput=()=>{if(!isTranscript(source))source='Your draft';record=null;status.textContent='';update()}
  scope.onchange=update
  function tick(){
   if(!box.open||audio.paused||audio.currentTime>=end){stop();buttons();return}
@@ -101,7 +111,7 @@ export function studioLyrics(p,popup,apply){
   if(kind==='LRCLIB')scope.value='full'
   voiceDraft=draft;transcriptHint=hint
   input.value=text;source=kind;record=id;update()
-  if(kind==='Local transcript'){status.textContent='Clip extracted. Check the words and timestamps before applying.';return}
+  if(isTranscript(kind)){status.textContent='Clip extracted. Check the words and timestamps before applying.';return}
   status.textContent=kind==='LRCLIB'?'Match found. Review the words before applying.':'File loaded.'
  }
  find.onclick=async()=>{
@@ -133,32 +143,73 @@ export function studioLyrics(p,popup,apply){
   finally{if(current===version){find.disabled=extract.disabled=false;halt.hidden=true}}
  }
  title.oninput=artist.oninput=()=>{cancel();status.textContent=''}
- halt.onclick=()=>{cancel();status.textContent='Stopped.'}
+ function lockDraft(pending){
+  for(const field of [input,title,artist,scope,q('#importLines'),q('#useLines'),tap,play,undo,reset]){
+   field.disabled=pending
+  }
+  if(!pending)buttons()
+ }
+ function forget(){
+  const fast=q('[data-fast-captions]');if(fast)fast.disabled=false
+  if(extractions.get(p)===job)extractions.delete(p)
+  if(job)job.view=null
+  job=null
+ }
+ halt.onclick=()=>{job?.controller.abort();forget();lockDraft(false);cancel();status.textContent='Stopped.'}
+ async function showJob(){
+  if(!box.open||!job)return
+  const active=job
+  if(!matches(active)){active.controller.abort();forget();lockDraft(false);cancel();return}
+  const pending=active.state==='running'
+  find.disabled=extract.disabled=q('#clipLanguage').disabled=pending
+  const fast=q('[data-fast-captions]')
+  if(fast){fast.checked=active.cloud;fast.disabled=pending}
+  lockDraft(pending)
+  halt.hidden=!pending
+  q('#clipLanguage').value=active.mode
+  status.textContent=active.message+(pending?' · You can close this window.':'')
+  if(pending)return
+  if(active.state==='ready'){
+   if(input.value!==active.result.text||!isTranscript(source)){
+    const {text,source:kind,hint,draft}=active.result
+    await install(text,kind,null,hint,draft)
+   }
+   // Retain the result across Close until explicitly applied or replaced.
+  }else forget()
+ }
  extract.onclick=async()=>{
-  cancel();stop()
-  const current=version
-  request=new AbortController()
-  const signal=request.signal
-  find.disabled=extract.disabled=q('#clipLanguage').disabled=true;halt.hidden=false
-  const notice=text=>{if(version===current)status.textContent=text}
-  notice('Checking Creator access…')
+  if(job?.state==='running')return
+  forget();cancel();stop()
+  const snapshot={...p}
+  const mode=q('#clipLanguage').value
+  const cloud=!!q('[data-fast-captions]')?.checked
+  const task={cloud,song:p.song,start:p.start,length:p.length,mode,controller:new AbortController(),
+   state:'running',message:'Checking Creator access…',view:showJob}
+  job=task;extractions.set(p,task)
+  const signal=task.controller.signal
+  const notice=message=>{task.message=message;if(task.view)task.view()}
+  notice(task.message)
   try{
    const {allowAI}=await import('./account.js')
-   if(!await allowAI()||version!==current){notice('Clip extraction requires Creator. Find lyrics is free.');return}
-   notice('Preparing '+seconds(p.length)+' of audio on this device…')
-   const mode=q('#clipLanguage').value
-   if(p.marketTemplate==='voice-cut'){
+   if(!await allowAI())throw Error('Clip extraction requires Creator.')
+   signal.throwIfAborted()
+   notice('Preparing audio…')
+   if(snapshot.marketTemplate==='voice-cut'){
     const {narration}=await import('./voice-cut.js')
-    const draft=await narration(p,'',mode,signal,notice)
-    if(version===current&&box.open)await install(draft.lyrics,draft.lyricSource,null,draft.language,draft)
-    return
+    const draft=await narration(snapshot,'',mode,signal,notice,cloud)
+    task.result={text:draft.lyrics,source:draft.lyricSource,hint:draft.language,draft}
+   }else{
+    task.result=await transcribe(snapshot,signal,mode,notice,true,false,cloud)
+    if(!task.result)throw Error('No clear vocals detected. Try another section or language.')
    }
-   const hit=await transcribe(p,signal,mode,notice,true)
-   if(version!==current||!box.open)return
-   if(hit)await install(hit.text,hit.source,null,hit.hint)
-   else notice('No clear vocals detected. Check the language or try another section.')
-  }catch(error){notice(error.message)}
-  finally{if(version===current)cancel()}
+   task.state='ready';task.message='Captions ready. Review and apply them.'
+  }catch(error){
+   if(signal.aborted)return
+   task.state='error';task.message=error.message
+  }
+  if(signal.aborted||extractions.get(p)!==task||!matches(task))return
+  if(task.view)await task.view()
+  else notify(task.state==='ready'?'Captions ready. Open Lyrics to review.':task.message)
  }
  q('#importLines').onclick=()=>q('#lyricFile').click()
  q('#lyricFile').onchange=async e=>{
@@ -175,9 +226,10 @@ export function studioLyrics(p,popup,apply){
   if(times.length)lines=lines.map((line,i)=>({...line,start:times[i],end:times[i+1]??end}))
   if(!lines.some(l=>l.start<end&&l.end>p.start)){status.textContent='No lines fall inside this clip. Adjust the timestamps or choose another section.';return}
   const text=input.value.trim()
-  if(voiceDraft||text!==original.trim())Object.assign(p,{lyricSource:source,lyricRecord:record,language:languageOf(text,source==='Local transcript'?transcriptHint:''),lyricPermission:false,transcriptReviewed:false})
+  if(voiceDraft||text!==original.trim())Object.assign(p,{lyricSource:source,lyricRecord:record,language:languageOf(text,isTranscript(source)?transcriptHint:''),lyricPermission:false,transcriptReviewed:false})
   Object.assign(p,{lines,lyrics:text,original:text,pack:null,copyDraft:null})
-  stop();box.close();apply()
+  job?.controller.abort();forget();stop();box.close();apply()
  }
  update()
+ if(job){job.view=showJob;void showJob()}
 }
