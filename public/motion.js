@@ -5,6 +5,7 @@ import {renderDesign} from './designs.js'
 import {editionFrame} from './editions.js'
 import {beatGrid,musicFrame} from './storyframe.js'
 import {reels,reel} from './reels.js'
+import {mediaPlan,drawMedia} from './cut-track.js'
 import {paintLayers} from './layers.js'
 // Absolute-time scene choreography shared by playback and export.
 export const worlds=['Melancholic','Cyberpunk','Romantic','Fantasy','Action','Atmospheric','Lo-fi']
@@ -33,6 +34,7 @@ export function emotion(text){
  return -1
 }
 export function plan(p){
+ if(p.timeline?.[0]?.main)return mediaPlan(p)
  if(p.design){const film=filmPlan(p);if(film?.length)return film}
  const grid=beatGrid(p),a=p.analysis,start=p.start,end=start+p.length
  const edges=[start]
@@ -120,6 +122,11 @@ export function draw(canvas,p,time,images={}){
  const c=canvas.getContext('2d'),unit=Math.min(canvas.width,canvas.height)
  const W=canvas.width/unit,H=canvas.height/unit,X=W/2,Y=H/2
  const a=p.analysis,t=Math.max(0,time-p.start),anime=p.style==='Anime Cinematic',style=modes.indexOf(p.style)
+ if(p.timeline?.[0]?.main&&p.marketTemplate!=='voice-cut'){
+  drawMedia(c,p,time,images)
+  paintLayers(c,p,t,images,0)
+  return
+ }
  if(p.marketTemplate?.startsWith('t-verse-')&&p.format==='Lyric'){
   verseFrame(c,p,time)
   paintLayers(c,p,t,images,0)

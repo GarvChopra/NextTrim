@@ -214,7 +214,7 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
  const startLimit=l=>Number.isFinite(duration(l))?Math.max(0,l.start-(l.offset||0)/(l.speed||1)):0
  const select=()=>host.dispatchEvent(new Event('selectlayer'))
  const frozen=l=>l.locked||l.hidden
- host.importLayer=(kind,file,at=playhead())=>add(kind,file,at)
+ host.importLayer=(kind,file,at=playhead(),options)=>add(kind,file,at,options)
  host.shiftLayer=(id,at)=>{
   const layer=p.layers.find(l=>l.id===id)
   if(!layer||frozen(layer))return
@@ -378,6 +378,23 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
    lane.style.setProperty('--in',100*layer.start/p.length+'%')
    lane.style.setProperty('--out',100*layer.end/p.length+'%')
    lane.dataset.kind=layer.kind
+   lane.dataset.role=layer.role||layer.kind
+   if(layer.kind==='audio'){
+    name.textContent=(layer.role==='voice'?'Voice':layer.role==='sfx'?'SFX':'Music')+' · '+layer.file.name
+    if(layer.peaks?.length){
+     const wave=document.createElement('canvas')
+     const peaks=layer.peaks
+     wave.width=peaks.length;wave.height=30
+     const ctx=wave.getContext('2d')
+     ctx.fillStyle='#a6efef'
+     const scale=14/Math.max(1,...peaks)
+     peaks.forEach((n,x)=>ctx.fillRect(x,15-n*scale,1,Math.max(1,n*2*scale)))
+     const span=layer.end-layer.start
+     wave.style.width=100*duration(layer)/span+'%'
+     wave.style.left=-100*(layer.offset||0)/span+'%'
+     name.prepend(wave)
+    }
+   }
    name.dataset.state=lane.dataset.state=button.dataset.state
    lane.title=button.dataset.state||'Drag the colored region to move it. Drag either edge to trim.'
    lane.onpointerdown=e=>{
@@ -520,6 +537,14 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
    })
   }
   if(l.kind==='audio'){
+   if(l.role!=='voice'){
+    const role=document.createElement('select')
+    role.ariaLabel='Audio track type'
+    role.add(new Option('Music','music'));role.add(new Option('Sound effect','sfx'))
+    role.value=l.role||'music'
+    role.onchange=()=>{remember();l.role=role.value;render();persist()}
+    host.append(role)
+   }
    control(l,'volume','Track volume',[0,100,1])
    for(const [key,label] of [['fadeIn','Fade in'],['fadeOut','Fade out']]){
     l[key]??=0
@@ -565,7 +590,7 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
    host.append(detail)
   }
  }
- async function add(kind,file,at=playhead()){
+ async function add(kind,file,at=playhead(),options={}){
   audio.pause()
   if(p.layers.length>=12)return toast('Up to 12 additional layers')
   const id=crypto.randomUUID()
@@ -582,9 +607,11 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
   const end=Math.min(p.length,start+(media[id]?.duration||p.length))
   p.layers.push({id,file,kind,text:'Your text',color:'#ffffff',font:'Georgia',size:kind==='video'?100:52,x:50,y:50,endX:50,endY:50,blend:kind==='video'?'screen':'source-over',opacity:100,volume:50,animation:'Still',effect:'none',start,end})
   index=p.layers.length-1
+  Object.assign(p.layers[index],options)
   audio.currentTime=p.start+start
   render();select();persist()
   if(kind==='text')host.querySelector('[data-layer-key="text"]').select()
+  return true
  }
  function geometry(){
   const r=canvas.getBoundingClientRect()
