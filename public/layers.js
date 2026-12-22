@@ -1,4 +1,5 @@
 import {seek} from './footage.js'
+import {snapTime} from './time-grid.js'
 
 export function atmosphere(ctx,type,time,w,h){
  if(!type||type==='Off')return
@@ -71,7 +72,9 @@ export function paintLayers(c,project,elapsed,media,pulse=0){
  }
  for(const layer of project.layers||[]){
   if(layer.kind==='audio'||!visibleAt(layer,elapsed))continue
-  const progress=Math.max(0,elapsed-layer.start)/(layer.end-layer.start)
+  // A split keeps each half on the same motion curve, including non-linear easing.
+  const fraction=Math.max(0,elapsed-layer.start)/(layer.end-layer.start)
+  const progress=(layer.motionIn??0)+fraction*((layer.motionOut??1)-(layer.motionIn??0))
   const q=layer.ease==='Smooth'?progress*progress*(3-2*progress):layer.ease==='Ease out'?1-(1-progress)**3:progress
   const x=layer.x+(layer.endX-layer.x)*q
   const y=layer.y+(layer.endY-layer.y)*q
@@ -143,7 +146,7 @@ export async function syncLayers(project,media,elapsed,playing,rendering=false){
   }else{
    const speed=layer.speed||1
    if(element.playbackRate!==speed)element.playbackRate=speed
-   element.volume=layer.volume/100
+   element.volume=layer.volume/100*fadeLevel({length:layer.end-layer.start,fadeIn:layer.fadeIn,fadeOut:layer.fadeOut??0},elapsed-layer.start)
    if(!element.seeking&&Math.abs(element.currentTime-t)>(playing ? .13 : .025))element.currentTime=t
    if(playing&&element.paused)element.play().catch(()=>{})
    if(!playing&&!element.paused)element.pause()
@@ -153,32 +156,32 @@ export async function syncLayers(project,media,elapsed,playing,rendering=false){
 }
 
 export function fadeLevel(p,elapsed){
- const up=Math.min(p.length/2,p.fadeIn||0),down=Math.min(p.length/2,p.fadeOut||.35)
- return Math.max(0,Math.min(1,up?elapsed/up:1,(p.length-elapsed)/down))
+ const up=Math.min(p.length/2,p.fadeIn||0),down=Math.min(p.length/2,p.fadeOut??.35)
+ return Math.max(0,Math.min(1,up?elapsed/up:1,down?(p.length-elapsed)/down:1))
 }
 export async function soundtrack(p){
  const extras=(p.layers||[]).filter(l=>l.kind==='audio'&&!l.hidden&&l.start<p.length)
  if(!p.fadeIn&&!p.fadeOut&&!extras.length&&(p.volume??100)===100)return {song:p.song,start:p.start}
  const rate=44100
  const ctx=new OfflineAudioContext(2,Math.ceil(rate*p.length),rate)
- async function add(blob,volume,start,offset,duration,main=false){
+ async function add(blob,volume,start,offset,duration,track){
   const source=ctx.createBufferSource()
   source.buffer=await ctx.decodeAudioData(await blob.arrayBuffer())
   const gain=ctx.createGain()
   gain.gain.value=volume/100
-  if(main&&p.fadeIn){
-   gain.gain.setValueAtTime(0,0)
-   gain.gain.linearRampToValueAtTime(volume/100,Math.min(duration/2,p.fadeIn))
+  if(track.fadeIn){
+   gain.gain.setValueAtTime(0,start)
+   gain.gain.linearRampToValueAtTime(volume/100,start+Math.min(duration/2,track.fadeIn))
   }
-  if(main&&p.fadeOut){
-   gain.gain.setValueAtTime(volume/100,duration-Math.min(duration/2,p.fadeOut))
-   gain.gain.linearRampToValueAtTime(0,duration)
+  if(track.fadeOut){
+   gain.gain.setValueAtTime(volume/100,start+duration-Math.min(duration/2,track.fadeOut))
+   gain.gain.linearRampToValueAtTime(0,start+duration)
   }
   source.connect(gain).connect(ctx.destination)
   source.start(start,offset,duration)
  }
- await add(p.song,p.volume??100,0,p.start,p.length,true)
- for(const l of extras)await add(l.file,l.volume,l.start,l.offset||0,l.end-l.start)
+ await add(p.song,p.volume??100,0,p.start,p.length,p)
+ for(const l of extras)await add(l.file,l.volume,l.start,l.offset||0,l.end-l.start,l)
  const mix=await ctx.startRendering()
  const bytes=new ArrayBuffer(44+mix.length*4)
  const view=new DataView(bytes)
@@ -210,10 +213,11 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
  const endLimit=l=>Math.min(p.length,l.start+(duration(l)-(l.offset||0))/(l.speed||1))
  const startLimit=l=>Number.isFinite(duration(l))?Math.max(0,l.start-(l.offset||0)/(l.speed||1)):0
  const select=()=>host.dispatchEvent(new Event('selectlayer'))
+ const frozen=l=>l.locked||l.hidden
  host.importLayer=(kind,file,at=playhead())=>add(kind,file,at)
  host.shiftLayer=(id,at)=>{
   const layer=p.layers.find(l=>l.id===id)
-  if(!layer)return
+  if(!layer||frozen(layer))return
   const length=layer.end-layer.start
   remember()
   audio.pause()
@@ -225,7 +229,7 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
  }
  host.removeLayer=id=>{
   const n=p.layers.findIndex(l=>l.id===id)
-  if(n<0)return
+  if(n<0||frozen(p.layers[n]))return
   remember()
   media[id]?.pause?.()
   p.layers.splice(n,1)
@@ -277,10 +281,11 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
    el.ariaLabel=title
    el.dataset.layerKey=key
    el.value=obj[key]
-   el.onfocus=()=>{if(obj!==p)remember()}
+   let recording=false
    el.oninput=()=>{
     const value=el.type==='range'?+el.value:el.value
     if(key==='start'&&value>=obj.end||key==='end'&&value<=obj.start){el.value=obj[key];return}
+    if(obj!==p&&!recording){remember();recording=true}
     if(key==='start'&&Number.isFinite(duration(obj)))obj.offset=Math.max(0,precise((obj.offset||0)+(value-obj.start)*(obj.speed||1)))
     obj[key]=value
     if(key==='speed'||key==='end')obj.end=Math.min(obj.end,endLimit(obj))
@@ -292,6 +297,7 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
     if(obj===p){audio.volume=value/100;const level=document.querySelector('#mix-volume');if(level)level.value=value}
    }
    el.onchange=()=>{
+    recording=false
     persist()
     if(['start','end','speed'].includes(key))render()
     if(key==='text'){
@@ -347,7 +353,19 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
    const button=document.createElement('button')
    button.textContent=(i+1)+' · '+(layer.file?.name||layer.text||layer.kind)
    button.setAttribute('aria-pressed',i===index)
-   button.draggable=true
+   button.draggable=!frozen(layer)
+   button.dataset.state=layer.hidden?(layer.kind==='audio'?'Muted':'Hidden'):layer.locked?'Locked':''
+   button.ondragover=e=>{
+    if(e.dataTransfer.types.includes('application/x-nexttrim-layer')&&!frozen(layer))e.preventDefault()
+   }
+   button.ondrop=e=>{
+    const from=p.layers.findIndex(item=>item.id===e.dataTransfer.getData('application/x-nexttrim-layer'))
+    if(from<0||from===i||frozen(layer)||frozen(p.layers[from]))return
+    e.preventDefault()
+    remember()
+    p.layers.splice(i,0,p.layers.splice(from,1)[0])
+    index=i;render();persist()
+   }
    button.ondragstart=e=>{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-nexttrim-layer',layer.id)}
    button.onclick=()=>{index=i;audio.pause();audio.currentTime=p.start+layer.start;render();select()}
    list.append(button)
@@ -360,9 +378,10 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
    lane.style.setProperty('--in',100*layer.start/p.length+'%')
    lane.style.setProperty('--out',100*layer.end/p.length+'%')
    lane.dataset.kind=layer.kind
-   lane.title='Drag the colored region to move it. Drag either edge to trim.'
+   name.dataset.state=lane.dataset.state=button.dataset.state
+   lane.title=button.dataset.state||'Drag the colored region to move it. Drag either edge to trim.'
    lane.onpointerdown=e=>{
-    if(e.button!==0||!e.isPrimary)return
+    if(e.button!==0||!e.isPrimary||frozen(layer))return
     const {left,width}=lane.getBoundingClientRect()
     const {start,end,offset=0,speed=1}=layer
     const earliest=startLimit(layer),latest=endLimit(layer)
@@ -379,7 +398,8 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
       remember()
       moved=true
      }
-     const delta=Math.round((ev.clientX-e.clientX)/width*p.length*20)/20
+     const edgeTime=p.start+(trimEnd?end:start)
+     const delta=snapTime(p,edgeTime+(ev.clientX-e.clientX)/width*p.length,width,[],ev.shiftKey)-edgeTime
      if(trimStart){
       layer.start=precise(clamp(start+delta,earliest,end-.05))
       if(Number.isFinite(duration(layer)))layer.offset=Math.max(0,precise(offset+(layer.start-start)*speed))
@@ -414,12 +434,65 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
   name.className='layerName'
   name.textContent=l.file?.name||l.text||l.kind
   host.append(name)
-  action('Move up',()=>{
+  const status=document.createElement('div')
+  status.className='layerStatus'
+  host.append(status)
+  const toggle=(key,on,off)=>{
+   const b=action(l[key]?off:on,()=>{
+    remember()
+    l[key]=!l[key]
+    if(l.hidden)media[l.id]?.pause?.()
+    render();persist()
+   })
+   b.setAttribute('aria-pressed',!!l[key])
+   status.append(b)
+  }
+  toggle('locked','Lock','Unlock')
+  toggle('hidden',l.kind==='audio'?'Mute':'Hide',l.kind==='audio'?'Unmute':'Show')
+  if(frozen(l))return
+  for(const [by,title] of [[-1,'Move up'],[1,'Move down']])action(title,()=>{
    remember()
-   p.layers.splice(index-1,0,p.layers.splice(index,1)[0])
-   index--;render();persist()
-  }).disabled=index===0
-  action('Remove',()=>host.removeLayer(l.id))
+   p.layers.splice(index+by,0,p.layers.splice(index,1)[0])
+   index+=by;render();persist()
+  }).disabled=!p.layers[index+by]||!!frozen(p.layers[index+by])
+  async function copyLayer(split){
+   if(p.layers.length>=12)return toast('Up to 12 additional layers')
+   const at=playhead()
+   if(split&&(at<l.start+.05||at>l.end-.05))return toast('Move the playhead inside this layer to split it.')
+   audio.pause()
+   const {start,end,file}=l
+   let asset
+   if(file){
+    try{asset=await load(l.kind,file)}catch{return toast('Could not open this layer')}
+   }
+   if(!host.isConnected||p.layers.length>=12||l!==p.layers[index]||frozen(l)||document.querySelector('progress')||
+      start!==l.start||end!==l.end||file!==l.file)return
+   remember()
+   const id=crypto.randomUUID()
+   if(asset)media[id]=asset
+   const next={...l,id}
+   if(split){
+    const fraction=(at-start)/(end-start)
+    if(l.kind==='video'||l.kind==='audio')next.offset=(l.offset||0)+(at-start)*(l.speed||1)
+    if(l.kind==='audio'){
+     l.fadeOut=0
+     next.fadeIn=0
+    }else{
+     l.motionOut=next.motionIn=(l.motionIn??0)+fraction*((l.motionOut??1)-(l.motionIn??0))
+    }
+    l.end=next.start=at
+    audio.currentTime=p.start+at
+   }
+   p.layers.splice(++index,0,next)
+   render();select();persist()
+  }
+  const duplicate=action('Duplicate',()=>copyLayer(false))
+  duplicate.disabled=p.layers.length>=12
+  duplicate.dataset.layerAction='duplicate'
+  const split=action('Split layer',()=>copyLayer(true))
+  split.disabled=p.layers.length>=12
+  split.dataset.layerAction='split'
+  action('Remove',()=>host.removeLayer(l.id)).dataset.layerAction='remove'
   layerActions.append(...host.querySelectorAll(':scope > button'))
   if(l.kind==='text'){
    control(l,'text','Text','text')
@@ -434,7 +507,7 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
      if(!file||file.size>32*1024**2||!file.type.startsWith(l.kind+'/')||file.type.includes('svg'))return toast('Choose a matching file under 32 MB')
      let asset
      try{asset=await load(l.kind,file)}catch{return toast('Cannot decode this file')}
-     if(!host.isConnected||!p.layers.includes(l))return
+     if(!host.isConnected||!p.layers.includes(l)||frozen(l))return
      if(l.kind!=='image'&&!(asset.duration>=.05))return toast('Choose a longer clip')
      remember()
      media[l.id]?.pause?.()
@@ -446,7 +519,17 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
     input.click()
    })
   }
-  if(l.kind==='audio')control(l,'volume','Track volume',[0,100,1])
+  if(l.kind==='audio'){
+   control(l,'volume','Track volume',[0,100,1])
+   for(const [key,label] of [['fadeIn','Fade in'],['fadeOut','Fade out']]){
+    l[key]??=0
+    control(l,key,label,[0,Math.min(5,(l.end-l.start)/2),.05])
+    const field=host.lastElementChild
+    const input=field.querySelector('input')
+    const update=()=>field.firstChild.textContent=label+' · '+Number(input.value)+' s'
+    input.addEventListener('input',update);update()
+   }
+  }
   if(l.kind==='video'){
    l.speed??=1
    control(l,'speed','Playback speed',[.25,3,.25])
@@ -514,6 +597,7 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
   canvas.grips=[]
   if(!audio.paused||!host.closest('details')?.open)return
   const layer=p.layers[index]
+  if(!layer||frozen(layer))return
   const hit=canvas.layerHits?.find(item=>item.layer===layer)
   if(!hit)return
   const ctx=canvas.getContext('2d')
@@ -543,23 +627,30 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
  function gripAt(e){
   const r=geometry()
   const unit=r.width/canvas.width
-  return canvas.grips?.find(g=>g.layer===p.layers[index]&&Math.hypot(e.clientX-r.left-g.point.x*unit,e.clientY-r.top-g.point.y*unit)<16)
+  return canvas.grips?.find(g=>g.layer===p.layers[index]&&!frozen(g.layer)&&Math.hypot(e.clientX-r.left-g.point.x*unit,e.clientY-r.top-g.point.y*unit)<16)
  }
- canvas.pickLayer=e=>{
+ let lastTap
+ canvas.pickLayer=(e,cycle=false)=>{
   const grip=gripAt(e)
   if(grip)return grip.layer
   const r=geometry()
   const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height
   if(x<0||y<0||x>1||y>1)return
   const pt=new DOMPoint(x*canvas.width,y*canvas.height)
-  return canvas.layerHits?.findLast(hit=>{
+  const hits=(canvas.layerHits||[]).filter(hit=>{
    const {x,y}=pt.matrixTransform(hit.inverse)
-   return Math.abs(x)<=hit.w/2&&Math.abs(y)<=hit.h/2&&p.layers.includes(hit.layer)
-  })?.layer
+   return Math.abs(x)<=hit.w/2&&Math.abs(y)<=hit.h/2&&p.layers.includes(hit.layer)&&!frozen(hit.layer)
+  }).reverse()
+  if(!hits.length)return
+  if(cycle&&hits.length>1&&(e.altKey||(lastTap&&e.timeStamp-lastTap.time<700&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<8))){
+   const i=hits.findIndex(h=>h.layer===p.layers[index])
+   return hits[(i+1)%hits.length].layer
+  }
+  return hits[0].layer
  }
  canvas.onpointerdown=e=>{
   if(e.button!==0)return
-  const l=canvas.pickLayer(e)
+  const l=canvas.pickLayer(e,true)
   if(!l)return
   audio.pause()
   const r=geometry(),x=l.x,y=l.y
@@ -593,6 +684,7 @@ export function layerPanel(p,media,canvas,audio,load,save,toast){
    l.endY=Math.max(0,Math.min(100,l.y+dy))
   }
   canvas.onlostpointercapture=()=>{
+   lastTap=moved||grip?null:{x:e.clientX,y:e.clientY,time:e.timeStamp}
    canvas.onpointermove=null
    canvas.onlostpointercapture=null
    render();select()

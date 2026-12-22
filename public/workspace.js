@@ -1,5 +1,6 @@
 import {verseDemo} from './verse.js'
 import {lyricLane} from './lyric-lane.js'
+import {timeGrid,snapTime} from './time-grid.js'
 import {ask} from './decision.js'
 import {studioLyrics} from './studio-lyrics.js'
 import {warmShot} from './cinema.js'
@@ -763,7 +764,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
     if(!root.isConnected||document.querySelector('progress'))return
     assetPlayer.pause()
     const length=Math.min(p.length,analysis.duration),start=Math.min(analysis.start,analysis.duration-length)
-    Object.assign(p,{marketSong:item.id,beatOffset:0,song,analysis,start,length,title:item.title,artist:item.artist,genre:item.genre,mood:item.mood,lyrics:item.lyrics||'',original:item.lyrics||'',lines:item.lyrics?parse(item.lyrics,analysis.duration):[],pack:null,copyDraft:null,audioId:null,lyricSource:null,lyricPermission:false,transcriptReviewed:false,album:null,credit:item.credit,exports:{},demo:false})
+    Object.assign(p,{marketSong:item.id,markers:[],beatOffset:0,song,analysis,start,length,title:item.title,artist:item.artist,genre:item.genre,mood:item.mood,lyrics:item.lyrics||'',original:item.lyrics||'',lines:item.lyrics?parse(item.lyrics,analysis.duration):[],pack:null,copyDraft:null,audioId:null,lyricSource:null,lyricPermission:false,transcriptReviewed:false,album:null,credit:item.credit,exports:{},demo:false})
     if(!p.design&&p.arrangement!=='Type'&&p.format==='Lyric'&&!p.lines.length)p.format='Audio'
     await editor()
    }else if(item.options){
@@ -823,7 +824,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   const action=(title,fn)=>{const b=document.createElement('button');b.textContent=title;b.onclick=fn;actions.append(b)}
   if(name==='Templates'||name==='Visuals'){
    for(const layer of p.layers||[]){
-    if(layer.kind!=='video'||layer.start!==0||layer.end!==p.length||layer.blend!=='source-over'||!data.visuals.some(v=>v.video&&v.src===layer.file?.name))continue
+    if(layer.locked||layer.hidden||layer.kind!=='video'||layer.start!==0||layer.end!==p.length||layer.blend!=='source-over'||!data.visuals.some(v=>v.video&&v.src===layer.file?.name))continue
     action('Remove full-length '+layer.file.name,()=>{
      $('#layers').removeLayer(layer.id)
      scenes();library(name)
@@ -958,7 +959,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   }
   for(const layer of p.layers||[]){
    const item=document.createElement('button')
-   item.draggable=true
+   item.draggable=!layer.locked&&!layer.hidden
    item.setAttribute('aria-pressed',layers.dataset.layer===layer.id)
    item.ondragstart=e=>{
     e.dataTransfer.effectAllowed='move'
@@ -1065,17 +1066,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  function seekWave(e){
   const rect=wave.getBoundingClientRect()
   const fraction=Math.max(0,Math.min(.9999,(e.clientX-rect.left)/rect.width))
-  let target=p.start+p.length*fraction
-  if(!e.shiftKey&&p.analysis.beats){
-   const radius=Math.min(.055,8*p.length/rect.width)
-   const offset=(p.beatOffset||0)/1000
-   let nearest=radius
-   for(const beat of p.analysis.beats){
-    const at=beat+offset,distance=Math.abs(at-(p.start+p.length*fraction))
-    if(distance<nearest&&at>=p.start&&at<p.start+p.length){target=at;nearest=distance}
-   }
-  }
-  a.currentTime=target
+  a.currentTime=snapTime(p,p.start+p.length*fraction,rect.width,[],e.shiftKey)
  }
  // The Studio wave is the selected excerpt. A stale full-song click handler would override the seek.
  wave.onclick=null
@@ -1101,10 +1092,11 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  zoomTools.className='timelineZoom'
  zoomTools.innerHTML='<button aria-label="Zoom out">−</button><button title="Fit timeline">Fit</button><button aria-label="Zoom in">+</button>'
  const [minus,fit,plus]=zoomTools.children
- heading.append(zoomTools)
+ const grid=timeGrid({p,a,scroll,lanes,shots:()=>plan(p),change})
+ track.refreshGrid=grid.refresh
+ heading.append(grid.mark,zoomTools)
  let zoom=1
- function setZoom(value){
-  const anchor=Math.max(0,Math.min(1,(a.currentTime-p.start)/p.length))
+ function setZoom(value,anchor=Math.max(0,Math.min(1,(a.currentTime-p.start)/p.length))){
   const x=Math.max(0,Math.min(scroll.clientWidth,anchor*lanes.offsetWidth-scroll.scrollLeft))
   const maximum=Math.max(1,p.length*30*.8)
   zoom=Math.max(1,Math.min(maximum,value))
@@ -1113,7 +1105,15 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   minus.disabled=zoom===1
   plus.disabled=zoom===maximum
   fit.textContent=zoom===1?'Fit':'Fit · '+Number(zoom.toFixed(1))+'×'
+  grid.update(a.currentTime)
  }
+ track.addEventListener('dblclick',event=>{
+  const jump=event.target.closest('.jump')
+  if(!jump)return
+  const shot=plan(p)[Number(jump.parentElement.dataset.scene)]
+  setZoom(.85*p.length/(shot.next-shot.at))
+  scroll.scrollLeft=((shot.at+shot.next)/2-p.start)*lanes.offsetWidth/p.length-scroll.clientWidth/2
+ })
  minus.onclick=()=>setZoom(zoom/2)
  plus.onclick=()=>setZoom(zoom*2)
  fit.onclick=()=>setZoom(1)
@@ -1121,20 +1121,63 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  scroll.addEventListener('wheel',event=>{
   if(event.ctrlKey){
    event.preventDefault()
-   setZoom(zoom*(event.deltaY<0?1.25:.8))
+   const rect=lanes.getBoundingClientRect()
+   setZoom(zoom*(event.deltaY<0?1.25:.8),(event.clientX-rect.left)/rect.width)
   }else if(event.shiftKey&&zoom>1){
    event.preventDefault()
    scroll.scrollLeft+=event.deltaY||event.deltaX
   }
  },{passive:false})
- root.addEventListener('keydown',event=>{
-  if(event.target.closest('input,select,textarea,[contenteditable]')||document.querySelector('dialog[open]'))return
+ function shortcut(event){
+  if(!root.isConnected||event.defaultPrevented||event.isComposing||event.altKey||document.querySelector('dialog[open],progress'))return
+  if(!root.contains(event.target)&&event.target!==document.body)return
+  if(event.target.closest('input,select,textarea,[contenteditable]')&&event.key!=='Escape')return
   const key=event.key.toLowerCase()
   const modified=event.ctrlKey||event.metaKey
+  if(modified&&['z','y'].includes(key)){
+   const back=key==='z'&&!event.shiftKey
+   const local=$('.cueEdit:not([hidden]) [data-action='+(back?'undo':'redo')+']')||
+    (tools.open&&layers.querySelector('.layerActions button:nth-child('+(back?1:2)+')'))
+   if(local){event.preventDefault();local.click();return}
+  }
+  if(tools.open&&(modified&&key==='d'||!modified&&key==='delete')){
+   event.preventDefault()
+   layers.querySelector(modified?'[data-layer-action=duplicate]':'[data-layer-action=remove]')?.click()
+   return
+  }
+  if(tools.open&&((modified&&key==='b')||(!modified&&key==='s'))&&layers.dataset.layer){
+   event.preventDefault()
+   if(!event.repeat)layers.querySelector('[data-layer-action=split]')?.click()
+   return
+  }
+  if(!context.hidden&&!modified&&key==='delete'){event.preventDefault();$('#deleteScene').click();return}
+  if(!modified){
+   if(event.repeat&&['m','s',' '].includes(key))return event.preventDefault()
+   if(key==='escape'){event.target.blur();inspectPanel(null);return}
+   if(key===' '&&!event.target.closest('button,a')){event.preventDefault();$('#play').click();return}
+   if(/^[1-5]$/.test(key)){setZoom(2**(Number(key)-1));return}
+   if(key==='['||key===']'){
+    event.preventDefault()
+    const frame=Math.round((a.currentTime-p.start)*30)+(key==='['?-1:1)
+    grid.seek(p.start+frame/30)
+    const x=(a.currentTime-p.start)*lanes.offsetWidth/p.length-scroll.scrollLeft
+    if(x<0||x>=scroll.clientWidth)scroll.scrollLeft+=x-scroll.clientWidth/2
+    return
+   }
+  }
   const action=modified?({z:event.shiftKey?redo:undo,y:redo,b:$('#split')})[key]:
-   ({'+':plus,'=':plus,'-':minus,'0':fit,s:$('#split')})[key]
-  if(action&&!event.altKey){event.preventDefault();action.click()}
+   ({'+':plus,'=':plus,'-':minus,'0':fit,s:$('#split'),m:grid.mark})[key]
+  if(action&&!(key==='m'&&heading.hidden)){event.preventDefault();action.click()}
+ }
+ // Clicking a canvas or removing a selected block can return focus to body.
+ document.addEventListener('keydown',shortcut)
+ const detach=new MutationObserver(()=>{
+  if(root.isConnected)return
+  document.removeEventListener('keydown',shortcut)
+  compactScreen.removeEventListener('change',placeTimeline)
+  detach.disconnect()
  })
+ detach.observe(root.parentElement,{childList:true})
  const marker=document.createElement('output')
  marker.className='dropTime';marker.hidden=true
  lanes.append(marker)
@@ -1178,9 +1221,11 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  lyricLane(cues,heading,p,a,scenes,save,toast)
  cues.addEventListener('click',e=>{if(e.target.closest('[data-line]'))inspectPanel(type)})
  timeline.addEventListener('click',e=>{
-  if(e.isTrusted&&e.target.closest('.cueEdit [data-action=done]')&&!type.hidden)inspectPanel(null)
+  if(e.target.closest('.cueEdit [data-action=done]')&&!type.hidden)inspectPanel(null)
  })
- $('#preview').addEventListener('click',()=>{if(!tools.open)inspectPanel(type)})
+ $('#preview').addEventListener('click',e=>{
+  if(!e.currentTarget.pickLayer?.(e))inspectPanel(null)
+ })
  const cards=$('#scenes')
  cards.previousElementSibling.remove()
  left.prepend(cards)
@@ -1198,6 +1243,14 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   switches.append(b)
  }
  stage.after(switches)
+ const compactScreen=matchMedia('(max-width:950px)')
+ function placeTimeline(){
+  if(compactScreen.matches)switches.after(timeline)
+  else layout.after(timeline)
+  grid.refresh()
+ }
+ compactScreen.addEventListener('change',placeTimeline)
+ placeTimeline()
  const modesBar=document.createElement('div')
  modesBar.className='modesBar'
  bar.querySelector('small').after(modesBar)
@@ -1310,6 +1363,20 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  editScene.textContent='Edit scene'
  editScene.onclick=()=>chooseScene(activeScene())
  heading.querySelector('.row').append(editScene,sceneTools)
+ const layerSplit=document.createElement('button')
+ layerSplit.textContent='Split layer'
+ layerSplit.onclick=()=>layers.querySelector('[data-layer-action=split]')?.click()
+ $('#split').after(layerSplit)
+ function splitScope(){
+  const layerSelected=tools.open&&!!layers.dataset.layer
+  $('#split').hidden=layerSelected
+  layerSplit.hidden=!layerSelected
+  layerSplit.disabled=!layers.querySelector('[data-layer-action=split]:enabled')
+ }
+ const layerObserver=new MutationObserver(splitScope)
+ layerObserver.observe(tools,{attributes:true,attributeFilter:['open']})
+ layerObserver.observe(layers,{childList:true})
+ splitScope()
  function moveScene(by){
   const i=activeScene(),items=clips()
   if(!items[i+by])return
@@ -1350,6 +1417,8 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  trackButton.after(lyricsButton)
  let currentShot,selectedJump
  const followScene=(time,force=false)=>{
+  grid.update(time)
+  cues.follow?.(time)
   if(zoom>1&&!a.paused){
    const x=(time-p.start)/p.length*lanes.offsetWidth-scroll.scrollLeft
    if(x>scroll.clientWidth||x<0)scroll.scrollLeft+=x-scroll.clientWidth*.12
@@ -1454,12 +1523,23 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  for(const [panel,side] of [[left,'left'],[right,'right']]){
   const grip=document.createElement('div')
   grip.className='grip '+side
+  const panelKey='nexttrim.panel.'+side
+  const resizePanel=value=>layout.style.setProperty('--'+side,'clamp(240px,'+Math.round(value)+'px,32%)')
+  try{const width=Number(localStorage.getItem(panelKey));if(width>=240)resizePanel(width)}catch{}
+  grip.title='Drag to resize · Double-click to reset'
+  grip.ondblclick=()=>{
+   layout.style.removeProperty('--'+side)
+   try{localStorage.removeItem(panelKey)}catch{}
+  }
   if(side==='left')panel.after(grip);else panel.before(grip)
   grip.onpointerdown=e=>{
    const r=layout.getBoundingClientRect()
    grip.setPointerCapture(e.pointerId)
-   grip.onpointermove=ev=>layout.style.setProperty('--'+side,Math.max(240,Math.min(r.width*.32,side==='left'?ev.clientX-r.left:r.right-ev.clientX))+'px')
-   grip.onlostpointercapture=()=>grip.onpointermove=null
+   grip.onpointermove=ev=>resizePanel(Math.max(240,Math.min(r.width*.32,side==='left'?ev.clientX-r.left:r.right-ev.clientX)))
+   grip.onlostpointercapture=()=>{
+    grip.onpointermove=null
+    try{localStorage.setItem(panelKey,String(panel.offsetWidth))}catch{}
+   }
   }
  }
  return followScene

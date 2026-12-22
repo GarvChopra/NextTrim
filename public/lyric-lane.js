@@ -1,3 +1,4 @@
+import {snapTime} from './time-grid.js'
 // Cue positions are absolute song seconds. Only the visible rectangle is clipped.
 export function lyricLane(lane,heading,p,a,scenes,save,toast){
  const bar=document.createElement('div')
@@ -5,12 +6,21 @@ export function lyricLane(lane,heading,p,a,scenes,save,toast){
  bar.hidden=true
  bar.innerHTML=`<input aria-label="Edit lyric line" maxlength="500"><output></output>
  <button data-action="start">Set start</button><button data-action="end">Set end</button>
- <button data-action="undo">Undo</button><button data-action="delete">Delete</button>
+ <button data-action="words" aria-pressed="false">Words</button>
+ <button data-action="undo">Undo</button><button data-action="redo">Redo</button><button data-action="delete">Delete</button>
  <button data-action="done">Done</button>`
  heading.after(bar)
  const field=bar.querySelector('input'),readout=bar.querySelector('output')
  const undo=bar.querySelector('[data-action=undo]')
- let selected=-1,previous,drag
+ const redo=bar.querySelector('[data-action=redo]'),words=bar.querySelector('[data-action=words]')
+ const strip=document.createElement('div')
+ strip.className='wordStrip'
+ strip.hidden=true
+ strip.setAttribute('aria-label','Word timing for selected line')
+ strip.setAttribute('role','group')
+ bar.after(strip)
+ const back=[],forward=[]
+ let selected=-1,latest=p.lines,drag,wordMode=false,activeWord=-1
  const visible=l=>l&&l.end>p.start&&l.start<p.start+p.length
  const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
  function place(el,line){
@@ -18,16 +28,113 @@ export function lyricLane(lane,heading,p,a,scenes,save,toast){
   el.style.left=100*(start-p.start)/p.length+'%'
   el.style.width=100*Math.max(0,Math.min(p.start+p.length,line.end)-start)/p.length+'%'
  }
+ function renderWords(line){
+  const scroll=strip.scrollLeft
+  strip.replaceChildren()
+  activeWord=-1
+  words.setAttribute('aria-pressed',wordMode)
+  strip.hidden=!wordMode||!line
+  if(strip.hidden)return
+  const tokens=[...line.text.matchAll(/\S+/gu)]
+  const span=line.end-line.start
+  const times=tokens.map((_,i)=>line.wordTimes?.[i]??line.start+span*i/tokens.length)
+  const group=document.createElement('div')
+  group.style.minWidth=tokens.length*68+'px'
+  strip.append(group)
+  const note=document.createElement('small')
+  note.textContent='Drag a word to time it. Double-click to edit.'
+  strip.prepend(note)
+  function paint(){
+   for(const [i,item] of [...group.children].entries()){
+    item.style.flexGrow=Math.max(.001,((times[i+1]??line.end)-times[i])/span)
+    item.dataset.start=times[i]
+    item.title=tokens[i][0]+' · '+(times[i]-p.start).toFixed(2)+'s'
+   }
+  }
+  function set(i,t){
+   const gap=Math.min(.02,span/(tokens.length*2))
+   const min=Math.max(p.start,i?times[i-1]+gap:line.start)
+   const max=Math.min(p.start+p.length-.001,(times[i+1]??line.end)-gap)
+   if(max<min)return
+   times[i]=clamp(t,min,max)
+   a.currentTime=times[i]
+   note.textContent=tokens[i][0]+' · '+(times[i]-p.start).toFixed(2)+'s'
+   paint()
+  }
+  function apply(){
+   if(line!==p.lines[selected])return
+   const lines=p.lines.slice()
+   lines[selected]={...line,wordTimes:times.slice()}
+   commit(lines,selected)
+  }
+  for(const [i,token] of tokens.entries()){
+   const button=document.createElement('button')
+   button.textContent=token[0]
+   button.disabled=times[i]>=p.start+p.length||(times[i+1]??line.end)<=p.start
+   button.onclick=()=>{
+    a.pause()
+    a.currentTime=clamp(times[i],p.start,p.start+p.length-.001)
+   }
+   button.ondblclick=()=>{
+    field.focus({preventScroll:true})
+    field.setSelectionRange(token.index,token.index+token[0].length)
+   }
+   button.onkeydown=e=>{
+    if(e.key==='Enter'){e.preventDefault();button.ondblclick();return}
+    if(!['ArrowLeft','ArrowRight'].includes(e.key))return
+    e.preventDefault()
+    a.pause()
+    set(i,times[i]+(e.key==='ArrowRight'?1:-1)/30)
+    apply()
+    strip.querySelectorAll('button')[i]?.focus({preventScroll:true})
+   }
+   button.onpointerdown=e=>{
+    if(e.button!==0||!e.isPrimary)return
+    a.pause()
+    const start=times[i],width=group.offsetWidth
+    button.setPointerCapture(e.pointerId)
+    button.onpointermove=ev=>{
+     const dx=ev.clientX-e.clientX
+     if(Math.abs(dx)<3&&start===times[i])return
+     set(i,snapTime(p,start+dx/width*span,width*p.length/span,[],ev.shiftKey))
+    }
+    button.onpointercancel=()=>{times[i]=start;paint()}
+    button.onlostpointercapture=()=>{
+     button.onpointermove=button.onlostpointercapture=button.onpointercancel=null
+     if(start!==times[i])apply()
+    }
+   }
+   group.append(button)
+  }
+  paint()
+  strip.scrollLeft=scroll
+ }
+ lane.follow=time=>{
+  if(strip.hidden)return
+  const buttons=strip.lastElementChild.children
+  const line=p.lines[selected]
+  if(!line)return
+  let i=time>=line.end?-1:buttons.length-1
+  while(i>=0&&Number(buttons[i].dataset.start)>time)i--
+  if(activeWord===i)return
+  buttons[activeWord]?.removeAttribute('aria-current')
+  buttons[i]?.setAttribute('aria-current','true')
+  activeWord=i
+ }
  function select(index){
+  if(index<0)wordMode=false
   selected=index
   const line=p.lines[index]
-  const deleted=!!previous?.deleted&&!line
+  const deleted=!line&&!!back.at(-1)?.deleted
   heading.hidden=!!line||deleted
   bar.hidden=!line&&!deleted
   field.disabled=!line
   if(deleted){field.value='Line deleted';readout.textContent=''}
   for(const el of bar.querySelectorAll('[data-action=start],[data-action=end],[data-action=delete]'))el.disabled=!line
-  undo.disabled=!previous
+  words.disabled=!line
+  undo.disabled=!back.length
+  redo.disabled=!forward.length
+  renderWords(line)
   if(line){
    field.value=line.text
    readout.textContent=(line.start-p.start).toFixed(2)+' – '+(line.end-p.start).toFixed(2)+'s'
@@ -35,7 +142,11 @@ export function lyricLane(lane,heading,p,a,scenes,save,toast){
   for(const el of lane.children)el.setAttribute('aria-pressed',Number(el.dataset.line)===index)
  }
  function commit(lines,index,remember=true){
-  if(remember)previous={lines:p.lines,index:selected,deleted:index<0}
+  if(remember){
+   back.push({lines:p.lines,index:selected,deleted:index<0})
+   if(back.length>200)back.shift()
+   forward.length=0
+  }
   p.lines=lines
   const stamp=t=>{
    const ms=Math.round(t*1000)
@@ -43,7 +154,7 @@ export function lyricLane(lane,heading,p,a,scenes,save,toast){
   }
   p.original=p.lyrics=lines.map(l=>stamp(l.start)+l.text+'\n'+stamp(l.end)).join('\n')
   p.lyricPermission=false;p.transcriptReviewed=false;p.pack=null;p.copyDraft=null
-  if(previous)previous.after=lines
+  latest=lines
   selected=index
   scenes()
   save(p).catch(()=>toast('Could not save lyrics. Check device storage.'))
@@ -54,13 +165,14 @@ export function lyricLane(lane,heading,p,a,scenes,save,toast){
   if(!text){field.value=line.text;return}
   if(text===line.text)return
   const lines=p.lines.slice()
-  lines[selected]={...line,text,wordTimes:undefined,accents:undefined}
+  const same=text.split(/\s+/u).length===line.text.trim().split(/\s+/u).length
+  lines[selected]=same?{...line,text}:{...line,text,wordTimes:undefined,accents:undefined}
   commit(lines,selected)
  }
  field.onchange=e=>{e.stopPropagation();changeText()}
  field.onkeydown=e=>{
   e.stopPropagation()
-  if(e.key==='Escape'){field.value=p.lines[selected].text;previous=null;select(-1)}
+  if(e.key==='Escape'){field.value=p.lines[selected].text;field.blur();bar.querySelector('[data-action=done]').click()}
   if(e.key==='Enter'&&!e.isComposing){changeText();field.blur()}
  }
  function adjust(index,mode,delta){
@@ -87,10 +199,13 @@ export function lyricLane(lane,heading,p,a,scenes,save,toast){
  bar.onclick=e=>{
   const action=e.target.dataset.action,line=p.lines[selected]
   if(!action)return
-  if(action==='done'){previous=null;return select(-1)}
-  if(action==='undo'&&previous){
-   const {lines,index}=previous
-   previous=null
+  if(action==='done'){back.length=forward.length=0;return select(-1)}
+  if(action==='words'&&line){wordMode=!wordMode;return renderWords(line)}
+  if(action==='undo'||action==='redo'){
+   const [from,to]=action==='undo'?[back,forward]:[forward,back]
+   if(!from.length)return
+   const {lines,index}=from.pop()
+   to.push({lines:p.lines,index:selected,deleted:index<0})
    return commit(lines,index,false)
   }
   if(!line)return
@@ -104,7 +219,7 @@ export function lyricLane(lane,heading,p,a,scenes,save,toast){
  }
  lane.render=()=>{
   drag=null
-  if(previous&&previous.after!==p.lines)previous=null
+  if(latest!==p.lines){latest=p.lines;back.length=forward.length=0;wordMode=false}
   lane.replaceChildren()
   for(const [index,line] of p.lines.entries()){
    if(!visible(line))continue
@@ -136,15 +251,8 @@ export function lyricLane(lane,heading,p,a,scenes,save,toast){
     drag.moved=true
     let delta=dx*p.length/drag.width
     // Keep vocals tied to absolute song time. Shift bypasses the small snap window.
-    if(!e.shiftKey&&drag.mode!=='move'){
-     const edge=line[drag.mode]
-     const target=edge+delta,offset=(p.beatOffset||0)/1000
-     let distance=Math.min(.055,4*p.length/drag.width)
-     for(const beat of p.analysis.beats||[]){
-      const d=Math.abs(beat+offset-target)
-      if(d<distance){distance=d;delta=beat+offset-edge}
-     }
-    }
+    const edge=drag.mode==='end'?line.end:line.start
+    delta=snapTime(p,edge+delta,drag.width,[],e.shiftKey)-edge
     drag.lines=adjust(index,drag.mode,delta)
     const next=drag.lines?.[index]||line
     for(const el of lane.children){

@@ -350,7 +350,7 @@ body:has(.cutDesk) .legal-footer{display:none}
 .edit .projectName{display:flex;align-items:center;gap:5px;min-width:0}
 .edit .projectName input{width:clamp(130px,14vw,270px);font:600 15px/1.25 Arial;color:#fff;background:#1b1c20;padding:7px 9px;margin:0;border:1px solid #ffffff18;min-width:0;border-radius:5px}
 .edit .projectName button{white-space:nowrap;font-size:11px;color:#ffb09b}
-@media(max-width:620px){.edit .projectName{padding-right:75px}.edit .projectName input{width:100%}}
+@media(max-width:620px){.edit .projectName{padding-right:92px}.edit .projectName input{width:100%}}
 
 #watchSample,#addWords{color:#ffad95;background:#ff765018;padding:8px 12px;border-radius:6px;font-size:13px}
 #addWords{width:100%;margin:0 0 12px}
@@ -636,3 +636,66 @@ dialog.lineSheet>form{display:none}
 .timelineZoom{display:flex;gap:4px;align-items:center;margin-left:auto}
 .timelineZoom button{font-size:12px;padding:5px 9px;white-space:nowrap}
 @media(max-width:620px){.timelineZoom button{padding:5px}}
+.edit #timeline .timeRuler{position:relative;height:24px;overflow:hidden;cursor:crosshair;touch-action:pan-y;user-select:none;background:#15161b}
+.timeRuler span{position:absolute;bottom:1px;padding:0 0 3px 5px;border-left:1px solid #ffffff42;font:11px/1.1 monospace;color:#aeaeb8;pointer-events:none}
+.edit #timeline .timeRuler button{position:absolute;top:0;padding:0;width:23px;height:24px;transform:translateX(-50%);color:#ffd27c;background:#15161b;font-size:14px;z-index:1}
+.edit #timeline .timeNeedle{position:absolute;top:18px;bottom:0;z-index:3;background:#ff8965;width:2px;pointer-events:none}
+.timeNeedle::before{content:"";position:absolute;left:-4px;top:-2px;width:10px;height:9px;background:inherit;clip-path:polygon(0 0,100% 0,100% 55%,50% 100%,0 55%)}
+.edit #timeline #track::after,.edit #timeline #lyricLane::after{display:none}
+.edit #timeline #track>div{padding-bottom:12px}
+.edit #timeline #track [data-trim]{position:absolute;right:0;bottom:0;width:min(100%,20px);height:25px;padding:0;background:transparent;cursor:ew-resize;touch-action:none}
+.edit #timeline #track [data-trim]::after{content:"";position:absolute;bottom:1px;right:2px;border:solid #ffc4a6;border-width:0 3px 3px 0;border-radius:0 0 3px 0;width:7px;height:11px}
+.edit #timeline #track [data-trim]:is(:hover,:focus-visible,:active){background:#854832}
+.edit #timeline .trimReadout{position:absolute;top:3px;transform:translateX(-50%);pointer-events:none;background:#ffcaad;color:#211510;font:600 12px monospace;padding:5px;z-index:4;border-radius:5px}
+.edit #timeline #markTime{font:600 12px Arial;color:#ffd491;padding:7px}
+.edit #layers .layerStatus{display:flex;gap:6px}
+.edit #layers .layerStatus button{flex:1;margin:0}
+.edit #layers .layerStatus button[aria-pressed=true]{background:#553329;color:#ffd0bc}
+.layerRows button[data-state]::before{content:attr(data-state);color:#ffcea2}
+.layerRows button:not([data-state=""])::before{margin-right:8px}
+.edit #timeline #lanes button:not([data-state=""]){opacity:.68;cursor:pointer}
+.edit #timeline #lanes button:not([data-state=""]) span::before{content:attr(data-state);color:#ffcea2;margin-right:5px}
+.edit #timeline #track [data-trim]{margin:0}
+.edit #timeline .row button[hidden]{display:none}
+.edit #timeline #split+button{background:#242327;border-radius:7px;padding:9px;font:600 13px Arial}
+.edit #timeline .wordStrip{overflow-x:auto;scrollbar-width:thin;scrollbar-color:#605170 transparent;margin:0 0 5px}
+.edit #timeline .wordStrip small{position:sticky;left:0;display:block;letter-spacing:0;color:#c5bad6;font:12px/1.6 Arial}
+.edit #timeline .wordStrip>div{display:flex;gap:2px}
+.edit #timeline .wordStrip button{min-width:44px;flex:1 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:10px 5px;cursor:ew-resize;touch-action:pan-y;background:#3d3155;color:#e8deff;border-left:2px solid #9275bc}
+.edit #timeline .wordStrip button[aria-current],.edit #timeline .cueEdit [aria-pressed=true]{background:#d8bbff;color:#231335}
+.edit #timeline .wordStrip button:disabled{opacity:.4;cursor:default}
+@media(max-width:620px){.edit #timeline #markTime{font-size:11px;padding:6px}.edit #timeline .timeRuler{height:28px}}
+@media(max-width:950px){
+ .edit .editor.cutDesk #timeline{grid-column:1/-1;grid-row:2;min-width:0}
+ .edit .editor.cutDesk #timeline .bar:not([hidden]){position:static;display:flex}
+ .edit .editor.cutDesk #timeline .row{display:flex}
+}
+@media(max-width:620px){
+ .edit .editor.cutDesk .panelSwitch{grid-row:3}
+ .edit .editor.cutDesk.mixFirst>:last-child{grid-row:4}
+ .edit .editor.cutDesk .stage:not(:fullscreen){height:clamp(255px,39dvh,420px)}
+ .edit .editor.cutDesk .stage .viewerHead{flex-wrap:nowrap;min-width:0;gap:5px}
+ .edit .editor.cutDesk .stage #sceneLabel{min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ .edit .viewerHead :is(#changeTrack,#studioLyrics){white-space:nowrap;flex:none}
+ .edit #timeline #lyricLane span,.edit #timeline #lanes button span{font-size:12px}
+ .edit #timeline .wordStrip button{padding:10px 2px;font-size:12px}
+ .edit #timeline .wordStrip small{font-size:11px}
+ .edit #timeline .cueEdit input{flex-basis:calc(100% - 114px)}
+ .edit #timeline .cueEdit button{font-size:11px}
+ .edit #timeline .cueEdit:not([hidden]){display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+ .edit #timeline .cueEdit input{grid-column:1/6;width:100%}
+ .edit #timeline .cueEdit output{grid-column:6/-1;text-align:right}
+ .edit #timeline .cueEdit button{min-width:0;white-space:normal;padding:5px 1px}
+ .edit #timeline .bar #editScene,.edit #timeline .bar #split{padding:7px}
+ .edit .editor.cutDesk #timeline .bar .row{order:2}
+ .edit #timeline .bar #clock{display:none}
+ .edit #timeline .bar #credits{margin-right:auto}
+ .edit #timeline .bar:has(.sceneTools:not([hidden])) #editScene{display:none}
+ .edit #timeline .sceneTools{flex:1}
+ .edit #timeline .sceneTools button{padding:7px 4px}
+ .edit #timeline .cueEdit output{font-size:10px}
+}
+@media(min-width:951px){
+ .edit #timeline #lanes{max-height:13dvh;overflow:auto;scrollbar-width:thin}
+ .edit #timeline:has(.cueEdit:not([hidden])){max-height:44dvh}
+}
