@@ -37,7 +37,7 @@ Object.assign(process.env,{PROMOCUT_PORT:'4495',RAZORPAY_MODE:'off',SMTP_URL:'',
  await p.selectOption('#duration','20')
  await p.locator('#startAt').evaluate(s=>{s.value=5;s.dispatchEvent(new Event('input'))})
  await p.click('#audition')
- await p.waitForFunction(()=>document.querySelector('.songSetup audio').currentTime>5.1)
+ await p.waitForFunction(()=>document.querySelector('#sourcePreview').currentTime>5.1)
  await p.click('#audition')
  await shot('Song-section')
  await p.setViewportSize({width:390,height:844})

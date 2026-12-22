@@ -235,6 +235,15 @@ function browserTranscript(samples,language,signal,notice,wordTiming){
 
 // Keep recent word timings with their source file for this editing session.
 const wordResults=new WeakMap()
+let decodedSong
+function decodeSong(song){
+ if(decodedSong?.file===song)return decodedSong.promise
+ const context=new OfflineAudioContext(1,1,16000)
+ const promise=song.arrayBuffer().then(bytes=>context.decodeAudioData(bytes))
+ decodedSong={file:song,promise}
+ promise.catch(()=>{if(decodedSong?.promise===promise)decodedSong=null})
+ return promise
+}
 export async function transcribe(p,signal,language,notice,clip=false,wordTiming=false,cloud=false){
  const song=p.song
  const start=clip?p.start:0,length=clip?p.length:p.analysis.duration
@@ -242,8 +251,8 @@ export async function transcribe(p,signal,language,notice,clip=false,wordTiming=
  signal.throwIfAborted()
  const run=async()=>{
   if(length>300)throw Error('Local transcription supports up to five minutes. Import LRC for longer songs.')
-  const ctx=new OfflineAudioContext(1,1,16000)
-  const buffer=await ctx.decodeAudioData(await song.arrayBuffer())
+  notice('Preparing audio…')
+  const buffer=await decodeSong(song)
   signal.throwIfAborted()
   const first=Math.round(start*16000),count=Math.min(buffer.length-first,Math.round(length*16000))
   if(count<1)throw Error('Select a clip within the track.')
@@ -272,6 +281,7 @@ export async function transcribe(p,signal,language,notice,clip=false,wordTiming=
     if(!response.ok)throw Error('Fast captions unavailable. Retry or uncheck Fast captions to use this device.')
     data=await response.json()
    }else data=await browserTranscript(samples,language,signal,notice,wordTiming)
+   notice('Formatting captions…')
    const hint=captionMode(language,data.language,data.chunks.map(chunk=>chunk.text).join(' '))
    const chunks=data.chunks.map(chunk=>({...chunk,text:captionText(chunk.text,hint)}))
    if(data.wordTiming)return {words:chunks,hint}
@@ -284,7 +294,14 @@ export async function transcribe(p,signal,language,notice,clip=false,wordTiming=
   }
   const res=await fetch('/local-transcript?language='+speechCode(language),{method:'POST',body:pcm,signal})
   if(!res.ok)throw Error('Local speech recognition is unavailable or busy. Import LRC or enter lyrics manually.')
-  const {text,language:hint}=await res.json()
+  const response=await res.json()
+  const {text,language:hint}=response
+  if(response.words){
+   const mode=captionMode(language,hint,response.words.map(w=>w.text).join(' '))
+   const format=chunk=>({...chunk,text:captionText(chunk.text,mode)})
+   if(wordTiming)return {words:response.words.map(format),hint:mode}
+   return result(timedTranscript(response.segments.map(format),count/16000),mode)
+  }
   const mode=captionMode(language,hint,text)
   return result(captionText(text,mode),mode)
  }

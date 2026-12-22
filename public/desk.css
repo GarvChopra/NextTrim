@@ -727,3 +727,108 @@ dialog.lineSheet>form{display:none}
  .edit #timeline #lanes{max-height:13dvh;overflow:auto;scrollbar-width:thin}
  .edit #timeline:has(.cueEdit:not([hidden])){max-height:44dvh}
 }
+
+.reviewHead,.reviewHistory,.captionControls{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.reviewHead{justify-content:space-between}.reviewLines{max-height:36vh;overflow:auto}.reviewLines>div{padding:8px 0;border-bottom:1px solid #ffffff1a}.reviewLines small{display:block;color:#c4b5ad}.reviewLines button{background:transparent;color:inherit;padding:5px 3px}.reviewLines button:focus,.reviewLines button:hover{background:#53352f}.reviewWord{margin:12px 0}.reviewWord input{width:100%}.reviewHistory,.captionControls{margin-top:14px}.captionControls label{flex:1 1 85px;min-width:0}.captionControls select{width:100%}
+
+.reviewLines .uncertainWord{text-decoration:underline dotted #ffc76e;text-underline-offset:4px}
+.songSetup #sourcePreview:not([hidden]){
+ display:block;
+ width:100%;
+ max-height:clamp(240px,45dvh,520px);
+ object-fit:contain;
+ border-radius:12px;
+ background:#08080a;
+ margin:12px auto;
+}
+@media (max-width:600px){
+ .songSetup #sourcePreview:not([hidden]){max-height:36dvh}
+}
+
+/* Quick Create */
+.page.create.songSetup:has(.quickLayout){
+ max-width:1120px;
+ padding:clamp(22px,4vw,48px) clamp(16px,4vw,48px);
+}
+.songSetup:has(.quickLayout) h2{font-size:clamp(36px,4vw,52px);letter-spacing:-.045em}
+.songSetup:has(.quickLayout) .lede{color:#c8c4c1;line-height:1.5;margin-bottom:18px}
+.songSetup .voiceMode{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 22px}
+.songSetup .voiceMode button{
+ display:grid;gap:5px;text-align:left;background:#171719;border:1px solid #38383c;
+ border-radius:12px;padding:15px 18px;color:#f7efe9;min-width:0;
+}
+.songSetup .voiceMode button[aria-pressed=true]{background:#291c19;border-color:#ff7759;color:#fff4ee}
+.voiceMode b{font-size:16px;line-height:1.45}
+.voiceMode em{font:600 11px/1.2 system-ui;color:#ffac91;padding-left:5px}
+.voiceMode span{font-size:13px;font-weight:400;color:#c5bfbb}
+.quickLayout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.quickMedia,.quickSettings{min-width:0}
+.quickMedia #drop:not(.ready){min-height:300px;gap:16px;padding:22px;text-align:center}
+.quickMedia #drop.ready{min-height:48px;padding:6px}
+.quickMedia #drop:focus-within,.voiceMode button:focus-visible{outline:2px solid #ff987b;outline-offset:3px}
+.quickMedia #drop>span:last-child{font-size:13px;color:#b3afad}
+.quickMedia #info:not(:empty){margin:10px 0}
+.quickSettings{display:flex;flex-direction:column;gap:16px}
+.quickSettings .songNames:not([hidden]){display:grid;grid-template-columns:1fr;order:-1;margin:0;gap:14px}
+.quickSettings .sceneUploads,.quickSettings label,.quickSettings .songActions{margin:0}
+.quickSettings .sceneUploads:has(#clipList:empty) #clipList,.quickSettings #buildStatus:empty{display:none}
+.quickSettings #quick{width:100%;margin:0}
+.quickSettings .songActions{flex-wrap:wrap}
+.quickSettings #voiceScript:not([hidden]){display:grid;gap:12px}
+.quickSettings #voiceScript details{border-top:1px solid #343436;padding:12px 0 0}
+.quickSettings #voiceScript summary{font-size:14px;cursor:pointer}
+.quickSettings #voiceScript details label{display:block;margin-top:12px}
+.quickSettings #voiceScript small{font-size:13px;line-height:1.5;letter-spacing:normal;color:#bbb}
+.quickSettings #voiceScript textarea{resize:vertical;min-height:80px}
+.quickSettings #buildStatus{font-size:14px;line-height:1.45;color:#ffb49d}
+.quickSettings #clipList>div{min-width:0}
+@media(max-width:760px){
+ .quickLayout{grid-template-columns:minmax(0,1fr);gap:18px}
+ .songSetup .voiceMode button{padding:12px 10px;align-content:start}
+ .voiceMode b{font-size:14px}
+ .voiceMode em{display:block;padding:2px 0}
+ .voiceMode span{font-size:12px;line-height:1.4}
+ .quickMedia #drop:not(.ready){min-height:184px;gap:12px}
+ .quickMedia .cutHeader{flex-wrap:wrap}
+ .quickSettings #clipList button{min-height:40px}
+}
+.quickMedia #drop.ready:has(+ #info:not(:empty)) .choose{font-size:14px}
+.quickMedia #drop.ready:has(+ #info:not(:empty)) .choose:before{content:none}
+.page.create.songSetup:has(.quickLayout){display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px 20px}
+.songSetup:has(.quickLayout) h2{margin:0;font-size:clamp(32px,4vw,46px)}
+.songSetup:has(.quickLayout) .lede{grid-column:1/-1;margin:0 0 10px;font-size:15px}
+.songSetup .voiceMode{grid-column:2;grid-row:1;display:flex;background:#19191b;border:1px solid #ffffff1a;padding:4px;border-radius:30px;gap:2px;margin:0}
+.songSetup .voiceMode button{background:transparent;border:0;border-radius:24px;padding:10px 18px;text-align:center;color:#c5bfbb}
+.songSetup .voiceMode button[aria-pressed=true]{background:#f8e9dd;color:#21150f}
+.voiceMode button[aria-pressed=true] em{color:#923c22}
+.voiceMode button b{font-size:14px}
+.voiceMode button em{display:inline;font-weight:600}
+.quickLayout{grid-column:1/-1;gap:0;border:1px solid #ffffff1c;background:#141416;border-radius:18px;overflow:hidden;grid-template-columns:minmax(0,1.2fr) minmax(355px,1fr)}
+.quickMedia,.quickSettings{padding:clamp(18px,2.4vw,30px)}
+.quickMedia{background:#101012;min-width:0}
+.quickMedia #drop:not(.ready){min-height:238px;border-radius:12px;margin-bottom:16px}
+.quickMedia .sceneUploads{margin:14px 0 0}
+.quickMedia .sceneUploads label{margin:0;font-size:14px}
+.quickMedia .sceneUploads input{margin:8px 0 0}
+.quickSettings{border-left:1px solid #ffffff14;align-self:stretch}
+.quickSettings .songActions{margin-top:auto}
+.quickSettings #voiceScript:not([hidden]){gap:18px}
+.quickSettings h3{margin:0;font-size:22px;letter-spacing:-.025em}
+.captionModes{display:flex;gap:4px;border-bottom:1px solid #ffffff21}
+.captionModes button{flex:1;background:transparent;padding:10px 2px 12px;color:#b7b4b3;font-size:13px;line-height:1.35;border-radius:0;border-bottom:2px solid transparent}
+.captionModes button[aria-pressed=true]{color:#ff977b;border-color:#ff6848}
+.quickSettings #autoFields>label,.quickSettings #scriptFields label{display:block;font-size:14px}
+.quickSettings #autoFields>label+small{display:block;margin-top:6px}
+.quickSettings #autoFields>label:not(:first-child){margin-top:18px}
+.quickSettings #scriptFields textarea{min-height:170px;font-size:16px;line-height:1.55}
+.quickSettings #voiceScript [hidden]{display:none}
+@media(max-width:760px){
+ .page.create.songSetup:has(.quickLayout){grid-template-columns:minmax(0,1fr)}
+ .songSetup .voiceMode{grid-column:1;grid-row:2}
+ .songSetup .voiceMode button{flex:1;padding:10px 4px}
+ .quickLayout{grid-template-columns:minmax(0,1fr)}
+ .quickSettings{border-left:none;border-top:1px solid #ffffff14}
+ .quickMedia #drop:not(.ready){min-height:170px}
+ .captionModes button{font-size:12px}
+}
+.quickSettings #omitCaption{display:flex;align-items:center;gap:9px;width:fit-content;cursor:pointer;font-size:14px}
+.quickSettings #omitCaption input{width:17px;height:17px;margin:0;accent-color:#ff6949}
