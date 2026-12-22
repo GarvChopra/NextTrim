@@ -48,6 +48,8 @@ test('browser word and segment captions and local fallback keep the chosen scrip
  }
  const words=await narration(p,'','auto',signal,notice)
  assert.deepEqual(words.lines,[{start:4,end:6,text:'aaj hum record',wordTimes:[4,4.8,5.5]}])
+ assert.deepEqual((await narration(p,'','auto',signal,notice)).lines,words.lines)
+ assert.deepEqual(modes,['auto'],'same file and excerpt reuse the completed word timings')
  const segment=async mode=>(await transcribe(p,signal,mode,notice,true)).text
  assert.equal(parse(await segment('hinglish'),12)[0].text,'aaj')
  assert.equal(parse(await segment('hi'),12)[0].text,'आज')

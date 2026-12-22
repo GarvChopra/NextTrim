@@ -84,6 +84,49 @@ const voiceBin=process.env.NEXTTRIM_WHISPER_BIN
 const voiceModel=process.env.NEXTTRIM_WHISPER_MODEL
 const voiceReady=!renderHost&&!!voiceBin&&!!voiceModel&&existsSync(voiceBin)&&existsSync(voiceModel)
 let listening=false
+function wavHeader(pcm){
+  const wav=Buffer.alloc(44)
+  wav.write('RIFF');wav.writeUInt32LE(pcm.length+36,4);wav.write('WAVEfmt ',8)
+  wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22)
+  wav.writeUInt32LE(16000,24);wav.writeUInt32LE(32000,28)
+  wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34)
+  wav.write('data',36);wav.writeUInt32LE(pcm.length,40)
+  return wav
+}
+const fastCaptions=()=>process.env.NEXTTRIM_FAST_CAPTIONS==='1'&&process.env.FREE_ACCOUNT_CONFIRMED==='true'&&process.env.FREE_ONLY==='true'&&!!process.env.GROQ_API_KEY
+let cloudJobs=0
+async function cloudTranscript(req,res,q){
+ requireOK(fastCaptions(),'Fast captions unavailable. Use on-device extraction.',503)
+ requireOK(req.headers['x-caption-consent']==='groq','Consent required.')
+ const language=q.get('language'),words=q.get('timing')==='word'
+ requireOK(['auto','hi','en'].includes(language),'Invalid speech language.')
+ requireOK(cloudJobs<3,'Fast captions busy. Retry shortly.',429)
+ limit('speech:'+client(req),6,60000)
+ limit('speech-total',60,3600000)
+ const controller=new AbortController()
+ const abort=()=>controller.abort()
+ res.once('close',abort)
+ cloudJobs++
+ try{
+  const pcm=await body(req,16000*2*300)
+  requireOK(pcm.length>=320&&pcm.length%2===0,'Invalid clip.')
+  const form=new FormData()
+  form.set('file',new Blob([wavHeader(pcm),pcm],{type:'audio/wav'}),'clip.wav')
+  form.set('model','whisper-large-v3-turbo')
+  form.set('response_format','verbose_json')
+  form.append('timestamp_granularities[]',words?'word':'segment')
+  if(language!=='auto')form.set('language',language)
+  const response=await fetch('https://api.groq.com/openai/v1/audio/transcriptions',{
+   method:'POST',headers:{Authorization:'Bearer '+process.env.GROQ_API_KEY},body:form,
+   signal:AbortSignal.any([controller.signal,AbortSignal.timeout(90000)])
+  })
+  requireOK(response.ok,'Fast transcription unavailable. Retry or use on-device extraction.',response.status===429?429:503)
+  const result=await response.json(),duration=pcm.length/32000
+  const chunks=(words?result.words:result.segments)?.filter(row=>Number.isFinite(row.start)&&Number.isFinite(row.end)&&row.start>=0&&row.start<duration&&row.end>row.start&&typeof (words?row.word:row.text)==='string')
+   .map(row=>({text:words?row.word:row.text,timestamp:[row.start,Math.min(duration,row.end)]}))||[]
+  return {chunks,wordTiming:words,language:/^(hi|hindi)$/i.test(result.language)?'hi':result.language}
+ }finally{cloudJobs--;res.off('close',abort)}
+}
 async function localTranscript(req,res,language='auto'){
  requireOK(['auto','en','hi'].includes(language),'Invalid speech language.',400)
  requireOK(voiceReady&&req.session&&req.socket.remoteAddress==='127.0.0.1','Local transcription disabled.',404)
@@ -102,13 +145,7 @@ async function localTranscript(req,res,language='auto'){
   if(peak<100)return {text:''}
   dir=await mkdtemp(join(tmpdir(),'nexttrim-speech-'))
   const file=join(dir,'voice.wav'),out=join(dir,'result')
-  const wav=Buffer.alloc(44)
-  wav.write('RIFF');wav.writeUInt32LE(pcm.length+36,4);wav.write('WAVEfmt ',8)
-  wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22)
-  wav.writeUInt32LE(16000,24);wav.writeUInt32LE(32000,28)
-  wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34)
-  wav.write('data',36);wav.writeUInt32LE(pcm.length,40)
-  await writeFile(file,Buffer.concat([wav,pcm]),{mode:0o600})
+  await writeFile(file,Buffer.concat([wavHeader(pcm),pcm]),{mode:0o600})
   await promisify(execFile)(voiceBin,['-m',voiceModel,'-l',language,'-ng','-t','3','-ojf','-of',out,'-f',file],
     {timeout:300000,windowsHide:true,signal:controller.signal,maxBuffer:2097152})
   const raw=JSON.parse(await readFile(out+'.json','utf8'))
@@ -379,13 +416,13 @@ http.createServer(async(req,res)=>{
     }
     if(path==='/account'||path.startsWith('/account/')||['/queue','/begin','/frame','/finish','/cancel','/recover'].includes(path)){
       req.user=await ledger.lookup(req)
-      if(path==='/account'&&req.method==='GET')return res.end(JSON.stringify({...await ledger.status(req.user,true),maxSeconds:maxLength}))
+      if(path==='/account'&&req.method==='GET')return res.end(JSON.stringify({...await ledger.status(req.user,true),fastCaptions:fastCaptions(),maxSeconds:maxLength}))
       if(path==='/account/admin'&&req.method==='GET')return res.end(JSON.stringify({...await ledger.admin(req.user),running:jobs.size,waiting:waiting.size}))
       requireOK(req.user,'Sign in to export.',401)
       if(path==='/account/payments'&&req.method==='GET')return res.end(JSON.stringify(await ledger.payment.history(req.user)))
 
     }
-    if(path==='/local-transcript'||path==='/ai'||path==='/idea'){
+    if(path==='/fast-transcript'||path==='/local-transcript'||path==='/ai'||path==='/idea'){
       res.setHeader('Cache-Control','private, no-store')
       await requireCreatorAI(req)
     }
@@ -418,6 +455,9 @@ http.createServer(async(req,res)=>{
       const file=await ledger.recovery(req.user,q.get('id'))
       res.setHeader('Content-Type','video/mp4')
       return await pipeline(createReadStream(file),res)
+    }else if(path==='/fast-transcript'){
+      requireOK(req.headers.origin===origin,'Same-origin requests only.',403)
+      result=await cloudTranscript(req,res,q)
     }else if(path==='/local-transcript')result=await localTranscript(req,res,q.get('language')??'auto')
     else if(path==='/queue')result=await queue(req,q)
     else if(path==='/begin')result=await begin(req,q)

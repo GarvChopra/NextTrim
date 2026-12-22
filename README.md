@@ -119,6 +119,10 @@ On upload, music-metadata reads tags in a browser worker. Embedded lyrics take p
 
 Use **Find lyrics** to search by title and artist. If there is no match, use **Extract lyrics from audio**. Voiceover and speech extraction default to **Auto**. The browser checks up to the first 30 seconds of the selected audio for English or Hindi. Hindi speech appears in Roman letters (Hinglish). Choose **Hinglish**, **Hindi** (Devanagari), or **English** to override detection before extracting again. This changes transcription and script, without translating the speech. Previously saved captions stay unchanged until replaced. Mixed speech, names and Roman spelling may need corrections.
 
+In Studio, closing the lyric sheet leaves extraction running in the open tab. Reopen Lyrics to review the result or stop an active extraction. On-device extraction reuses the speech model for up to 90 seconds between requests.
+
+Optional hosted captions use the existing Groq integration. Set `NEXTTRIM_FAST_CAPTIONS=1` with `GROQ_API_KEY`, `FREE_ONLY=true` and `FREE_ACCOUNT_CONFIRMED=true` for a confirmed free account. Users must select **Fast captions · Send selected audio to Groq** before extraction. Only the selected audio (up to five minutes) is sent through the server, as mono 16 kHz WAV. Provider availability and quota apply.
+
 The browser loads Transformers.js and multilingual Whisper on demand and processes up to five minutes on device. First use requires internet access for Whisper Small (around 250 MB) or Whisper Base for manual English (around 77 MB). Recognition can miss or mishear singing. Review each timed line and confirm permission before export. On localhost, a configured whisper.cpp CLI and multilingual model take precedence and respect the selected speech language. Set `NEXTTRIM_WHISPER_BIN` and `NEXTTRIM_WHISPER_MODEL` to their absolute paths to use that option.
 
 ### NextTrim AI

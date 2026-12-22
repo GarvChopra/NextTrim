@@ -71,3 +71,5 @@ export function captionText(text,mode){
   .replace(/[\u0900-\u0963\u0971-\u097f]+/gu,romanWord)
   .replace(/[०-९]/gu,n=>String(n.charCodeAt(0)-0x966)).replace(/[।॥]/gu,'.')
 }
+
+export const isTranscript=source=>source==='Local transcript'||source==='Groq transcript'

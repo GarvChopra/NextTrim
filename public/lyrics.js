@@ -1,4 +1,4 @@
-import {captionMode,captionText,speechCode} from './caption-language.js'
+import {captionMode,captionText,speechCode,isTranscript} from './caption-language.js'
 import {ask} from './decision.js'
 const stamp=/\[(\d{1,3}):([0-5]?\d(?:[.:]\d{1,3})?)\]/g
 const wordStamp=/<(\d{1,3}):([0-5]?\d(?:\.\d{1,3})?)>/g
@@ -194,11 +194,32 @@ export function timedTranscript(chunks,duration){
  return lines.join('\n')
 }
 
+// Reuse one idle model for nearby edits. Active requests own separate workers.
+let idleSpeech=null
+function retireSpeech(){
+ if(!idleSpeech)return
+ clearTimeout(idleSpeech.timer)
+ idleSpeech.worker.terminate()
+ idleSpeech=null
+}
 function browserTranscript(samples,language,signal,notice,wordTiming){
  signal.throwIfAborted()
  return new Promise((resolve,reject)=>{
-  const worker=new Worker('/voice-worker.js',{type:'module'})
-  const finish=(fn,value)=>{worker.terminate();signal.removeEventListener('abort',stop);fn(value)}
+  const model=language==='en'?'base':'small'
+  const warm=idleSpeech?.model===model
+  const worker=warm?idleSpeech.worker:new Worker('/voice-worker.js',{type:'module'})
+  if(warm){clearTimeout(idleSpeech.timer);idleSpeech=null}
+  const finish=(fn,value)=>{
+   signal.removeEventListener('abort',stop)
+   worker.onmessage=worker.onerror=null
+   if(fn===resolve){
+    retireSpeech()
+    const timer=setTimeout(retireSpeech,90000)
+    timer.unref?.()
+    idleSpeech={model,worker,timer}
+   }else worker.terminate()
+   fn(value)
+  }
   const stop=()=>finish(reject,signal.reason)
   signal.addEventListener('abort',stop,{once:true})
   worker.onerror=()=>finish(reject,Error('Speech recognition could not start. Retry in a recent browser or paste lyrics.'))
@@ -207,15 +228,17 @@ function browserTranscript(samples,language,signal,notice,wordTiming){
    if(data.error)return finish(reject,Error(data.error))
    finish(resolve,data)
   }
-  notice('Loading speech model · '+(language==='en'?'77':'250')+' MB on first use…')
+  notice(warm?'Preparing speech recognition…':'Loading speech model · '+(language==='en'?'77':'250')+' MB on first use…')
   worker.postMessage({samples,language:speechCode(language),wordTiming},[samples.buffer])
  })
 }
 
-export async function transcribe(p,signal,language,notice,clip=false,wordTiming=false){
+// Keep recent word timings with their source file for this editing session.
+const wordResults=new WeakMap()
+export async function transcribe(p,signal,language,notice,clip=false,wordTiming=false,cloud=false){
  const song=p.song
  const start=clip?p.start:0,length=clip?p.length:p.analysis.duration
- const local=['localhost','127.0.0.1'].includes(location.hostname)&&await fetch('/local-transcript',{signal}).then(r=>r.ok?r.json():null).then(data=>data?.ready).catch(()=>false)
+ const local=!cloud&&['localhost','127.0.0.1'].includes(location.hostname)&&await fetch('/local-transcript',{signal}).then(r=>r.ok?r.json():null).then(data=>data?.ready).catch(()=>false)
  signal.throwIfAborted()
  const run=async()=>{
   if(length>300)throw Error('Local transcription supports up to five minutes. Import LRC for longer songs.')
@@ -231,7 +254,7 @@ export async function transcribe(p,signal,language,notice,clip=false,wordTiming=
     text=text.replace(stamp,(raw,m,s)=>format(rounded(start+Number(m)*60+Number(s.replace(':','.')))))
     text+='\n'+format(rounded(start+length))
    }
-   return {text,source:'Local transcript',hint}
+   return {text,source:cloud?'Groq transcript':'Local transcript',hint}
   }
   if(!local){
    const samples=new Float32Array(count)
@@ -240,7 +263,15 @@ export async function transcribe(p,signal,language,notice,clip=false,wordTiming=
     for(let i=0;i<samples.length;i++)samples[i]+=data[i]/buffer.numberOfChannels
    }
    if(!samples.some(x=>Math.abs(x)>.003))return null
-   const data=await browserTranscript(samples,language,signal,notice,wordTiming)
+   let data
+   if(cloud){
+    notice('Transcribing selected audio with Groq…')
+    const pcm=Int16Array.from(samples,s=>Math.round(Math.max(-1,Math.min(1,s))*32767))
+    const url='/fast-transcript?language='+speechCode(language)+'&timing='+(wordTiming?'word':'segment')
+    const response=await fetch(url,{method:'POST',body:pcm,headers:{'X-Caption-Consent':'groq'},signal})
+    if(!response.ok)throw Error('Fast captions unavailable. Retry or uncheck Fast captions to use this device.')
+    data=await response.json()
+   }else data=await browserTranscript(samples,language,signal,notice,wordTiming)
    const hint=captionMode(language,data.language,data.chunks.map(chunk=>chunk.text).join(' '))
    const chunks=data.chunks.map(chunk=>({...chunk,text:captionText(chunk.text,hint)}))
    if(data.wordTiming)return {words:chunks,hint}
@@ -257,8 +288,20 @@ export async function transcribe(p,signal,language,notice,clip=false,wordTiming=
   const mode=captionMode(language,hint,text)
   return result(captionText(text,mode),mode)
  }
- if(wordTiming)return run()
- return p.audioId?cached([local?'voice4':'browser3',language,p.audioId,clip,start,length].join('.'),run):run()
+ if(wordTiming){
+  const key=JSON.stringify([cloud,local,language,start,length])
+  let recent=wordResults.get(song)
+  if(!recent){recent=new Map();wordResults.set(song,recent)}
+  if(recent.has(key))return recent.get(key)
+  const value=await run()
+  signal.throwIfAborted()
+  if(value){
+   if(recent.size>=8)recent.delete(recent.keys().next().value)
+   recent.set(key,value)
+  }
+  return value
+ }
+ return p.audioId?cached([cloud?'groq1':local?'voice4':'browser3',language,p.audioId,clip,start,length].join('.'),run):run()
 }
 
 export function lyricsUI(p,root){
@@ -273,9 +316,9 @@ export function lyricsUI(p,root){
  function display(){
   $('rightsRow').hidden=!box.value.trim()||(!p.lyricSource&&p.demo)
   rights.checked=!!p.lyricPermission
-  $('reviewRow').hidden=p.lyricSource!=='Local transcript'
+  $('reviewRow').hidden=!isTranscript(p.lyricSource)
   review.checked=!!p.transcriptReviewed
-  if(p.lyricSource)status.textContent=p.lyricSource+' · '+(box.value.match(stamp)?'Synced lines':'Estimated line timing')+(p.lyricSource==='Local transcript'?' · Uncertain. Check every line.':'')
+  if(p.lyricSource)status.textContent=p.lyricSource+' · '+(box.value.match(stamp)?'Synced lines':'Estimated line timing')+(isTranscript(p.lyricSource)?' · Uncertain. Check every line.':'')
  }
  function install(item){
   p.lyricSource=item.source;p.lyricRecord=item.record
@@ -301,7 +344,7 @@ export function lyricsUI(p,root){
   $('voiceLanguage').disabled=$('findLyrics').disabled=$('voiceLyrics').disabled=true
   status.textContent=voice?'Transcribing on this computer…':'Looking for matching lyrics…'
   try{
-   const item=voice?await transcribe(p,request.signal,$('voiceLanguage').value,message=>{if(token===revision)status.textContent=message}):await lookup({...p,duration:p.analysis.duration},request.signal)
+   const item=voice?await transcribe(p,request.signal,$('voiceLanguage').value,message=>{if(token===revision)status.textContent=message},false,false,!!root.querySelector('[data-fast-captions]')?.checked):await lookup({...p,duration:p.analysis.duration},request.signal)
    if(token!==revision||!root.isConnected)return
    if(item)install(item)
    else status.textContent=voice?'No reliable words detected. Enter lyrics manually.':'No match found. Choose Extract lyrics from audio to use your uploaded song.'

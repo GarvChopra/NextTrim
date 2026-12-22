@@ -4,7 +4,7 @@ import {footage} from './cut-track.js'
 
 // Keep supplied timestamps. Plain narration is grouped into short phrases
 // and distributed by word count across the selected excerpt.
-export async function narration(project,script,language,signal,notice){
+export async function narration(project,script,language,signal,notice,cloud=false){
  const {start,length}=project
  let lines,source,text,hint
  if(script){
@@ -17,9 +17,9 @@ export async function narration(project,script,language,signal,notice){
   source='Your draft'
   text=lines.map(line=>line.text).join('\n')
  }else{
-  const result=await transcribe(project,signal,language,notice,true,true)
+  const result=await transcribe(project,signal,language,notice,true,true,cloud)
   hint=result?.hint
-  source='Local transcript'
+  source=cloud?'Groq transcript':'Local transcript'
   if(result?.words){
    lines=[]
    let phrase=[]

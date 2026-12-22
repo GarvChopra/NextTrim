@@ -65,12 +65,26 @@ process.env.PROMOCUT_PORT='4491'
  await p.locator('#songMatches button').first().click()
  assert.match(await p.inputValue('.lyricSheet textarea'),/Test cue/)
  await p.fill('.lyricSheet textarea','')
- await p.route('**/voice-worker.js',r=>r.fulfill({contentType:'application/javascript',body:"self.onmessage=e=>postMessage({language:'hi',chunks:[{text:e.data.language+' sample '+e.data.samples.length+' आज हम edit करेंगे',timestamp:[1,4]}]})"}))
+ let workers=0
+ await p.route('**/voice-worker.js',r=>{workers++;return r.fulfill({contentType:'application/javascript',body:"self.onmessage=e=>setTimeout(()=>postMessage({language:'hi',chunks:[{text:e.data.language+' sample '+e.data.samples.length+' आज हम edit करेंगे',timestamp:[1,4]}]}),700)"} )})
+ await p.click('#extractClip')
+ await p.click('.lyricSheet form button')
+ await p.click('#studioLyrics')
+ await p.click('#stopSearch')
+ assert.equal(await p.innerText('.lyricSheet [role=status]'),'Stopped.')
+ assert.equal(await p.inputValue('.lyricSheet textarea'),'')
  assert.equal(await p.inputValue('#clipLanguage'),'auto')
  for(const mode of ['auto','hinglish','en']){
   await p.selectOption('#clipLanguage',mode)
+  const before=workers
   await p.click('#extractClip')
+  if(mode==='auto'||mode==='hinglish'){
+   await p.click('.lyricSheet form button')
+   if(mode==='hinglish')await p.waitForFunction(()=>document.querySelector('aside')?.textContent.includes('Captions ready'))
+   await p.click('#studioLyrics')
+  }
   await p.waitForSelector('#stopSearch',{state:'hidden'})
+  assert.equal(workers,mode==='hinglish'?before:before+1)
   const text=await p.inputValue('.lyricSheet textarea')
   const code=mode==='hinglish'?'hi':mode
   assert(text.startsWith('[0:6.000]'+code+' sample 240000 '))

@@ -432,7 +432,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   }catch{box.close();toast('Demo unavailable. Try again later.')}
  }
  function addWords(patch={}){
-  studioLyrics(p,popup,()=>setMix({...patch,format:'Lyric'}))
+  studioLyrics(p,popup,()=>setMix({...patch,format:'Lyric'}),message=>{if(root.isConnected)toast(message)})
  }
  const choices=[
   ['style','Style',['Cinematic','Anime Cinematic','Dreamy','Vintage film','Futuristic','Energetic','Minimal editorial']],
