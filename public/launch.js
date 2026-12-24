@@ -12,7 +12,7 @@ if(['#showcase','#templates','#about','#contact'].includes(location.hash))$(loca
 const tools=all('#about button'), stage=$('.ntStage img')
 function show(i){
  tools.forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
- stage.src=stage.parentElement.href='/launch/'+['Text','Effects','Layers','Music'][i]+'.webp'
+ stage.src='/launch/'+['Text','Effects','Layers','Music'][i]+'.webp'
  $('#hint').textContent=['Time each line against the waveform.','Fine-tune camera motion and transitions.','Stack footage, images and text.','Set the in point for your soundtrack.'][i]
 }
 tools.forEach((b,i)=>b.onclick=()=>show(i))

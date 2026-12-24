@@ -1032,11 +1032,17 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   }
  }
  layers.addEventListener('selectlayer',()=>library('Layers'))
- function openTranscript(){
+ function openTranscript(event){
+  if(left.classList.contains('showBoard'))modesBar.lastElementChild.click()
+  layout.classList.remove('mixFirst')
+  for(const b of toolbar.children)b.setAttribute('aria-pressed',String(b.dataset.tool==='captions'))
+  if(event&&innerWidth<=950)left.scrollIntoView({block:'start'})
+  if(refreshTranscript&&shelf.dataset.section==='Transcript'&&!shelf.hidden)return
+  left.scrollTop=0
   shelf.hidden=false;originalLeft.open=false;layout.classList.remove('compact')
   shelf.id='browserTools';shelf.dataset.section='Transcript'
   refreshTranscript=captionReview(shelf,p,a,apply,()=>addWords())
-  shelf.insertAdjacentHTML('beforeend','<div class="captionControls"><label>Position<select data-caption="textY"><option value="25">Upper</option><option value="50">Center</option><option value="67">Lower</option><option value="78">Bottom safe area</option></select></label><label>Highlight<input type="color" data-caption="color"></label><label>Motion<select data-caption="captionMotion"><option>Lift</option><option>Still</option></select></label><label>Font<select data-caption="font"><option>Auto</option><option>Georgia</option><option>Arial</option></select></label></div>')
+  shelf.insertAdjacentHTML('beforeend','<div class="captionControls" hidden><label>Position<select data-caption="textY"><option value="25">Upper</option><option value="50">Center</option><option value="67">Lower</option><option value="78">Bottom safe area</option></select></label><label>Highlight<input type="color" data-caption="color"></label><label>Motion<select data-caption="captionMotion"><option>Lift</option><option>Still</option></select></label><label>Font<select data-caption="font"><option>Auto</option><option>Georgia</option><option>Arial</option></select></label></div>')
   for(const el of shelf.querySelectorAll('[data-caption]')){
    const key=el.dataset.caption
    el.value=p[key]??el.value
@@ -1045,7 +1051,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  }
  if(p.marketTemplate==='voice-cut'){
   const button=document.createElement('button')
-  button.textContent='Transcript';button.type='button';button.onclick=openTranscript;toolbar.prepend(button)
+  button.dataset.tool='captions';button.textContent='Captions';button.type='button';button.onclick=openTranscript;toolbar.prepend(button)
   openTranscript()
  }else library('Templates')
  const timeline=document.createElement('section')
