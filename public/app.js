@@ -326,7 +326,7 @@ function lengthLabel(n,full){
  const seconds=n.toFixed(1)+' s'
  return n===full?'Full track · '+seconds:seconds
 }
-function create(editing=false){
+function create(editing=false,workflow=""){
  const extra=editing?`<div class="pair songOptions"><div>
  ${select("format","Video type",formats)}
  <div class=pair>${field('genre','Genre')+field('mood','Mood')}</div>
@@ -343,7 +343,7 @@ function create(editing=false){
  <label>Import TXT or LRC<input type=file id=lrc accept=".txt,.lrc"></label>${field('language','Language')}
  <details><summary>Replace footage or add artwork</summary>${assetFields()}</details>${field('instructions','Creative notes')}</div></div>`:''
  screen(`<section class="page create songSetup ${editing?'songEdit':''}">
- <h2>${editing?'Edit song & lyrics':'Quick Create'}</h2>
+ <h2>${editing?'Edit song & lyrics':workflow==='Lyric'?'Lyrics Video':workflow==='Audio'?'Music Visualizer':'Quick Create'}</h2>
  <p class=lede>${editing?'Update your track, lyrics and release details.':'Choose your song and the part you want to use.'}</p>
  ${editing?'':'<div class="voiceMode" role="group" aria-label="What are you making?"><button type=button id=musicMode aria-pressed=true><b>Music video</b></button><button type=button id=voiceMode aria-pressed=false><b>Voiceover <em>Creator</em></b></button></div><div class="quickLayout"><div class="quickMedia">'}
  <label id=drop><span class=uploadIcon aria-hidden=true>↑</span><strong>Drop your song here</strong><span class=choose>Choose audio</span><input id=audio type=file accept="audio/*,.m4a"><span>MP3, WAV, M4A · Up to 150 MB</span></label><div id=info role=status></div>
@@ -1655,7 +1655,12 @@ export async function navigate(b){
   $('#voiceMode').click()
   break
  }
- case 'create':p=fresh();images={};create();break
+ case 'create':
+  if(flushEdit&&!await flushEdit())return
+  if(p?.song)try{await save(p)}catch{return toast('Save your current project before starting another.')}
+  p=fresh();images={}
+  if(['Audio','Lyric'].includes(b.dataset.format))p.format=b.dataset.format
+  create(false,b.dataset.format);break
  }
 }
 

@@ -7,12 +7,12 @@
 <meta property="og:url" content="https://nexttrim.in/">
 <meta property="og:title" content="NextTrim — Music, Lyrics & Video Studio">
 <meta property="og:description" content="Create cinematic teasers, lyric videos and release campaigns from one song.">
-<meta property="og:image" content="https://nexttrim.in/stage.jpg">
-<meta name="twitter:card" content="summary_large_image">
+
+<meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#0c0c0e"><link rel=stylesheet href="/style.css">
-<link rel=stylesheet href="/library.css"><link rel=stylesheet href="/studio.css"><link rel=stylesheet href="/desk.css"><link rel=stylesheet href="/account.css"><link rel=stylesheet href="/front.css"><link rel="stylesheet" href="/analytics.css"><link rel=stylesheet href="/exhibit.css"><header id="mast"><button class=brand data-go=home><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#ff5036"/><path fill="#170a09" d="M7 28V8h5l12 13V8h5v20h-5L12 15v13z"/><path stroke="#ff5036" stroke-width="2" d="M13 27 23 9"/></svg>NextTrim</button><nav id="links"><button class="homeOnly" data-section="voiceStory">AutoEdit AI</button><button data-go=showcase>Showcase</button><button data-go=market>Marketplace</button><button data-account=pricing>Pricing</button><button data-go=studio>Studio</button><button data-go=projects>My Projects</button></nav>
-<div class="access"><button data-account=home>Log in</button><button class="primary" data-go=create>Start Creating ↗</button><button id="person" aria-expanded="false" aria-controls="profile" aria-label="Profile"></button><button id="more" aria-expanded="false" aria-controls="profile" aria-label="More navigation">☰</button></div>
-<div id="profile" hidden><button class="homeOnly" data-section="about">About us</button><button class="homeOnly" data-section="templates">Templates</button><button class="homeOnly" data-section="contact">Contact &amp; support</button><button data-account=dashboard>Profile & credits</button><button data-go=projects>My Projects</button><button data-go=studio>Studio</button><button data-go=market>Marketplace</button><button data-go=showcase>Showcase</button><button data-account=pricing>Pricing</button><button data-account=history>Billing</button><button data-go=ideas>Idea Machine</button><button data-go=settings>Settings</button><button data-account=logout>Log out</button></div></header>
+<link rel=stylesheet href="/library.css"><link rel=stylesheet href="/studio.css"><link rel=stylesheet href="/desk.css"><link rel=stylesheet href="/account.css"><link rel=stylesheet href="/front.css"><link rel="stylesheet" href="/analytics.css"><link rel=stylesheet href="/exhibit.css"><header id="mast"><button class=brand data-go=home><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#ff5036"/><path fill="#170a09" d="M7 28V8h5l12 13V8h5v20h-5L12 15v13z"/><path stroke="#ff5036" stroke-width="2" d="M13 27 23 9"/></svg>NextTrim</button><nav id="links"><button class="homeOnly" data-section="voiceStory">AutoEdit AI</button><button data-go=showcase>Showcase</button><button data-go=market>Marketplace</button><button data-account=pricing>Pricing</button><button data-go=projects>My Projects</button></nav>
+<div class="access"><button data-account=home>Log in</button><button class="primary" data-go=create>Create</button><button id="person" aria-expanded="false" aria-controls="profile" aria-label="Profile"></button><button id="more" aria-expanded="false" aria-controls="profile" aria-label="More navigation">☰</button></div>
+<div id="profile" hidden><button class="homeOnly" data-section="about">Inside Studio</button><button class="homeOnly" data-section="templates">Creative tools</button><button class="homeOnly" data-section="contact">Contact &amp; support</button><button data-account=dashboard>Profile & credits</button><button data-go=projects>My Projects</button><button data-go=studio>Studio</button><button data-go=market>Marketplace</button><button data-go=showcase>Showcase</button><button data-account=pricing>Pricing</button><button data-account=history>Billing</button><button data-go=demo>Demo project</button><button data-go=ideas>Idea Machine</button><button data-go=settings>Settings</button><button data-account=logout>Log out</button></div></header>
 <main></main><div class="legal-footer">Copyright © 2026 Garv Chopra. All Rights Reserved. <button hidden id="analytics-settings" aria-controls="analytics-choice">Analytics settings</button></div><section id="analytics-choice" hidden aria-labelledby="analytics-title">
 <strong id="analytics-title">Optional site analytics</strong>
 <p>Allow Google Analytics to count visits and page views. You can change your choice in the footer.</p>
@@ -20,81 +20,29 @@
 </section><dialog><form method=dialog><button>Close ×</button></form><div></div></dialog><aside role=status></aside>
 <template id=landing>
 <div id="exhibit">
-<section id="opening">
-<div class="cinema"><canvas aria-label="Interactive sound sculpture"></canvas><video muted playsinline loop preload="none" poster="/showcase/horizon.webp" aria-label="Liquid Horizon"></video></div>
-<div class="heroReel">
-<button data-watch="/showcase/journey.mp4" aria-label="Play the AutoEdit documentary"><video muted playsinline loop preload="none" poster="/cuts/113.webp" src="/showcase/journey.mp4"></video><span>01　AUTOEDIT AI　▶</span></button>
-<button data-watch="/showcase/Rain.mp4" aria-label="Play animated lyrics"><video muted playsinline loop preload="none" poster="/showcase/Rain.webp" src="/showcase/Rain.mp4"></video><span>02　LYRICS　▶</span></button>
-<button data-watch="/showcase/studio-tour.mp4" aria-label="Play editor tour"><video muted playsinline loop preload="none" poster="/showcase/Orbit.webp" src="/showcase/studio-tour.mp4"></video><span>03　STUDIO　▶</span></button>
-</div><div class="scoreCopy"><div class="ntKicker">NEXTTRIM　 /　 CREATIVE STUDIO</div><h1>From sound<br>to <em>screen.</em></h1>
-<p>Turn a song into a visualizer, animate your lyrics<br>or cut a video around your voiceover.</p>
-<div class="actions"><button class="ink" data-section="voiceStory">Explore AutoEdit AI ↓</button><button data-go=studio>Explore the Studio</button></div></div>
-<div class="scoreBar"><button id="listen" aria-pressed="false"><svg width="24" height="22" viewBox="0 0 24 22" stroke="currentColor" stroke-width="2"><path d="M2 9v4m5-9v14m5-17v20m5-15v10m5-8v6"/></svg><span>Play sound</span></button><button id="motionSwitch" aria-label="Pause motion">Ⅱ</button></div>
-<button class="nextScene" data-go="showcase">Scroll to explore　↓</button></section>
-<section id="reelShelf" aria-label="Studio screenings">
-<div class="shelfTitle"><h2>Made in NextTrim</h2><span>EXPLORE THE STUDIO</span></div>
-<div><button data-watch="/showcase/Frequency.mp4"><img src="/showcase/Frequency.webp" alt=""><strong>Music visualizers</strong><small>Signal　▶</small></button><button data-watch="/showcase/Rain.mp4"><img src="/showcase/Rain.webp" alt=""><strong>Animated lyrics</strong><small>Half Past June　▶</small></button><button data-watch="/showcase/Orbit.mp4"><img src="/showcase/Orbit.webp" alt=""><strong>Video editing</strong><small>Solar Return　▶</small></button><button data-section="voiceStory"><img src="/cuts/215.webp" alt=""><strong>Voiceover to video</strong><small>AutoEdit AI　↓</small></button></div></section>
-<section id="studios">
- <h2>What are you making?</h2>
- <div class="studioRoutes">
-  <article><img loading="lazy" src="/showcase/Rain.webp" alt="Half Past June lyric video">
-   <h3>Music &amp; Lyrics Studio</h3><p>Pick a hook, sync the lyrics and make a release teaser.</p>
-   <button data-go="create">Start with a song ↗</button> <button data-watch="/showcase/Rain.mp4">Play example</button></article>
-  <article><img loading="lazy" src="/showcase/Orbit.webp" alt="Solar Return cinematic edit">
-   <h3>Creative Video Studio</h3><p>Cut scenes, replace footage and layer text over your video.</p>
-   <button data-go="studio">Open Studio ↗</button> <button data-watch="/showcase/studio-tour.mp4">Watch walkthrough</button></article>
-  <article id="autoEntry"><img loading="lazy" src="/cuts/215.webp" alt="Train arriving at a platform"><h3>AutoEdit AI</h3>
-   <p>Add a voiceover and script. Match licensed scenes to your words and fine-tune each cut.</p>
-   <button data-section="voiceStory">See the process ↓</button></article>
- </div>
- </section>
-<section id="voiceStory" class="ntFeature">
- <small>03 / AUTOEDIT AI　 ·　 PRIVATE PREVIEW</small>
- <h2>From voice to <em>video.</em></h2>
- <div class="ntStory"><div>
- <small>01　/　RECORDING</small><h3>To the coast · 0:47</h3>
- <canvas id="voiceTrace" width="620" height="92" aria-hidden="true"></canvas>
- <audio aria-label="Original English test recording" controls preload="metadata" src="/showcase/journey.mp3"></audio>
- <p>Synthetic English narration · Studio test</p><details><summary>Original script</summary><p>At the station, the city is still waking up. On the platform, a shadow moves across the yellow line. The train pulls away before the first shops open. From the train window, the bridge seems to hang in the air. And then the ocean comes into view. The waves arrive in small groups, like passengers stepping off a train. On the beach, the morning light turns the water silver. By sunset, the beach looks like a different place. The waves erase the last footprints in the sand. Somewhere beyond the bridge, a train is heading home. And back in the city, the skyline lights up one window at a time.</p></details>
- </div><div><small>02　/　THE EDIT</small><h3>Seven clips and a still</h3><div class="journeyInputs"><img loading="lazy" src="/cuts/170.webp" alt="Source 170"><img loading="lazy" src="/cuts/120.webp" alt="Source 120"><img loading="lazy" src="/cuts/215.webp" alt="Source 215"><img loading="lazy" src="/cuts/30.webp" alt="Source 30"><img loading="lazy" src="/cuts/68.webp" alt="Source 68"><img loading="lazy" src="/cuts/32.webp" alt="Source 32"><img loading="lazy" src="/cuts/116.webp" alt="Source 116"></div>
- <ol><li>Align your script with the recording.</li><li>Plan shots around each phrase.</li><li>Check scene matches and rights.</li><li>Sync captions and review.</li></ol>
- <button data-go="voice" data-start-ai>Voiceover Studio · Creator ↗</button></div>
- <figure><video controls playsinline preload="none" poster="/cuts/215.webp" src="/showcase/journey.mp4" aria-label="NextTrim documentary cut"></video><figcaption>03 / AutoEdit · 11 shots · 9:16</figcaption></figure></div>
- <p>Jump to a cut</p><div class="journeyCuts"><button type="button" data-jump="0.000" aria-label="Shot 1 at 0.0 seconds" style="flex:0.08420">1</button><button type="button" data-jump="3.940" aria-label="Shot 2 at 3.9 seconds" style="flex:0.10044">2</button><button type="button" data-jump="8.640" aria-label="Shot 3 at 8.6 seconds" style="flex:0.08206">3</button><button type="button" data-jump="12.480" aria-label="Shot 4 at 12.5 seconds" style="flex:0.09018">4</button><button type="button" data-jump="16.700" aria-label="Shot 5 at 16.7 seconds" style="flex:0.06240">5</button><button type="button" data-jump="19.620" aria-label="Shot 6 at 19.6 seconds" style="flex:0.11626">6</button><button type="button" data-jump="25.060" aria-label="Shot 7 at 25.1 seconds" style="flex:0.09360">7</button><button type="button" data-jump="29.440" aria-label="Shot 8 at 29.4 seconds" style="flex:0.09232">8</button><button type="button" data-jump="33.760" aria-label="Shot 9 at 33.8 seconds" style="flex:0.07651">9</button><button type="button" data-jump="37.340" aria-label="Shot 10 at 37.3 seconds" style="flex:0.09446">10</button><button type="button" data-jump="41.760" aria-label="Shot 11 at 41.8 seconds" style="flex:0.10756">11</button></div><div class="ntDirections"><div><b>Film breakdown</b><p>Trace a clue through a scene. Hindi, Hinglish or English.</p></div><div><b>Documentary</b><p>Set the location, show the evidence, then hold on the reveal.</p></div><div><b>Technology &amp; education</b><p>Pair each instruction with the action it explains.</p></div></div>
-</section>
-<section id="showcase"><div class="sectionTitle"><h2>Made with <em>NextTrim</em><span>.</span></h2><button data-go=templates>Browse templates ↓</button></div>
-<div class="collection"><div class="filmScreen"></div><div class="filmIndex" role="group" aria-label="Choose a film"></div></div></section>
-<section id="templates"><h2>Start with a template.</h2><div class="filmRack launchRack"></div></section>
-<p class="songCredit">Music by Josh Woodward · Edited excerpts of <a href="https://archive.org/details/jamendo-117652">I Will Not Let You Let Me Down</a>, <a href="https://archive.org/details/jamendo-124697">Airplane Mode</a> and <a href="https://archive.org/details/jamendo-121841">Follow the Road</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></p>
-<section id="homePlans" class="ntFeature"><small>PLANS　 /　 ONE-TIME PURCHASES</small><h2>Choose your <em>studio.</em></h2>
-<div class="ntDirections"><div>Free<h3>₹0</h3>10 lifetime exports · 720p</div><div>Creator<h3>₹199</h3>60 clean exports · 1080p</div><div>AI Creator · Preview<h3>₹299</h3>60 exports + 10 AI credits</div></div>
-<p>Proposed Creator upgrade · ₹100. Keep remaining exports and get 10 AI credits.</p>
-<p>Preview pricing for extra AI credits　 5 for ₹49　 /　 15 for ₹129　 /　 30 for ₹229</p>
-<button data-account="pricing">Compare plans ↗</button>
-<h3>Questions</h3>
-<details><summary>Can I keep editing manually?</summary><p>Yes. Open Music &amp; Lyrics or Creative Video Studio. Set the timing and edit your captions in Studio.</p></details>
-<details><summary>What does one AI credit cover?</summary><p>One completed scene plan for up to 60 seconds of narration. Export allowances are separate. AutoEdit is currently in private testing.</p></details>
-<details><summary>Can I choose my own footage?</summary><p>Yes. Upload clips you have permission to use. A specific movie scene may require your own cleared footage.</p></details>
-<details><summary>Are purchases recurring?</summary><p>No. Review the refund terms before checkout.</p></details></section>
-<section id="about">
-<div class="sideLabel">About us</div>
-<div><h2>Building the next generation of <em>creative studios.</em></h2>
-<p>We built NextTrim for the moment a song is ready and the video is still in your head.</p>
-<p>Start with a chorus. Let the bass move the artwork, time a line to a breath, or cut to a new scene on the downbeat. Our aim is to give independent artists that kind of control from a single browser window.</p>
-<div class="tour"><button data-watch="/showcase/studio-tour.mp4">▶　Watch the Studio walkthrough</button><button data-go=demo>Open demo project ↗</button></div></div>
-</section>
+<section id=opening><div class=intro><h1>Your ideas.<br> In motion.</h1><p>Cut video, animate lyrics and turn your voiceover into a finished reel with NextTrim.</p><div class=heroActions><button class=go data-go=create>Create</button><button data-go=studio>Explore Studio</button></div></div>
+<div class=ntProduct><div class=ntStage><a href="/launch/Text.webp" target=_blank><img alt="NextTrim Studio with six clips, timed captions and an audio waveform" src="/launch/Text.webp"></a></div><div id=about><button aria-pressed=true>Captions</button><button>Effects</button><button>Layers</button><button>Audio</button></div><small id=hint>Time each line against the waveform.</small></div></section>
+<section id=voiceStory><div class=ntFeature><label>AutoEdit AI</label><h2>Let the script<br>lead the cut.</h2><p>Bring a voiceover, its script and your clips. NextTrim matches shots to your words. Fine-tune the sequence in Studio.</p><button class=go id=match>Play AutoEdit AI demo</button></div>
+<div class=assembly id=showcase><div class=source><small>Shot sequence · Demo</small><div class=strip><img src="/launch/city4.webp" alt="Skyline"><img src="/launch/city0.webp" alt="Harbour"><img src="/launch/city2.webp" alt="City lights"></div><small>Voiceover & script</small><div class=wave></div>
+<div class=lines><button>And back in the city,</button><button>the skyline lights up</button><button>one window at a time.</button></div></div>
+<button id=film aria-label="Play or pause finished edit"><video playsinline preload=none poster="/launch/city2.webp" src="/launch/city.mp4"></video><span>▶ Finished edit</span></button></div></section>
+<section id=templates><div class=music><div><label>Music visualizer</label><h2>Shape the sound.</h2><button class=go data-go=create data-format=Audio>Create a Visualizer</button><br><button id=listen>▶ Listen to the track</button></div><canvas width=860 height=360 aria-label="Live audio spectrum"></canvas><audio src="/launch/track.mp3" preload=none></audio></div>
+<div class=lyrics><button id=type aria-label="Play or pause animated lyrics"><video muted playsinline src="/launch/type.mp4" preload=none poster="/launch/type.webp"></video></button><div><label>Animated lyrics</label><h2>Give words<br>rhythm.</h2><button class=go data-go=create data-format=Lyric>Create a Lyrics Video</button><br><button id=letters>▶ Play type study</button><small><a href="https://archive.org/details/jamendo-124697">Airplane Mode · Josh Woodward</a> · silent excerpt · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></small></div></div></section>
+<section id=plans><h2>One-time plans.</h2>
+<div><strong>Free</strong><span>10 lifetime exports · 720p<br>First 2 watermark-free</span><b>₹0</b><button data-go=create>Start free ↗</button></div>
+<div><strong>Creator</strong><span>60 exports · 1080p · No watermark<br>Premium templates, music and branding</span><b>₹199</b><button class=go data-account=pricing id=creatorPlan>Buy Creator</button></div>
+<div><strong>AI Creator</strong><span>60 exports + 10 AI credits<br>Creator features and AutoEdit AI</span><b>₹299</b><button data-section="voiceStory">Preview plan ↗</button></div></section>
 <footer id="contact">
-<div class="endBeat"><h2>Start your next cut.</h2><button class="ink" data-go=create>Start Creating　↗</button></div>
+<div class="endBeat"><h2>Start your next cut.</h2><button class="go" data-go=create>Start Creating for Free ↗</button></div>
 <div class="directory">
 <div><h3>Contact &amp; support</h3>
 <a href="mailto:garvchopra0810@gmail.com">garvchopra0810@gmail.com ↗</a>
 <button data-account="support">Get help</button>
 <div class="sharing">Share on <a href="https://twitter.com/intent/tweet?url=https%3A%2F%2Fnexttrim.in%2F" target="_blank" rel="noopener noreferrer">X ↗</a> <a href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fnexttrim.in%2F" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a></div></div>
-<div><h3>NextTrim</h3><button data-go=home>Home</button><button data-section="about">About us</button><button data-go=showcase>Showcase</button><button data-section="templates">Templates</button></div>
-<div><h3>Create</h3><button data-go=studio>Studio</button><button data-go=market>Marketplace</button><button data-account=pricing>Pricing</button><button data-go=ideas>Idea Machine</button></div>
+<div><h3>NextTrim</h3><button data-go=home>Home</button><button data-section="about">Inside Studio</button><button data-go=showcase>Showcase</button><button data-section="templates">Creative tools</button></div>
+<div><h3>Create</h3><button data-go=studio>Studio</button><button data-go=market>Marketplace</button><button data-account=pricing>Pricing</button><button data-go=demo>Demo project</button><button data-go=ideas>Idea Machine</button></div>
 <div><h3>Legal</h3><button data-account=privacy>Privacy Policy</button><button data-account=terms>Terms and Conditions</button><button data-account=refunds>Refund Policy</button><button data-account=cancellation>Cancellation Policy</button></div>
 </div>
 <div class="colophon"><small>© 2026 Garv Chopra. All rights reserved.</small><button data-go=home>Back to top ↑</button></div>
 </footer>
-<dialog id="screening"><button aria-label="Close player">Close ×</button><video controls playsinline></video></dialog>
 </div></template><script type=module src="/front.js"></script></html>
