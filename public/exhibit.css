@@ -25,26 +25,36 @@ a,button{font:600 14px Arial;color:inherit;border:none;text-decoration:none;curs
 #plans div{grid-template-columns:1fr 2fr auto;gap:12px}
 #plans button{grid-column:3;font-size:14px;letter-spacing:0}
 #plans span{line-height:1.45}
-#contact{padding:60px var(--pad) 32px}
-.endBeat,.colophon{display:flex;align-items:center;justify-content:space-between;gap:24px}
-#contact button:last-child{border:none;padding:0}
-#contact .go:last-child{padding:16px 20px}
-#contact{display:block;background:#151515;color:white;padding-bottom:28px}
-#contact .ink{background:#ff573b;color:#111}
-.directory{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:32px;margin:64px 0}
-#contact h3{font:bold 16px Arial;letter-spacing:-.02em;margin-bottom:20px}
-#contact .directory :is(button,a),.sharing{display:block;font:14px/2 Arial;color:#ccc;text-align:left}
+#opening{padding-block:clamp(18px,3svh,36px) 26px}
+#opening h1{font-size:clamp(40px,min(6vw,7.8svh),80px);letter-spacing:-.063em}
+#opening p{font-size:clamp(15px,1.15vw,18px);margin:12px auto 16px;max-width:70ch}
+#opening .heroActions{gap:12px}
+#opening .ntProduct{width:min(100%,clamp(480px,calc(146svh - 466px),900px));margin:20px auto 0}
+#opening .ntStage{padding:5px;border-radius:14px;overflow:visible}
+#opening .ntStage img{display:block;width:100%;height:auto;object-fit:contain;border-radius:9px}
+#about{margin:13px auto 8px}
+#hint,.colophon small{font:13px/1.4 Arial;letter-spacing:0}
+#contact{position:static;display:block;height:auto;background:#151515;color:white;padding:32px var(--pad) 20px}
+.endBeat,.colophon{display:flex;align-items:center;justify-content:space-between;gap:14px}
+#contact .endBeat h2{font-size:clamp(28px,2.7vw,42px);letter-spacing:-.05em}
+#contact button:last-child{border:0;padding:0}
+#contact .endBeat button.go{padding:13px 18px;min-height:44px}
+.directory{display:grid;grid-template-columns:1.65fr 1fr 1fr 1fr;gap:24px;margin:28px 0 20px}
+#contact h3{font:bold 15px Arial;letter-spacing:-.02em;margin-bottom:10px}
+#contact .directory :is(button,a),.sharing{display:block;font:14px/1.8 Arial;color:#ccc;text-align:left}
 #contact .directory a:hover,#contact .directory button:hover{color:#ff684e}
 #contact .sharing a{display:inline}
-.colophon{border-top:1px solid #ffffff30;padding-top:24px}
-.directory{grid-template-columns:1fr 1fr}
-.directory{grid-template-columns:1fr 1fr;gap:24px 8px}
-.directory>div:first-child{grid-column:1/-1}
-#contact{position:static;height:auto}
-#contact button:last-child:not(.ink){border:0;padding:0}
+.colophon{border-top:1px solid #ffffff30;padding-top:16px}
 #contact .colophon small{font-size:12px}
-@media(max-width:900px){#plans{display:block}.directory{grid-template-columns:1fr 1fr}}
-@media(max-width:620px){#plans div{grid-template-columns:1fr auto}#plans button{grid-column:1/-1;justify-self:start}.endBeat{flex-direction:column;align-items:start}.directory>div:first-child{grid-column:1/-1}.directory{gap:24px 8px}#about button{padding:9px 8px}#templates{gap:25px}}
+@media(max-width:900px){#plans{display:block}}
+@media(max-width:760px){.directory{grid-template-columns:1fr 1fr;gap:20px 12px}.directory>div:first-child,.directory>div:last-child{grid-column:1/-1}
+.directory>div:last-child{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+.directory>div:last-child h3{grid-column:1/-1}
+#contact .directory button{min-height:30px}
+#contact .directory>div:last-child button{font-size:13px;line-height:1.3}
+#contact .colophon button{white-space:nowrap}}
+@media(max-width:620px){#opening h1{font-size:clamp(40px,11vw,54px)}#opening p{max-width:35ch}#contact{padding-block:24px 18px}
+#plans div{grid-template-columns:1fr auto}#plans button{grid-column:1/-1;justify-self:start}.endBeat{flex-direction:column;align-items:start}.directory>div:first-child{grid-column:1/-1}.directory{gap:24px 8px}#about button{padding:9px 8px}#templates{gap:25px}}
 }
 
 #exhibit .heroActions button:not(.go){padding:14px 20px;border:1px solid #ffffff45;border-radius:10px}
