@@ -22,7 +22,7 @@ function play(el){
  for(const v of [film,track,letters])if(v!==el)v.pause()
  el.play()
 }
-function coast(t){
+function playSample(t){
  if(!row.dataset.ordered){
   row.append(row.firstElementChild)
   row.dataset.ordered='1'
@@ -32,13 +32,13 @@ function coast(t){
  if(t!==undefined)film.currentTime=t
  play(film)
 }
-$('#match').onclick=()=>coast(0)
-$('#film').onclick=()=>film.paused?coast():film.pause()
-all('.lines button').forEach((b,i)=>b.onclick=()=>coast([0,1.4,2.75][i]))
+$('#match').onclick=()=>playSample(0)
+$('#film').onclick=()=>film.paused?playSample():film.pause()
+all('.lines button').forEach((b,i)=>b.onclick=()=>playSample([0,3.15,5.25][i]))
 film.ontimeupdate=()=>{
- const i=film.currentTime<1.4?0:film.currentTime<2.75?1:2
+ const i=film.currentTime<3.15?0:film.currentTime<5.25?1:2
  all('.strip img,.lines button').forEach((e,j)=>e.classList.toggle('on',j%3===i))
- $('.wave').style.setProperty('--time',film.currentTime/4.98*100+'%')
+ $('.wave').style.setProperty('--time',film.currentTime/9.165*100+'%')
 }
 film.onplay=()=>$('#film span').textContent='Ⅱ Pause'
 film.onpause=()=>$('#film span').textContent='▶ Finished edit'
