@@ -191,7 +191,13 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    else items.splice(index,1,{...original,weight:copy.weight},copy)
    change(items,index+1)
   }
-  $('#replace').after(duplicate)
+  const remove=document.createElement('button')
+  remove.id='deleteClip'
+  remove.textContent='Delete clip'
+  remove.disabled=clips().length===1
+  remove.title=remove.disabled?'Keep at least one clip. Replace it or add another first.':'Remove this clip from the timeline'
+  remove.onclick=()=>deleteClip(index)
+  $('#replace').after(duplicate,remove)
   $('#reroll').onclick=()=>update({variation:s.variation+1,visual:null,ignoreImage:true})
   $('#replace').onclick=()=>$('#scenes').children[index].querySelector('input').click()
   const controlsForClip=context.querySelector('.sceneMotion')
@@ -1458,9 +1464,10 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  }
  $('#earlier').onclick=()=>moveScene(-1)
  $('#later').onclick=()=>moveScene(1)
- $('#deleteScene').onclick=async()=>{
-  const i=activeScene(),items=clips()
-  if(items.length<2)return
+ $('#deleteScene').onclick=()=>deleteClip(activeScene())
+ async function deleteClip(i){
+  const items=clips()
+  if(items.length<2||!items[i])return
   a.pause()
   if(!items[i].main&&!await ask('Delete scene?','Delete scene '+(i+1)+'? The adjacent scene will fill its time. You can undo this.','Delete scene'))return
   const [removed]=items.splice(i,1)
