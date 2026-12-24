@@ -1649,7 +1649,7 @@ export async function navigate(b){
   const current=p
   if(!await allowAI()||current!==p||!b.isConnected)return
   if(flushEdit&&!await flushEdit())return
-  try{await save(current)}catch{return toast('Could not save the current project. Check device storage.')}
+  try{if(current)await save(current)}catch{return toast('Could not save the current project. Check device storage.')}
   if(current!==p||!b.isConnected)return
   p=fresh();images={};create()
   $('#voiceMode').click()
