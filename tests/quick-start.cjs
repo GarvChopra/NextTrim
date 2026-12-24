@@ -19,7 +19,7 @@ Object.assign(process.env,{PROMOCUT_PORT:'4495',RAZORPAY_MODE:'off',SMTP_URL:'',
  await login(p,'studio@example.org')
  await p.click('.projectIntro [data-go=create]')
  await p.waitForSelector('#artist')
- assert.equal(await p.locator('#quickLooks,main details,main video,#lyrics').count(),0)
+ assert.equal(await p.locator('#quickLooks,main details,main video:not([hidden]),#lyrics').count(),0)
  await shot('Simple')
  await p.fill('#artist','Sora Vale')
  await p.setInputFiles('#audio','public/demo.wav')

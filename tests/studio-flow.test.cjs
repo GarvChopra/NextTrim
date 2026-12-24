@@ -23,7 +23,7 @@ function correlate(src,out){
   const id=custom?'edited':'template'
   const p=await browser.newPage({viewport:{width:1440,height:900}})
   p.setDefaultTimeout(12000)
-  const click=s=>p.click(s),time=()=>p.locator('.stage audio').evaluate(a=>a.currentTime)
+  const click=s=>p.click(s),time=()=>p.locator('.stage audio[src]').evaluate(a=>a.currentTime)
   const errors=[]
   let begins=0
   p.on('request',r=>{if(r.url().includes('/begin?'))begins++})
@@ -117,9 +117,9 @@ function correlate(src,out){
    await click('[data-tool=styles]')
    const offset=Number(await p.inputValue('#scrub'))
    await p.fill('#position','2')
-   await p.waitForFunction(t=>Math.abs(document.querySelector('.stage audio').currentTime-t)<.05,offset+2)
+   await p.waitForFunction(t=>Math.abs(document.querySelector('.stage audio[src]').currentTime-t)<.05,offset+2)
    await click('#mute')
-   assert.equal(await p.locator('.stage audio').evaluate(a=>a.muted),true)
+   assert.equal(await p.locator('.stage audio[src]').evaluate(a=>a.muted),true)
    await click('#mute')
    await click('#play')
    await p.waitForTimeout(600)
