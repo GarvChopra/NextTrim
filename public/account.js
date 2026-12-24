@@ -62,7 +62,7 @@ export async function allowAI(){
 export const ready=refresh().catch(()=>{})
 const refundPolicy='Successful purchases of export credits are final and non-refundable, whether used or unused, including accidental purchases and changes of mind, except where legally required. If payment is deducted but the transaction fails and purchased credits cannot be delivered, an eligible refund will be initiated within 5–7 business days after verification. Statutory consumer rights remain unaffected. Contact garvchopra0810@gmail.com.'
 const docs={
- privacy:['Privacy','We use account and sign-in details to operate NextTrim, and payment references to confirm purchases through Razorpay. Historical manual payment screenshots remain private. Signed-in projects are encrypted in this browser; guest drafts are shared on this device. Exports send frames and audio to the server. Completed downloads are available for 20 minutes. Payment history, transaction IDs, screenshots and review records are retained after account deletion. A pseudonymous email fingerprint and lifetime usage count remain to prevent repeat free allowances. Clear local site data to erase drafts. If you allow optional analytics, Google Analytics uses cookies to help us count visits and page views. If you select Fast captions, the selected audio is sent to Groq for transcription. Change your choice using Analytics settings in the footer. For privacy questions or requests, contact garvchopra0810@gmail.com. Retention periods and other legal details are pending review.'],
+ privacy:['Privacy','We use account and sign-in details to operate NextTrim, and payment references to confirm purchases through Razorpay. Historical manual payment screenshots remain private. Signed-in projects are encrypted in this browser; guest drafts are shared on this device. Exports send frames and audio to the server. Completed downloads are available for 20 minutes. Payment history, transaction IDs, screenshots and review records are retained after account deletion. A pseudonymous email fingerprint and lifetime usage count remain to prevent repeat free allowances. Clear local site data to erase drafts. If you allow optional analytics, Google Analytics uses cookies to help us count visits and page views. If you select Fast captions, the selected audio is sent to Groq for transcription. Change your choice using Analytics settings in the footer. For privacy questions or requests, contact garvchopra0810@gmail.com.'],
  terms:['Terms','Use only media you have permission to edit and publish. Check attribution requirements before sharing. Back up your own files before clearing browser data.'],
  cancellation:['Cancellations','Creator is a one-time credit pack. There is no automatic renewal to cancel.'],
  refunds:['Refund Policy',refundPolicy],
@@ -94,7 +94,7 @@ export async function panel(target='home',message=''){
  if(data.previewOnly && mode!=='pricing' && !Object.hasOwn(docs,mode)){
   return screen('Studio preview','<p>You can edit and preview projects on this device. Sign-in, payments and exports are temporarily unavailable.</p>'+button('close','Keep editing','primary'))
  }
- if(docs[mode])return screen(docs[mode][0],'<p>Draft for review</p><p>'+docs[mode][1]+'</p>'+button('pricing','Back to plans'))
+ if(docs[mode])return screen(docs[mode][0],'<p>'+docs[mode][1]+'</p>'+button('pricing','Back to plans'))
  if(mode==='checkout'&&a?.plan==='creator')mode=box.dataset.view='pricing'
  if(mode==='pricing'){
   const [f,c]=data.plans
