@@ -386,7 +386,9 @@ dialog.stylePopup{width:min(440px,94vw);max-height:94dvh;padding:22px}
 .edit .cutDesk .quickTools{margin:12px 0 15px}
 .edit .quickTools :is(button,#timing),.edit .sceneTools button{background:#252529;color:#eee9e7;flex:1;width:auto;white-space:nowrap;font:600 12px/1.2 Arial;padding:9px 5px;border-radius:5px;margin:0}
 .edit .sceneTools button{padding:7px 10px}
-.edit .sceneTools #deleteScene{color:#ffaf99}
+.edit .sceneTools #deleteScene,.edit #deleteClip{color:#ffaf99}
+.edit #deleteClip{border-color:#ffaf994d}
+.edit #deleteClip:enabled:is(:hover,:focus-visible){background:#57251e;color:white}
 .edit :is(.quickTools,.sceneTools) button:hover{background:#42312d}
 .edit #sceneLabel{color:#eee7df;font:600 12px Arial;letter-spacing:0;padding:4px 8px}
 .edit .viewerHead .sampleBadge{color:#ffad96;letter-spacing:.06em}
