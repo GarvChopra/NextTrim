@@ -34,39 +34,83 @@ export function replaceWord(line,index,replacement){
  return {...line,confidence:undefined,text:words.join(' '),wordTimes:times,accents:undefined}
 }
 export function captionReview(host,p,a,commit,openLyrics){
- host.innerHTML='<div class="reviewHead"><h3>Transcript</h3><button type="button" class="getWords">Extract lyrics</button></div><div class="reviewLines"></div><form class="reviewWord" hidden><label>Selected word<input maxlength="120" required></label><div class="termMatches"></div><button>Apply correction</button></form><div class="reviewHistory"><button type="button">Undo correction</button><button type="button">Redo</button></div>'
+ host.innerHTML=`
+  <div class="reviewHead"><h3>Captions</h3><button type="button" class="getWords">Add / import</button></div>
+  <div class="reviewTabs"><button aria-pressed="true">Text</button><button aria-pressed="false">Style</button></div>
+  <div class="reviewText">
+   <div class="reviewHistory"><button type="button">↶ Undo</button><button type="button">↷ Redo</button></div>
+   <div class="reviewLines"></div>
+   <form class="reviewWord" hidden><textarea aria-label="Edit caption" rows="3" required></textarea><div class="termMatches"></div><div><button type="button" class="cancelLine">Cancel</button><button type="submit">Save</button></div></form>
+  </div>`
+ const [text,style]=host.querySelectorAll('.reviewTabs button')
+ for(const tab of [text,style]){
+  tab.type='button'
+  tab.onclick=()=>{
+   text.setAttribute('aria-pressed',String(tab===text))
+   style.setAttribute('aria-pressed',String(tab===style))
+   host.querySelector('.reviewText').hidden=tab!==text
+   host.querySelector('.captionControls').hidden=tab!==style
+  }
+ }
  host.querySelector('.getWords').onclick=openLyrics
- const list=host.querySelector('.reviewLines'),form=host.querySelector('form'),field=form.querySelector('input'),terms=form.querySelector('.termMatches')
+ const list=host.querySelector('.reviewLines'),form=host.querySelector('form'),field=form.querySelector('textarea'),terms=form.querySelector('.termMatches')
  const [undo,redo]=host.querySelectorAll('.reviewHistory button')
  const past=[],future=[]
  let selected
+ function cancel(){
+  if(selected)selected.group.hidden=false
+  selected=null;form.hidden=true
+ }
+ form.querySelector('.cancelLine').onclick=cancel
+ field.onkeydown=e=>{
+  if(e.key==='Escape')cancel()
+  if(e.key==='Enter'&&!e.isComposing){e.preventDefault();form.requestSubmit()}
+ }
+ field.oninput=()=>{terms.replaceChildren();field.setCustomValidity('')}
+
  function render(){
-  list.replaceChildren();form.hidden=true
+  cancel()
+  list.before(form)
+  list.replaceChildren()
+  host.querySelector('.reviewHistory').hidden=!past.length&&!future.length
   undo.disabled=!past.length;redo.disabled=!future.length
   p.lines.forEach((line,row)=>{
    const group=document.createElement('div')
-   const time=document.createElement('small')
-   time.textContent=(line.start-p.start).toFixed(1)+'s'
+   const time=document.createElement('button')
+   time.type='button'
+   time.className='lineTime'
+   const start=Math.max(line.start,p.start),seconds=Math.floor(start-p.start)
+   time.textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+   time.title='Jump to caption'
+   time.onclick=()=>{a.pause();a.currentTime=start}
    if(line.end<=p.start||line.start>=p.start+p.length)return
-   group.append(time)
+   const phrase=document.createElement('div')
+   group.append(time,phrase)
    const words=line.text.trim().split(/\s+/)
    words.forEach((word,i)=>{
     const b=document.createElement('button')
     b.type='button';b.textContent=word
     if(line.confidence?.[i]<.65){b.classList.add('uncertainWord');b.title='Low recognition confidence. Listen and review.'}
     b.onclick=()=>{
-     a.pause();a.currentTime=line.wordTimes?.[i]??line.start+(line.end-line.start)*i/words.length
-     selected={row,i,line};form.hidden=false;field.value=word;field.focus();field.select()
+     cancel()
+     a.pause();a.currentTime=Math.max(start,Math.min(p.start+p.length,line.wordTimes?.[i]??line.start+(line.end-line.start)*i/words.length))
+     selected={row,i,line,group}
+     group.after(form);group.hidden=true;form.hidden=false
+     field.value=words.join(' ');field.setCustomValidity('')
+     const offset=words.slice(0,i).join(' ').length+(i?1:0)
+     field.focus();field.setSelectionRange(offset,offset+word.length)
+     form.scrollIntoView({block:'nearest'})
      terms.replaceChildren()
      for(const term of contextSuggestions(word,p.captionVocabulary||'',p.lines,row)){
       const option=document.createElement('button')
-      option.type='button';option.textContent=term;option.onclick=()=>{field.value=term;form.requestSubmit()};terms.append(option)
+      option.type='button';option.textContent=term;option.onclick=()=>{field.value=replaceWord(line,i,term).text;form.requestSubmit()};terms.append(option)
      }
     }
-    group.append(b)
+    phrase.append(b,document.createTextNode(" "))
    })
    list.append(group)
   })
+  if(!list.childElementCount)list.textContent='Use Add / import to caption this clip.'
  }
  function change(lines){
   commit({lines,lyrics:lines.map(x=>x.text).join('\n'),original:lines.map(x=>x.text).join('\n'),pack:null,copyDraft:null,transcriptReviewed:false,lyricPermission:false})
@@ -76,7 +120,12 @@ export function captionReview(host,p,a,commit,openLyrics){
   e.preventDefault()
   if(!selected||p.lines[selected.row]!==selected.line||!field.value.trim())return render()
   const next=p.lines.slice()
-  next[selected.row]=replaceWord(selected.line,selected.i,field.value)
+  const {line,i,row}=selected
+  const words=field.value.trim().split(/\s+/),before=line.text.trim().split(/\s+/)
+  if(words.join(' ')===before.join(' '))return cancel()
+  const replacement=replaceWord(line,i,words.slice(i,words.length-before.length+i+1).join(' '))
+  if(replacement.text===words.join(' '))next[row]=replacement
+  else next[row]={...line,text:words.join(' '),wordTimes:words.length===before.length?line.wordTimes:undefined,confidence:undefined,accents:undefined}
   past.push({before:p.lines,after:next});if(past.length>40)past.shift()
   future.length=0;change(next)
  }

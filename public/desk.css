@@ -832,3 +832,23 @@ dialog.lineSheet>form{display:none}
 }
 .quickSettings #omitCaption{display:flex;align-items:center;gap:9px;width:fit-content;cursor:pointer;font-size:14px}
 .quickSettings #omitCaption input{width:17px;height:17px;margin:0;accent-color:#ff6949}
+
+#browserTools[data-section=Transcript] [hidden]{display:none!important}
+#browserTools .reviewHead h3{margin:0;font:600 18px Arial;letter-spacing:-.5px}
+#browserTools .reviewHead button{color:#ff9878;font-size:13px}
+#browserTools .reviewTabs{display:flex;background:#0e0e10;padding:3px;border-radius:10px;margin:12px 0}
+#browserTools .reviewTabs button{flex:1;background:none;border-radius:8px;padding:9px;color:#aaa}
+#browserTools .reviewTabs [aria-pressed=true]{background:#323235;color:#fff}
+#browserTools .reviewLines{max-height:none;overflow:visible;margin-top:10px}
+#browserTools .reviewLines>div{display:grid;grid-template-columns:40px 1fr;align-items:baseline;padding:10px 0}
+#browserTools .reviewLines>div>div{min-width:0;font-size:13px;color:#ecebea}
+#browserTools .reviewLines button{padding:4px 0;font:400 15px/1.36 Arial;overflow-wrap:anywhere;text-align:left;max-width:100%}
+#browserTools .reviewLines .lineTime{font:12px monospace;color:#a9a9ad}
+#browserTools .reviewLines button:hover{color:#ff986e;background:none}
+#browserTools .reviewWord textarea{width:100%;font:16px/1.4 Arial;background:#101012;color:white;border:1px solid #ff7956;border-radius:9px;resize:vertical;padding:10px}
+#browserTools .reviewWord>div{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+#browserTools .reviewWord button{font-size:14px;padding:9px 15px;margin-top:6px;background:#29292c;border-radius:8px}
+#browserTools .reviewWord button[type=submit]{background:#ff6949;color:#161616;font-weight:600}
+#browserTools .captionControls{gap:16px}
+#browserTools .captionControls label{flex:1 1 100%;font-size:14px}
+#browserTools .captionControls :is(select,input){width:100%;margin-top:5px;height:40px}
