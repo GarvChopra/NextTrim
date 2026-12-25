@@ -1,13 +1,67 @@
 const assert = require('node:assert/strict')
 const { randomUUID } = require('node:crypto')
+const { spawn } = require('node:child_process')
+const { once } = require('node:events')
 const { readFile, rm } = require('node:fs/promises')
 const { join } = require('node:path')
+const { setTimeout: delay } = require('node:timers/promises')
 const { chromium } = require('playwright')
 const { dir, login } = require('./login.cjs')
 
 const port = process.env.NEXTTRIM_TEST_PORT || '4292'
 const origin = 'http://127.0.0.1:' + port
 process.env.PROMOCUT_PORT = port
+process.env.BETTER_AUTH_SECRET = randomUUID() + randomUUID()
+process.env.RAZORPAY_MODE = 'off'
+process.env.NEXTTRIM_PAYMENTS_LIVE = '0'
+const postgresURL = process.env.NEXTTRIM_TEST_POSTGRES_URL
+if (postgresURL) {
+ const target = URL.parse(postgresURL)
+ assert.ok(target?.protocol === 'postgresql:' && target.hostname === '127.0.0.1' &&
+  target.port && target.username === 'nexttrim_draft_test' &&
+  target.pathname === '/nexttrim_draft_test' && !target.search && !target.hash,
+ 'Use a disposable loopback PostgreSQL database and role named nexttrim_draft_test')
+ process.env.SUPABASE_DB_URL = postgresURL
+}
+
+let server
+async function startServer() {
+ server = spawn(process.execPath, ['server.mjs'], { stdio: 'inherit', windowsHide: true })
+ await once(server, 'spawn')
+ for (let attempt = 0; attempt < 100; attempt++) {
+  if (server.exitCode !== null) throw Error('The test server stopped during startup')
+  const health = await fetch(origin + '/health', { signal: AbortSignal.timeout(500) }).catch(() => null)
+  if (health?.ok) return
+  await delay(100)
+ }
+ throw Error('The test server did not become ready')
+}
+
+async function stopServer() {
+ if (!server || server.exitCode !== null || server.signalCode !== null) return
+ const stopped = once(server, 'exit')
+ server.kill()
+ await stopped
+}
+
+async function checkPostgresDraft(expected) {
+ const { Client } = require('pg')
+ const connection = new Client({ connectionString: postgresURL })
+ await connection.connect()
+ try {
+  const { rows: [row] } = await connection.query(`
+   SELECT current_database() AS database, count(*)::int AS copies,
+    coalesce(max(octet_length(payload)),0) AS bytes
+   FROM nexttrim.account_drafts
+  `)
+  assert.equal(row.database, 'nexttrim_draft_test')
+  assert.equal(row.copies, expected)
+  if (expected) assert.ok(row.bytes > audioFixture().buffer.length)
+  console.log('PASS PostgreSQL row count:', row.copies, '| stored bytes:', row.bytes)
+ } finally {
+  await connection.end()
+ }
+}
 
 function audioFixture() {
  const rate = 24000
@@ -31,7 +85,7 @@ function audioFixture() {
 async function run() {
  let browser
  try {
-  await import('../server.mjs')
+  await startServer()
   browser = await chromium.launch({ channel: process.env.NEXTTRIM_BROWSER || 'chrome' })
   const profile = await browser.newContext({ acceptDownloads: true })
   const page = await profile.newPage()
@@ -76,6 +130,7 @@ async function run() {
   console.log('PASS 360p MP4 download and one export credit spent')
  } finally {
   await browser?.close()
+  await stopServer()
   await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => {})
  }
 }
@@ -110,6 +165,12 @@ async function verifyAccountCopy(browser,page,email,password){
  assert.equal((await outsider.request.get(draftURL)).status(),404,'Another account must not see the saved copy')
  await outsider.close()
 
+ if (postgresURL) {
+  await checkPostgresDraft(1)
+  await stopServer()
+  await startServer()
+ }
+
  await otherPage.reload()
  await otherPage.click('header [data-go=projects]')
  await otherPage.getByRole('button',{name:'Open as a new device draft'}).click()
@@ -124,6 +185,7 @@ async function verifyAccountCopy(browser,page,email,password){
  await otherPage.getByText('Use Save account copy in Studio',{exact:false}).waitFor()
  assert.equal(await otherPage.locator('.project').filter({hasText:'Saved test draft'}).count(),1)
  assert.equal((await page.request.head(draftURL)).status(),404)
+ if (postgresURL) await checkPostgresDraft(0)
  await page.goBack()
  const original=page.locator('.project').filter({hasText:'Saved test draft'})
  await original.waitFor()
