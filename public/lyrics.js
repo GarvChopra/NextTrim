@@ -67,6 +67,12 @@ export function matchRecord(rows,{title,artist,album,duration}){
  return text&&text.length<=500000&&parse(text,duration).length?{text,source:'LRCLIB',record:record.id}:null
 }
 
+// Retire only the old plaintext transcript caches. Drafts live in IndexedDB.
+try{
+ for(const key of Object.keys(localStorage)){
+  if(/^nexttrim\.lyric\.(groq1|browser3|voice4)\./.test(key))localStorage.removeItem(key)
+ }
+}catch{} // Storage can be blocked in private browsing.
 const memory=new Map()
 async function cached(key,produce){
  const store='nexttrim.lyric.'+key
@@ -79,7 +85,7 @@ async function cached(key,produce){
  if(memory.size>24)memory.delete(memory.keys().next().value)
  memory.set(store,item)
  try{
-  const keys=Object.keys(localStorage).filter(k=>k.startsWith('nexttrim.lyric.'))
+  const keys=Object.keys(localStorage).filter(k=>/^nexttrim\.lyric\.(search|studio3)\./.test(k))
   for(const k of keys)if(JSON.parse(localStorage.getItem(k))?.until<Date.now())localStorage.removeItem(k)
   if(keys.length>=20)localStorage.removeItem(keys[0])
   localStorage.setItem(store,JSON.stringify(item))
@@ -233,8 +239,9 @@ function browserTranscript(samples,language,signal,notice,wordTiming){
  })
 }
 
-// Keep recent word timings with their source file for this editing session.
-const wordResults=new WeakMap()
+// Keep private transcripts and timings tied to this File object in memory.
+// Only public lyric lookups use the persistent cache.
+const transcriptResults=new WeakMap()
 let decodedSong
 function decodeSong(song){
  if(decodedSong?.file===song)return decodedSong.promise
@@ -305,20 +312,17 @@ export async function transcribe(p,signal,language,notice,clip=false,wordTiming=
   const mode=captionMode(language,hint,text)
   return result(captionText(text,mode),mode)
  }
- if(wordTiming){
-  const key=JSON.stringify([cloud,local,language,start,length])
-  let recent=wordResults.get(song)
-  if(!recent){recent=new Map();wordResults.set(song,recent)}
-  if(recent.has(key))return recent.get(key)
-  const value=await run()
-  signal.throwIfAborted()
-  if(value){
-   if(recent.size>=8)recent.delete(recent.keys().next().value)
-   recent.set(key,value)
-  }
-  return value
+ const key=JSON.stringify([cloud,local,language,clip,wordTiming,start,length])
+ let recent=transcriptResults.get(song)
+ if(!recent){recent=new Map();transcriptResults.set(song,recent)}
+ if(recent.has(key))return recent.get(key)
+ const value=await run()
+ signal.throwIfAborted()
+ if(value){
+  if(recent.size>=8)recent.delete(recent.keys().next().value)
+  recent.set(key,value)
  }
- return p.audioId?cached([cloud?'groq1':local?'voice4':'browser3',language,p.audioId,clip,start,length].join('.'),run):run()
+ return value
 }
 
 export function lyricsUI(p,root){

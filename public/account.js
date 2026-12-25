@@ -87,7 +87,11 @@ const input=(name,label,type='text',attrs='')=>`<label>${label}<input type="${ty
 function form(label,fields){return `<form>${fields}<button class="primary" type="submit">${label}</button></form>`}
 export async function panel(target='home',message=''){
  await ready
- if(target==='checkout'&&account())await refresh().catch(()=>{})
+ if(target==='checkout'&&account()){
+  try{await refresh()}catch{
+   return screen('Checkout unavailable','<p>Could not check purchase availability. Please try again.</p>'+button('history','Payment history'))
+  }
+ }
  const a=account()
  mode=target==='home'?(a?'dashboard':'login'):target
  box.dataset.view=mode
@@ -142,8 +146,29 @@ export async function panel(target='home',message=''){
   try{
    const payments=await purchaseHistory(a.id)
    if(!orders.isConnected||!box.open||a.id!==account()?.id)return
-   orders.innerHTML=(full?'':'<div class="acLine"><h4>Latest purchase</h4>'+button('history','Payment history ↗')+'</div>')+(payments.slice(0,full?100:1).map(p=>`<section class="acPayment"><div class="acLine"><b>Creator · ₹${p.amount}</b><strong>${({cancelled:'Checkout closed',pending:'Payment confirmation pending',paid:'Payment successful',approved:'Payment approved',failed:'Payment failed',rejected:'Payment rejected'})[p.status]||'Pending'}</strong></div><p>${new Date(p.submitted).toLocaleString()} · ${esc(p.utr||p.id)}${p.reason?'<br>'+esc(p.reason):''}</p></section>`).join('')||'<p>No purchases yet.</p>')
+   orders.innerHTML=(full?'':'<div class="acLine"><h4>'+(payments[0]?.canReconcile?'Pending checkout':'Latest purchase')+'</h4>'+button('history','Payment history ↗')+'</div>')+(payments.slice(0,full?100:1).map(p=>`<section class="acPayment"><div class="acLine"><b>Creator · ₹${p.amount}</b><strong>${({cancelled:'Checkout closed',pending:'Payment confirmation pending',paid:'Payment successful',approved:'Payment approved',failed:'Payment failed',rejected:'Payment rejected'})[p.status]||'Pending'}</strong></div><p>${new Date(p.submitted).toLocaleString()} · ${esc(p.utr||p.id)}${p.reason?'<br>'+esc(p.reason):''}</p></section>`).join('')||'<p>No purchases yet.</p>')
 
+   if(full&&data.paymentLive===true)orders.querySelectorAll('.acPayment').forEach((row,index)=>{
+    const payment=payments[index]
+    if(!payment?.canReconcile||payment.status!=='pending')return
+    const check=document.createElement('button')
+    check.type='button'
+    check.textContent='Check abandoned checkout'
+    row.append(check)
+    check.onclick=async()=>{
+     if(!await ask('Check this checkout?', 'Close any open checkout tabs first. We’ll check for a payment and apply confirmed credits. If the order is unpaid and at least 30 minutes old, we’ll close this checkout in NextTrim.','Check and close if unpaid'))return
+     if(!check.isConnected||account()?.id!==a.id)return
+     check.disabled=true
+     try{
+      const result=await request('/account/payments/reconcile',{id:payment.id,closeIfUnpaid:true})
+      await refresh()
+      sessions.postMessage('credits')
+      if(check.isConnected&&box.open)await panel('history',result.status==='paid'?'Payment confirmed. Your balance is up to date.':result.status==='cancelled'?'Unpaid checkout closed.':'Payment status is unresolved. Check again before paying.')
+     }catch(err){
+      if(check.isConnected){check.disabled=false;error(err)}
+     }
+    }
+   })
   }catch{if(orders.isConnected)orders.innerHTML='Could not load purchases. '+button(full?'history':'dashboard','Retry')}
   return
  }
@@ -154,6 +179,7 @@ export async function panel(target='home',message=''){
  }
  if(mode==='checkout'){
   if(!a)return panel('login','Sign in before purchasing.')
+  if(data.paymentLive!==true)return screen('Checkout unavailable','<p>Purchases are disabled. Your current credits are unchanged.</p>'+button('history','Payment history'))
   return screen('Creator · ₹199', '<p>60 exports · One-time purchase</p><p>'+refundPolicy+'</p>'+form('Pay ₹199 securely','<label><input type="checkbox" name="accepted" required> I acknowledge the refund policy.</label>')+button('history','Payment history'),message)
  }
  const title={login:'Log in',signup:'Create account',forgot:'Reset password',resend:'Resend verification',reset:'Set new password',delete:'Delete account'}[mode]
@@ -229,11 +255,18 @@ function loadRazorpay(){
  return razorpayLoader
 }
 async function startCheckout(form){
+ if(data?.paymentLive!==true)throw Error('Purchases are disabled.')
  if(!form.elements.accepted.checked)throw Error('Acknowledge the refund policy.')
  await loadRazorpay()
  const order=await request('/account/payments/order',{accepted:true})
- let verifying=false
- const checkout=new window.Razorpay({key:order.key,order_id:order.id,amount:order.amount,currency:order.currency,name:'NextTrim',description:'Creator · 60 exports',theme:{color:'#ff4b35'},
+ let verifying=false,closing
+ function closeCheckout(message){
+  if(verifying)return
+  return closing??=request('/account/payments/cancel',{id:order.id}).then(
+   ()=>message,()=> 'Could not confirm checkout closure. Check payment history before retrying.'
+  ).then(status=>{if(!verifying)return panel('history',status)}).catch(error)
+ }
+ const options={key:order.key,order_id:order.id,amount:order.amount,currency:order.currency,name:'NextTrim',description:'Creator · 60 exports',theme:{color:'#ff4b35'},
   handler:async result=>{
    verifying=true
    try{
@@ -242,13 +275,10 @@ async function startCheckout(form){
     await panel('history',verified.status==='paid'?'Payment confirmed. 60 export credits added.':'Payment confirmation pending. Check payment history shortly.')
    }catch{await panel('history','Confirmation is pending. Check payment history before paying again.')}
   },
-  modal:{ondismiss:async()=>{
-   if(verifying)return
-   await request('/account/payments/cancel',{id:order.id}).catch(()=>{})
-   await panel('history','Checkout closed. Check payment history before retrying.').catch(error)
-  }}
- })
+  modal:{ondismiss:()=>closeCheckout('Checkout closed. Check payment history before retrying.')}
+ }
  // Razorpay handles retries inside its own dialog.
  box.close()
- try{checkout.open()}catch{await panel('history','Checkout could not open. Check payment history before retrying.')}
+ try{new window.Razorpay(options).open()}
+ catch{await closeCheckout('Checkout could not open. Check payment history before retrying.')}
 }

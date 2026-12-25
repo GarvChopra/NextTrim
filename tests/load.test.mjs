@@ -2,13 +2,12 @@ import {visitor} from './verified.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn,execFileSync} from 'node:child_process'
-import {readFile} from 'node:fs/promises'
 import {createInterface} from 'node:readline'
 import {setTimeout as sleep} from 'node:timers/promises'
 
 const jpg=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','testsrc=size=360x640','-frames:v','1','-c:v','mjpeg','-f','image2pipe','-'],{windowsHide:true})
 const frames=Buffer.concat(Array(30).fill(jpg))
-const audio=await readFile('public/demo.wav')
+const audio=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','anullsrc=r=24000:cl=mono','-t','1.5','-f','wav','pipe:1'],{windowsHide:true})
 for(const count of [5,10,25,50])test('One-second export burst '+count,{timeout:150000},async t=>{
  const port=4300+count,root='http://127.0.0.1:'+port
  const server=spawn(process.execPath,['server.mjs'],{windowsHide:true,env:{...process.env,PROMOCUT_PORT:String(port),FREE_ACCOUNT_CONFIRMED:'false',RENDER_EXTERNAL_HOSTNAME:''}})
@@ -21,10 +20,15 @@ for(const count of [5,10,25,50])test('One-second export burst '+count,{timeout:1
  }
  const requests=Array.from({length:count},(_,i)=>users[i%users.length])
  const start=Date.now()
+ const rejected={}
  const tickets=await Promise.all(requests.map(async post=>{
   const res=await post('/queue')
   const ticket=await res.json()
-  if(res.status===429||res.status===409)return null
+  if(res.status===429||res.status===409){
+   const reason=res.status+' '+ticket.error
+   rejected[reason]=(rejected[reason]||0)+1
+   return null
+  }
   assert.equal(res.status,200)
   return {post,id:ticket.id}
  }))
@@ -54,5 +58,5 @@ for(const count of [5,10,25,50])test('One-second export burst '+count,{timeout:1
   assert.ok((await result.arrayBuffer()).byteLength>1000)
   times.push(Date.now()-begin)
  }))
- console.log({users:users.length,count,completed:times.length,rejected:count-times.length,maxWaitMs:Math.max(...waits),maxRenderMs:Math.max(...times),maxHomeMs:Math.max(...browse)})
+ console.log({users:users.length,count,completed:times.length,rejected,maxWaitMs:Math.max(...waits),maxRenderMs:Math.max(...times),maxHomeMs:Math.max(...browse)})
 })

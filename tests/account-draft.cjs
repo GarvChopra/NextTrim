@@ -103,14 +103,38 @@ async function run() {
   await page.waitForSelector('#preview')
   await page.click('#save')
   await page.waitForSelector('aside:has-text("Saved to My Projects")')
+  let lookups=0
+  await page.route('https://lrclib.net/**',route=>{
+   lookups++
+   return route.fulfill({headers:{'access-control-allow-origin':'*'},json:[]})
+  })
+  await page.click('[data-tool=text]')
+  await page.click('#browserTools button:has-text("Edit song & lyrics")')
+  await page.waitForSelector('#lyrics')
+  assert.equal(await page.isChecked('#allowLookup'),false)
+  assert.equal(lookups,0)
+  await page.click('summary:has-text("Find or transcribe lyrics")')
+  await page.click('#findLyrics')
+  await page.waitForSelector('#findLyrics:enabled')
+  assert.equal(lookups,1)
+  console.log('PASS automatic online lyrics off and manual search available')
+  await page.evaluate(()=>{
+   for(const type of ['groq1','voice4','browser3'])localStorage.setItem('nexttrim.lyric.'+type+'.fixture','private sample')
+   localStorage.setItem('nexttrim.lyric.search.fixture','public sample')
+  })
   await page.reload()
+  await page.waitForSelector('header [data-go=projects]')
+  await page.waitForFunction(()=>!localStorage.getItem('nexttrim.lyric.groq1.fixture'))
+  assert.deepEqual(await page.evaluate(()=>['groq1','voice4','browser3','search'].map(
+   type=>localStorage.getItem('nexttrim.lyric.'+type+'.fixture'))),[null,null,null,'public sample'])
   await page.click('header [data-go=projects]')
   await page.locator('.project').filter({ hasText: 'Saved test draft' }).getByRole('button', { name: 'Open', exact: true }).click()
   await page.waitForSelector('#preview')
-  console.log('PASS local save, reload and reopen')
+  console.log('PASS private cache cleanup, public cache retention and device draft reopen')
 
+  let outsider
   if(process.env.NEXTTRIM_ACCOUNT_DRAFTS==='1'){
-   await verifyAccountCopy(browser,page,email,password)
+   outsider=await verifyAccountCopy(browser,page,email,password)
   }
   if(process.env.NEXTTRIM_TEST_CANCEL==='1')await verifyCancellation(page)
 
@@ -129,11 +153,64 @@ async function run() {
   assert.ok(bytes.length > 1024)
   assert.equal((await (await page.request.get(origin + '/account')).json()).account.remaining, 9)
   console.log('PASS 360p MP4 download and one export credit spent')
+  await verifySharedBrowser(page,outsider)
  } finally {
   await browser?.close()
   await stopServer()
   await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => {})
  }
+}
+
+async function verifySharedBrowser(page,outsider){
+ let calls=0
+ await page.route(origin+'/fast-transcript?*',route=>route.fulfill({
+  json:{language:'en',chunks:[{timestamp:[0,.8],text:'Synthetic caption '+(++calls)}]}
+ }))
+ const caption=()=>page.evaluate(async()=>{
+  const {transcribe}=await import('/lyrics.js')
+  const wav=new ArrayBuffer(44+32000),v=new DataView(wav)
+  for(const [at,value] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']]){
+   new Uint8Array(wav,at,value.length).set(new TextEncoder().encode(value))
+  }
+  for(const [at,value] of [[4,wav.byteLength-8],[16,16],[20,65537],[24,16000],[28,32000],[32,1048578],[40,32000]]){
+   v.setUint32(at,value,true)
+  }
+  new Int16Array(wav,44,160).fill(3000)
+  const song=new File([wav],'sample.wav',{type:'audio/wav'})
+  const result=await transcribe({song,analysis:{duration:1},audioId:'shared-test'},
+   new AbortController().signal,'en',()=>{},false,false,true)
+  return {text:result.text,stored:Object.keys(localStorage).some(k=>k.startsWith('nexttrim.lyric.groq1.'))}
+ })
+ const first=await caption()
+ assert.match(first.text,/Synthetic caption 1/)
+ assert.equal(first.stored,false)
+ await page.goto(origin)
+ await page.click('header [data-go=projects]')
+ await page.waitForSelector('.projectIntro')
+ await page.click('header [data-account=home]')
+ await page.click('#accountPanel .acSettings summary')
+ await Promise.all([page.waitForEvent('load'),page.click('#accountPanel [data-account=logout]')])
+ assert.equal((await (await page.request.get(origin+'/account')).json()).account,null)
+ if(outsider){
+  const signIn=async()=>(await page.request.post(origin+'/api/auth/sign-in/email',{
+   headers:{Origin:origin},data:outsider
+  })).status()
+  let status=await signIn()
+  if(status===429){await delay(11000);status=await signIn()}
+  assert.equal(status,200)
+  await page.goto(origin)
+  await page.click('header [data-go=projects]')
+ }else await login(page,randomUUID()+'@example.org')
+ await page.waitForSelector('.projectIntro')
+ const account=(await (await page.request.get(origin+'/account')).json()).account
+ assert.ok(account)
+ if(outsider)assert.equal(account.email,outsider.email)
+ assert.equal(await page.locator('.project').count(),0)
+ const second=await caption()
+ assert.match(second.text,/Synthetic caption 2/)
+ assert.equal(second.stored,false)
+ assert.equal(calls,2)
+ console.log('PASS same-profile logout and account switch with identical audio and mocked captions')
 }
 
 async function verifyCancellation(page){
@@ -218,7 +295,8 @@ async function verifyAccountCopy(browser,page,email,password){
 
  const outsider=await browser.newPage()
  await outsider.goto(origin)
- await login(outsider)
+ const outsiderEmail=randomUUID()+'@example.org'
+ const {password:outsiderPassword}=await login(outsider,outsiderEmail)
  assert.equal((await outsider.request.get(draftURL)).status(),404,'Another account must not see the saved copy')
  await outsider.close()
 
@@ -250,6 +328,7 @@ async function verifyAccountCopy(browser,page,email,password){
  await original.getByRole('button',{name:'Open',exact:true}).click()
  await page.waitForSelector('#preview')
  console.log('PASS existing local drafts survive removal of the account copy')
+ return {email:outsiderEmail,password:outsiderPassword}
 }
 
 run().then(() => process.exit(0), error => {

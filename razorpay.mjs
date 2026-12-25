@@ -31,12 +31,13 @@ export async function razorpay(store,{env=process.env,fetcher=fetch}={}){
   await run('INSERT INTO razorpay_orders(id,user_id,email,amount,currency,mode,created,policy) VALUES(?,?,?,?,?,?,?,?)',order.id,user.id,user.email,19900,'INR',mode(),Date.now(),'refund-v1')
   return {id:order.id,key:env.RAZORPAY_KEY_ID,amount:19900,currency:'INR',mode:mode()}
  }
- async function settle(orderId,paymentId,eventId){
+ async function settle(orderId,paymentId,eventId,requireCapture=false){
   const order=await one('SELECT * FROM razorpay_orders WHERE id=?',orderId)
   ensure(order&&order.mode===mode(),'Payment order unavailable.',404)
   const payment=await api('payments/'+encodeURIComponent(paymentId))
   ensure(payment.id===paymentId&&payment.order_id===order.id&&payment.amount===order.amount&&payment.currency===order.currency,'Payment details do not match the order.')
   const status=payment.status==='captured'&&payment.captured===true?'paid':payment.status==='failed'?'failed':'pending'
+  if(requireCapture)ensure(status==='paid','Capture is not confirmed. Check payment history again later.',409)
   return transaction(async()=>{
    const current=await one('SELECT * FROM razorpay_orders WHERE id=?',order.id)
    if(eventId&&await one('SELECT 1 FROM razorpay_events WHERE id=?',eventId))return {status:current.status}
@@ -75,6 +76,49 @@ export async function razorpay(store,{env=process.env,fetcher=fetch}={}){
   await run("UPDATE razorpay_orders SET status='cancelled' WHERE id=? AND user_id=? AND status='pending'",input.id,user.id)
   return {received:true}
  }
- async function history(user){signed(user);return all('SELECT id,amount/100 AS amount,created AS submitted,status,payment_id AS utr,mode FROM razorpay_orders WHERE user_id=? ORDER BY created DESC LIMIT 100',user.id)}
- return {create,cancel,verify,webhook,history,enabled:()=>Boolean(enabled())}
+ // A lost order response leaves no checkout callback. Only the owner may
+ // request closure, and elapsed time alone never establishes non-payment.
+ async function reconcile(user,input){
+  signed(user)
+  ensure(id(input?.id)&&input.closeIfUnpaid===true,'Confirm the abandoned checkout first.')
+  const order=await one('SELECT * FROM razorpay_orders WHERE id=? AND user_id=? AND mode=?',input.id,user.id,mode())
+  ensure(order,'Payment order unavailable.',404)
+  if(order.status!=='pending')return {status:order.status}
+  const activity=()=>one('SELECT count(*) AS n FROM razorpay_events WHERE order_id=?',order.id)
+  const before=await activity()
+  const path='orders/'+encodeURIComponent(order.id)
+  const [remote,list]=await Promise.all([api(path),api(path+'/payments')])
+  const matches=item=>item?.amount===order.amount&&item.currency===order.currency
+  const items=list?.items
+  ensure(remote?.id===order.id&&matches(remote)&&list?.entity==='collection'&&
+   Array.isArray(items)&&items.length===list.count&&items.length===remote.attempts&&
+   items.every(p=>matches(p)&&p.order_id===order.id&&id(p.id))&&
+   new Set(items.map(p=>p.id)).size===items.length,
+   'Payment details are incomplete. Leave this checkout pending and check again later.',409)
+  const captures=items.filter(p=>p.status==='captured'&&p.captured===true)
+  if(remote.status==='paid'&&remote.amount_paid===order.amount&&remote.amount_due===0&&captures.length===1){
+   return settle(order.id,captures[0].id,undefined,true)
+  }
+  const unpaid=remote.amount_paid===0&&remote.amount_due===order.amount&&
+   (items.length===0?remote.status==='created':
+    remote.status==='attempted'&&items.every(p=>p.status==='failed'&&p.captured===false))
+  if(!unpaid)return {status:'pending'}
+  ensure(Date.now()-order.created>=30*60000,'Please wait 30 minutes after starting checkout before closing it.',409)
+  return transaction(async()=>{
+   // An authorization can arrive during the provider reads while the status
+   // still says pending. Never close from the now stale snapshot.
+   if((await activity()).n!==before.n||(!items.length&&before.n>0))
+    return one('SELECT status FROM razorpay_orders WHERE id=?',order.id)
+   const {changes}=await run("UPDATE razorpay_orders SET status='cancelled' WHERE id=? AND user_id=? AND mode=? AND status='pending'",order.id,user.id,order.mode)
+   if(changes)await run('INSERT INTO razorpay_events VALUES(?,?,?,?)',randomUUID(),order.id,'closed_unpaid',Date.now())
+   return one('SELECT status FROM razorpay_orders WHERE id=?',order.id)
+  })
+ }
+ async function history(user){
+  signed(user)
+  const rows=await all(`SELECT id,amount/100 AS amount,created AS submitted,status,payment_id AS utr,mode FROM razorpay_orders WHERE user_id=?
+   ORDER BY CASE WHEN status='pending' AND mode=? THEN 0 ELSE 1 END,created DESC LIMIT 100`,user.id,mode())
+  return rows.map(row=>({...row,canReconcile:Boolean(enabled()&&row.mode===mode()&&row.status==='pending')}))
+ }
+ return {create,cancel,verify,webhook,reconcile,history,enabled:()=>Boolean(enabled())}
 }

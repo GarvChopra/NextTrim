@@ -339,8 +339,8 @@ function create(editing=false,workflow=""){
  <div class=pair>${field('genre','Genre')+field('mood','Mood')}</div>
  ${field('date','Release date','date')+field('link','Streaming link','url')}
  </div><div><h3>Lyrics & visuals</h3><details><summary>Find or transcribe lyrics</summary><div class=lyricTools>
- <label><input type=checkbox id=allowLookup checked> Auto-match tagged songs on LRCLIB</label>
- <p>Only title and artist are sent. Duration is checked here. Turn off for private releases.</p>
+ <label><input type=checkbox id=allowLookup> Auto-match tagged songs on LRCLIB</label>
+ <p>Find lyrics and auto-match send the song title and artist to LRCLIB. Duration is checked on this device.</p>
  <div class=row><button id=findLyrics>Find lyrics</button><button type=button id=voiceLyrics>Extract lyrics from audio</button><select id=voiceLanguage aria-label="Audio language">${captionOptions}</select><button type=button id=cancelLyrics hidden>Stop</button></div>
  ${fastCaptionChoice()}<p>On device by default · Up to 5 minutes. First use downloads a speech model. Check the words before export.</p>
  <p id=lyricNotice role=status></p></div></details>

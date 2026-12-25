@@ -469,12 +469,13 @@ http.createServer(async(req,res)=>{
     requireOK(req.method==='POST' && (!req.headers.origin || req.headers.origin===origin) && req.headers['sec-fetch-site']!=='cross-site','Same-origin requests only',403)
     let result
     if(path==='/begin')limit('attempt:'+client(req),24,60000)
-    if(['/account/payments/order','/account/payments/verify','/account/payments/cancel'].includes(path)){
+    if(['/account/payments/order','/account/payments/verify','/account/payments/cancel','/account/payments/reconcile'].includes(path)){
       requireOK(req.headers.origin===origin,'Same-origin requests only.',403)
       limit('payment:'+req.user.id,15,60000)
       let input
       try{input=JSON.parse(await body(req,4096))}catch(e){if(e.status)throw e;requireOK(false,'Invalid request.')}
-      result=path.endsWith('/cancel')?await ledger.payment.cancel(req.user,input):path.endsWith('/order')?await ledger.payment.create(req.user,input):await ledger.payment.verify(req.user,input)
+      const action=path.endsWith('/order')?'create':path.split('/').at(-1)
+      result=await ledger.payment[action](req.user,input)
     }else if(path==='/account/creator-asset'){
       requireOK(req.headers.origin===origin,'Same-origin requests only.',403)
       requireOK(creatorAsset(q.get('id')),'Unknown asset.',404)

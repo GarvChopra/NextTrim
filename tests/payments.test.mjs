@@ -13,7 +13,7 @@ test('payment HTTP authentication, disabled legacy endpoints and webhook rejecti
   let ready=false
   for(let i=0;i<150;i++){try{if((await fetch(origin+'/health')).ok){ready=true;break}}catch{}await sleep(100)}
   assert.ok(ready,'server started')
-  for(const path of ['/account/payments/order','/account/payments/verify','/account/payments/submit','/account/payments/decide']){
+  for(const path of ['/account/payments/order','/account/payments/verify','/account/payments/reconcile','/account/payments/submit','/account/payments/decide']){
    const response=await fetch(origin+path,{method:'POST',headers:{origin,'Content-Type':'application/json'},body:'{}'})
    assert.equal(response.status,401)
   }

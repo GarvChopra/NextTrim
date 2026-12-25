@@ -16,7 +16,8 @@ export async function payments(store){
  async function history(user){
   ensure(user,'Sign in to continue.',401)
   const legacy=await all('SELECT id,utr,amount,submitted,status,decided,reason FROM payments WHERE user_id=? ORDER BY submitted DESC LIMIT 100',user.id)
-  return [...legacy,...await gateway.history(user)].sort((a,b)=>b.submitted-a.submitted).slice(0,100)
+  return [...legacy,...await gateway.history(user)].sort((a,b)=>
+   Number(!!b.canReconcile)-Number(!!a.canReconcile)||b.submitted-a.submitted).slice(0,100)
  }
  return {...gateway,live:gateway.enabled,history}
 }
