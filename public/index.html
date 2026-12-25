@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#0c0c0e"><link rel=stylesheet href="/style.css">
 <link rel=stylesheet href="/library.css"><link rel=stylesheet href="/studio.css"><link rel=stylesheet href="/desk.css"><link rel=stylesheet href="/account.css"><link rel=stylesheet href="/front.css"><link rel="stylesheet" href="/analytics.css"><link rel=stylesheet href="/exhibit.css"><header id="mast"><button class=brand data-go=home><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#ff5036"/><path fill="#170a09" d="M7 28V8h5l12 13V8h5v20h-5L12 15v13z"/><path stroke="#ff5036" stroke-width="2" d="M13 27 23 9"/></svg>NextTrim</button><nav id="links"><button class="homeOnly" data-section="voiceStory">AutoEdit AI</button><button data-go=showcase>Showcase</button><button data-go=market>Marketplace</button><button data-account=pricing>Pricing</button><button data-go=projects>My Projects</button></nav>
 <div class="access"><button data-account=home>Log in</button><button class="primary" data-go=create>Create</button><button id="person" aria-expanded="false" aria-controls="profile" aria-label="Profile"></button><button id="more" aria-expanded="false" aria-controls="profile" aria-label="More navigation">☰</button></div>
-<div id="profile" hidden><button class="homeOnly" data-go="studio">Inside Studio</button><button class="homeOnly" data-section="templates">Creative tools</button><button class="homeOnly" data-section="contact">Contact &amp; support</button><button data-account=dashboard>Profile & credits</button><button data-go=projects>My Projects</button><button data-go=studio>Quick Create</button><button data-go=market>Marketplace</button><button data-go=showcase>Showcase</button><button data-account=pricing>Pricing</button><button data-account=history>Billing</button><button data-go=demo>Demo project</button><button data-go=ideas>Idea Machine</button><button data-go=settings>Settings</button><button data-account=logout>Log out</button></div></header>
+<div id="profile" hidden><button class="homeOnly" data-go="studio">Inside Studio</button><button class="homeOnly" data-section="templates">Music visualizer</button><button class="homeOnly" data-section="contact">Contact &amp; support</button><button data-account=dashboard>Profile & credits</button><button data-go=projects>My Projects</button><button data-go=studio>Quick Create</button><button data-go=market>Marketplace</button><button data-go=showcase>Showcase</button><button data-account=pricing>Pricing</button><button data-account=history>Billing</button><button data-go=demo>Demo project</button><button data-go=ideas>Idea Machine</button><button data-go=settings>Settings</button><button data-account=logout>Log out</button></div></header>
 <main></main><section id="analytics-choice" hidden aria-labelledby="analytics-title">
 <strong id="analytics-title">Optional site analytics</strong>
 <p>Allow Google Analytics to count visits and page views. You can change your choice in the Privacy Policy.</p>
@@ -29,65 +29,59 @@
 <button data-go=studio>Explore Studio<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
 </div></div>
 </section>
-<section id=voiceStory aria-labelledby=autoHeadline>
+<section id=voiceStory class=chapter aria-labelledby=autoHeadline>
 <div id=showcase>
-<div class=cutCopy><label>AutoEdit AI</label>
+<div class=rushes aria-hidden=true>
+<img loading=lazy src="/launch/scene-472.webp" alt=""><img loading=lazy src="/launch/scene-749.webp" alt=""><img loading=lazy src="/launch/scene-475.webp" alt="">
+</div>
+<div class=autoCopy><div class=eyeline>AutoEdit AI</div>
 <h2 id=autoHeadline>Raw footage.<br>Refined by AI.</h2>
 <p>Turn your voiceover, script and clips into a professionally edited video.</p>
-<button class=go data-go=autoedit>Explore AutoEdit AI<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 10h15m-6-6 6 6-6 6"/></svg></button></div>
-<div class=cutSequence aria-hidden=true>
-<div class=cutSources><span>Voiceover</span> + <span>Script</span> + <span>Clips</span></div><div class=cutRuler></div>
-<div class=cutShots>
-<img loading=lazy src="/cuts/472.webp" alt="">
-<img loading=lazy src="/cuts/749.webp" alt="">
-<img loading=lazy src="/cuts/475.webp" alt="">
+<button class=go data-go=autoedit>Explore AutoEdit AI &nbsp; →</button></div>
+<div class=assemblyLine aria-hidden=true>
+<div class=narration><strong>Voiceover</strong><svg viewBox="0 0 600 38" preserveAspectRatio="none"><path stroke="currentColor" stroke-width="2"/></svg></div>
+<div class=sceneWords><span>Before sunrise</span><span>the mist lifts</span><span>and the lake appears</span></div>
+<div class=edl></div><div class=cursorLine></div>
 </div>
-<div class=cutCaptions><span>Above the trees</span><span>through the mist</span><span>into the blue</span></div>
-<div class=cutNeedle></div>
-</div></div></section>
-<section id=templates aria-label="Music and lyrics">
-<article class=sonic>
-<div class=artwork><canvas width=1120 height=660 aria-label="Audio-reactive contours"></canvas><button class=audition id=listen>▶ Play track</button></div>
-<h2>Music visualizer</h2>
-<p>Turn the bass, melody and percussion into motion that follows your track.</p>
-<button class=jumpIn data-go=create data-format=Audio>Create a Visualizer <span>→</span></button>
-<audio src="/launch/track.mp3" preload=none></audio>
-</article>
-<article class=letterpress>
-<div class=artwork>
-<button id=type aria-label="Play or pause animated lyrics">
-<span class=printStudy aria-hidden=true><b>ONE</b><b>MORE</b><b>TIME</b></span>
-<video muted playsinline src="/launch/type.mp4" preload=none poster="/launch/type.webp"></video>
-</button>
-<button class=audition id=letters>▶ Play lyric preview</button>
+</div></section>
+<section id=editStage class=chapter aria-labelledby=editTitle>
+<div class=editorHeading><div><div class=eyeline>Video editor</div>
+<h2 id=editTitle>Inside Studio</h2></div>
+<p>Trim a shot, choose a transition and mix the soundtrack on one timeline.</p>
+<button class=go data-go=studio>Explore Studio &nbsp; →</button></div>
+<div class=editorView><img loading=lazy width=1366 height=840 src="/launch/Text.webp" alt="NextTrim Studio with caption controls and a layered video timeline"></div>
+<div class=panelSwitch role=group aria-label="Show Studio tools">
+<button data-panel=Text aria-pressed=true>Captions</button><button data-panel=Effects aria-pressed=false>Effects</button><button data-panel=Layers aria-pressed=false>Layers</button><button data-panel=Music aria-pressed=false>Audio</button>
 </div>
-<h2>Animated lyrics</h2>
-<p>Time a line, highlight a word and give each verse its own typography.</p>
-<button class=jumpIn data-go=create data-format=Lyric>Create a Lyrics Video <span>→</span></button>
-<small><a href="https://archive.org/details/jamendo-124697">Airplane Mode · Josh Woodward</a> · silent excerpt · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></small>
-</article>
 </section>
-<section id=workbench aria-labelledby=toolsTitle>
-<div><label>Creative tools</label><h2 id=toolsTitle>Make the cut.</h2></div>
-<nav aria-label="Creative tools">
-<button data-go=studio>Studio <span>Trim clips, layer text and mix audio</span></button>
-<button data-go=market>Marketplace <span>Start with a ready-to-edit template</span></button>
-<button data-go=ideas>Idea Machine <span>Plan a release or short video</span></button>
-</nav></section>
-<section id=plans aria-labelledby=planTitle>
-<header class=planIntro><h2 id=planTitle>One-time plans</h2><p>No subscriptions or recurring charges.</p></header>
-<table aria-label="Compare NextTrim plans">
-<thead><tr><th scope=col>Plan</th><th scope=col>Free<b>₹0</b></th><th scope=col>Creator<b>₹199</b></th><th scope=col>AI Creator<b>₹299</b></th></tr></thead>
-<tbody>
-<tr><th scope=row>Exports</th><td>10 lifetime</td><td>60</td><td>60</td></tr>
-<tr><th scope=row>Resolution</th><td>720p</td><td>1080p</td><td>1080p</td></tr>
-<tr><th scope=row>Watermark-free</th><td>First 2</td><td>All</td><td>All</td></tr>
-<tr><th scope=row>Templates &amp; music</th><td>Free</td><td>All</td><td>All</td></tr>
-<tr><th scope=row>Custom branding</th><td>—</td><td>Included</td><td>Included</td></tr>
-<tr><th scope=row>AutoEdit AI</th><td>—</td><td>—</td><td>10 credits<br>Preview</td></tr>
-</tbody><tfoot><tr><td><button data-account=pricing>Plan details</button></td><td><button data-go=create>Start free</button></td>
-<td><button class=go data-account=pricing id=creatorPlan>Buy Creator</button></td>
-<td><button data-go=autoedit>See preview</button></td></tr></tfoot></table>
+<section id=templates class=chapter aria-labelledby=soundTitle>
+<canvas width=1600 height=900 aria-hidden=true></canvas>
+<div class=soundCopy><div class=eyeline>Music visualizer</div>
+<h2 id=soundTitle>See sound.</h2>
+<p>Play the track. Watch the bass open up the folds and the high notes ripple through them.</p>
+<button id=listen>▶ &nbsp; Play track</button>
+<button class=jumpIn data-go=create data-format=Audio>Create a Visualizer &nbsp; →</button></div>
+<audio src="/launch/track.mp3" preload=none></audio>
+</section>
+<section id=lyricsStage class=chapter aria-labelledby=verseTitle>
+<div class=verseHeading><div class=eyeline>Animated lyrics</div><h2 id=verseTitle>Every word on cue.</h2></div>
+<div class=verseShow aria-label="One more time, before the lights go out">
+<div class=verseArt aria-hidden=true><div><b>One</b> <b>more</b> <b>time</b></div>
+<div><b>before</b> <b>the</b> <b>lights</b></div>
+<div><b>go</b> <b>out</b></div></div>
+<button id=type aria-label="Play or pause lyric preview"><video muted playsinline src="/launch/type.mp4" preload=none poster="/launch/type.webp"></video></button>
+</div>
+<div class=verseActions><button class=go data-go=create data-format=Lyric>Create a Lyrics Video &nbsp; →</button><button id=letters>▶ &nbsp; Play lyric preview</button></div>
+<small><a href="https://archive.org/details/jamendo-124697">Airplane Mode · Josh Woodward</a> · silent excerpt · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></small>
+</section>
+<section id=plans class=chapter aria-labelledby=planTitle>
+<div class=planIntro><div class=eyeline>Pricing</div><h2 id=planTitle>Pay once. Keep creating.</h2><p>No subscriptions or recurring charges.</p></div>
+<div class=tiers>
+<article><h3>Free</h3><strong>₹0</strong><ul><li>10 lifetime exports at 720p</li><li>First 2 without a watermark</li><li>Free music and templates</li></ul><button data-go=create>Start free</button></article>
+<article><h3>Creator</h3><strong>₹199</strong><ul><li>60 exports at 1080p</li><li>No watermark</li><li>Premium music and templates</li><li>Custom branding</li></ul><button class=go data-account=pricing id=creatorPlan>Buy Creator</button></article>
+<article><h3>AI Creator <em>Preview</em></h3><strong>₹299</strong><ul><li>Everything in Creator</li><li>60 exports at 1080p</li><li>10 AI credits</li><li>AutoEdit AI</li></ul><button data-go=autoedit>Explore preview</button></article>
+</div>
+<button class=planDetails data-account=pricing>View plan details &nbsp; →</button>
 </section>
 <footer id="contact">
 <div class="endBeat"><h2>Start your next cut<span>.</span></h2><button class="go" data-go=create>Create Now &nbsp; →</button></div>
@@ -96,8 +90,8 @@
 <a href="mailto:garvchopra0810@gmail.com">garvchopra0810@gmail.com ↗</a>
 <button data-account="support">Get help</button>
 <div class="sharing">Share on <a href="https://twitter.com/intent/tweet?url=https%3A%2F%2Fnexttrim.in%2F" target="_blank" rel="noopener noreferrer">X ↗</a> <a href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fnexttrim.in%2F" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a></div></div>
-<div><h3>NextTrim</h3><button data-go=home>Home</button><button data-go="studio">Inside Studio</button><button data-go=showcase>Showcase</button><button data-section="templates">Creative tools</button></div>
-<div><h3>Create</h3><button data-go=create>Quick Create</button><button data-go=market>Marketplace</button><button data-account=pricing>Pricing</button><button data-go=demo>Demo project</button><button data-go=ideas>Idea Machine</button></div>
+<div><h3>NextTrim</h3><button data-go=home>Home</button><button data-go="studio">Inside Studio</button><button data-go=showcase>Showcase</button><button data-section="templates">Music visualizer</button></div>
+<div><h3>Create</h3><button data-go=create>Quick Create</button><button data-go=market>Marketplace</button><button data-account=pricing>Pricing</button><button data-go=demo>Demo project</button><button data-go=ideas>Idea Machine</button><button data-section="lyricsStage">Animated lyrics</button></div>
 <div><h3>Legal</h3><button data-account=privacy>Privacy Policy</button><button data-account=terms>Terms and Conditions</button><button data-account=refunds>Refund Policy</button><button data-account=cancellation>Cancellation Policy</button></div>
 </div>
 <div class="colophon"><strong>NextTrim</strong><button data-go=home>Back to top ↑</button></div>

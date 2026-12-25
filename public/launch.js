@@ -15,30 +15,80 @@ const visibility=new IntersectionObserver(([e])=>{
  if(!e.isIntersecting)reel.pause()
  else if(!reduce){
   if(!reel.src)reel.src='/launch/nocturne.mp4'
-  reel.play().catch(()=>{})
+  reel.play().catch(error=>{
+  if(error.name!=='AbortError')document.querySelector('aside').textContent='Preview unavailable. Please try again.'
+ }).catch(()=>{})
  }
 })
 visibility.observe(reel)
+const panels=[...root.querySelectorAll('[data-panel]')]
+const stage=$('.editorView'), shot=$('.editorView img')
+function framePanel(name){
+ const offset=stage.scrollWidth-stage.clientWidth
+ stage.scrollLeft=name==='Text'?offset/2:0
+}
+shot.onload=()=>framePanel('Text')
+framePanel('Text')
+for(const b of panels)b.onclick=()=>{
+ const panel=b.dataset.panel
+ shot.onload=()=>framePanel(panel)
+ shot.src='/launch/'+panel+'.webp'
+ shot.alt='NextTrim Studio with '+b.textContent+' controls'
+ for(const item of panels)item.setAttribute('aria-pressed',String(item===b))
+}
+// Illustrative track for the homepage sequence, independent of project media.
+const wave=$('.narration path')
+let bars=''
+for(let x=1;x<600;x+=4){
+ const a=(3+14*Math.sin(x*.035)**2)*(.55+.45*Math.cos(x*3.7)**2)
+ bars+='M'+x+' '+(19-a).toFixed(1)+'v'+(2*a).toFixed(1)
+}
+wave.setAttribute('d',bars)
+
 const track=$('audio'),letters=$('#type video')
 function play(el){
  for(const v of [track,letters])if(v!==el)v.pause()
- el.play()
+ el.play().catch(error=>{
+  if(error.name!=='AbortError')document.querySelector('aside').textContent='Preview unavailable. Please try again.'
+ })
 }
 $('#letters').onclick=$('#type').onclick=()=>letters.paused?play(letters):letters.pause()
 letters.onplay=()=>{ $('#type').dataset.playing='';$('#letters').textContent='Ⅱ Pause' }
 letters.onpause=()=>$('#letters').textContent='▶ Play lyric preview'
 letters.onended=()=>delete $('#type').dataset.playing
-const c=$('canvas').getContext('2d')
+const words=[...root.querySelectorAll('.verseArt b')]
+const canvas=$('canvas'),c=canvas.getContext('2d')
+let visible=false,wordTimer,index=0,previous=0
+function nextWord(){
+ for(const [n,word] of words.entries())word.classList.toggle('current',n===index)
+ const delay=[450,460,850,380,270,780,440,1300][index]
+ index=(index+1)%words.length
+ wordTimer=setTimeout(nextWord,delay)
+}
+function sizeCanvas(){
+ const {width,height}=canvas.getBoundingClientRect()
+ const scale=Math.min(devicePixelRatio||1,1800/width,1250/height)
+ canvas.width=Math.round(width*scale)
+ canvas.height=Math.round(height*scale)
+ draw()
+}
 let ac,meter,data,raf
 // Bass opens the inner fold, midrange and treble shape the outer contours.
-function draw(){
- c.clearRect(0,0,1120,660)
+function draw(now=performance.now()){
+ cancelAnimationFrame(raf)
+ if(visible&&!reduce)raf=requestAnimationFrame(draw)
+ if(now-previous<32&&previous>0&&visible&&!reduce)return
+ previous=now
+ const w=canvas.width,h=canvas.height,mobile=canvas.clientWidth<=760
+ c.clearRect(0,0,w,h)
  if(meter)meter.getByteFrequencyData(data)
- const t=track.currentTime
+ const t=reduce?0:now*.00042
  const energy=(a,b)=>meter?data.subarray(a,b).reduce((n,v)=>n+v,0)/(255*(b-a)):0
  const low=energy(1,9),mid=energy(10,50),high=energy(50,160)
  c.save()
- c.translate(560,330)
+ c.translate(w*(mobile ? .51 : .78),h*(mobile ? .26 : .5))
+ const scale=mobile?Math.min(w/710,h/1200):Math.min(w/1150,h/720)
+ c.scale(scale,scale)
  c.rotate(-.27)
  c.globalCompositeOperation='lighter'
  for(let j=0;j<66;j++){
@@ -58,21 +108,38 @@ function draw(){
   c.stroke()
  }
  c.restore()
- if(!track.paused)raf=requestAnimationFrame(draw)
 }
-draw()
+const resize=new ResizeObserver(()=>{previous=0;sizeCanvas()})
+resize.observe(canvas)
+sizeCanvas()
 $('#listen').onclick=()=>{
+ if(!window.AudioContext)return track.paused?play(track):track.pause()
  if(!ac){
  ac=new AudioContext();meter=ac.createAnalyser();meter.fftSize=512;data=new Uint8Array(256)
  ac.createMediaElementSource(track).connect(meter).connect(ac.destination)
  }
  ac.resume();track.paused?play(track):track.pause()
 }
-track.onplay=()=>{$('#listen').textContent='Ⅱ Pause';draw()}
-track.onpause=()=>{$('#listen').textContent='▶ Listen to the track';cancelAnimationFrame(raf)}
-const observer=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)(e.target.localName==='canvas'?track:e.target).pause()}))
-for(const el of [letters,$('canvas')])observer.observe(el)
-
-
-return ()=>{visibility.disconnect();reel.pause();observer.disconnect();for(const v of [letters,track])v.pause();cancelAnimationFrame(raf);ac?.close()}
+track.onplay=()=>{$('#listen').textContent='Ⅱ Pause track';draw()}
+track.onpause=()=>{$('#listen').textContent='▶ Play track'}
+const observer=new IntersectionObserver(entries=>{
+ for(const e of entries){
+  if(e.target===canvas){
+   visible=e.isIntersecting
+   if(visible)draw()
+   else{track.pause();cancelAnimationFrame(raf)}
+  }else{
+   clearTimeout(wordTimer)
+   if(!e.isIntersecting)letters.pause()
+   else if(!reduce)nextWord()
+  }
+ }
+})
+observer.observe(canvas)
+observer.observe($('.verseShow'))
+return ()=>{
+ visibility.disconnect();observer.disconnect();resize.disconnect()
+ for(const v of [reel,letters,track])v.pause()
+ clearTimeout(wordTimer);cancelAnimationFrame(raf);ac?.close()
+}
 }
