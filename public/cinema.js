@@ -5,9 +5,12 @@ const scores=new Map(),loading=new Map(),faces=new Map(),pool=new Map()
 export async function loadFilm(id,{verify=false,warm}={}){
  if(!verify&&scores.has(id))return scores.get(id)
  if(!loading.has(id)){
-  loading.set(id,fetch('/film-score?id='+encodeURIComponent(id)).then(async r=>{
+  const builtin=designs.get(id)?.score
+  loading.set(id,(builtin?Promise.resolve(builtin):fetch('/film-score?id='+encodeURIComponent(id)).then(async r=>{
    if(!r.ok)throw Object.assign(Error(r.status===403||r.status===401?'Sign in with Creator to use this film.':'Could not load film. Try again.'),{status:r.status})
-   const score=await r.json(),name=score.font
+   return r.json()
+  })).then(async score=>{
+   const name=score.font
    if(!faces.has(name)){
     const face=new FontFace('nt-'+name,'url("/type/'+name+'.ttf")')
     faces.set(name,face.load().then(f=>document.fonts.add(f)).catch(err=>{faces.delete(name);throw err}))

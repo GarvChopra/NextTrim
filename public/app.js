@@ -344,21 +344,22 @@ function create(editing=false,workflow=""){
  <details><summary>Replace footage or add artwork</summary>${assetFields()}</details>${field('instructions','Creative notes')}</div></div>`:''
  screen(`<section class="page create songSetup ${editing?'songEdit':''}">
  <h2>${editing?'Edit song & lyrics':workflow==='Lyric'?'Lyrics Video':workflow==='Audio'?'Music Visualizer':'Quick Create'}</h2>
- <p class=lede>${editing?'Update your track, lyrics and release details.':'Choose your song and the part you want to use.'}</p>
+ <p class=lede>${editing?'Update your track, lyrics and release details.':'Add your track, choose a length and open Studio.'}</p>
  ${editing?'':'<div class="voiceMode" role="group" aria-label="What are you making?"><button type=button id=musicMode aria-pressed=true><b>Music video</b></button><button type=button id=voiceMode aria-pressed=false><b>Voiceover <em>Creator</em></b></button></div><div class="quickLayout"><div class="quickMedia">'}
- <label id=drop><span class=uploadIcon aria-hidden=true>↑</span><strong>Drop your song here</strong><span class=choose>Choose audio</span><input id=audio type=file accept="audio/*,.m4a"><span>MP3, WAV, M4A · Up to 150 MB</span></label><div id=info role=status></div>
+ <div class="trackFile"><label id=drop><span class=uploadIcon aria-hidden=true>↑</span><strong>Drop your song here</strong><span class=choose>Choose audio</span><input id=audio type=file accept="audio/*,.m4a"><span>MP3, WAV, M4A · Up to 150 MB</span></label><div id=info role=status></div></div>
 
  <video id="sourcePreview" hidden playsinline preload="auto" aria-label="Narrated clip preview"></video>
  <div id=excerpt hidden>
  <div class=cutHeader><div>Song section <output id=cut for="startAt duration"></output></div>
- <label>Length<select id=duration></select></label></div>
+ <label>Length<select id=duration required></select></label></div>
+ ${editing?'':'<label id="outputShape">Video format<select id="quickRatio"><option value="9:16">Reels & Shorts · 9:16</option><option value="16:9">YouTube · 16:9</option><option value="1:1">Square · 1:1</option></select></label>'}
  <canvas id=wave width=1200 height=60></canvas>
  <input type=range id=startAt aria-label="Excerpt start" step=.01 min=0>
  <button type=button id=audition>▶ Play selection</button>
  </div>
  ${editing?'':`
  <div class="sceneUploads">
-  <label><span>Add clips or photos</span><input id="starterClips" type="file" accept="video/*,image/jpeg,image/png,image/webp,image/avif" multiple></label>
+  <label class="addFootage"><span>Add clips or photos</span><input id="starterClips" type="file" accept="video/*,image/jpeg,image/png,image/webp,image/avif" multiple></label>
   <div id="clipList"></div>
  </div>
  </div><div class="quickSettings">
@@ -388,7 +389,14 @@ function create(editing=false,workflow=""){
  <button class=primary id=quick>${editing?'Back to Studio':'Continue to Studio'} →</button></div>${editing?'':'</div></div>'}</section>`)
  bind()
  const duration=$('#duration'),submit=$('#quick')
+ if(!editing){
+  const settings=$('.quickSettings'),uploads=$('.sceneUploads')
+  settings.insertBefore(uploads,$('#buildStatus'))
+ }
  const voiceMode=$('#voiceMode')
+ const shape=$('#quickRatio')
+ if(shape)shape.value=p.ratio
+ let needsLength=!editing&&!p.inStudio
  const files=[]
  let sourceVideo
  let captionMode='auto'
@@ -400,7 +408,7 @@ function create(editing=false,workflow=""){
   const guide=files.includes(p.song)
    ?'Your video includes the voice. Check the clip below.'
    :'Upload a video with speech, or pair a voice recording with clips or photos.'
-  $('.songSetup .lede').textContent=voice?guide:'Choose your song and the part you want to use.'
+  $('.songSetup .lede').textContent=voice?guide:'Add your track, choose a length and open Studio.'
   const action={auto:'Generate captions',script:'Use script in Studio',off:'Open in Studio'}[captionMode]
   submit.textContent=(voice?action:'Continue to Studio')+' →'
  }
@@ -460,6 +468,8 @@ function create(editing=false,workflow=""){
   if(!voice&&account()?.plan!=='creator'&&!await allowAI())return
   if(!voiceMode.isConnected)return
   voice=next
+  $('#outputShape').hidden=voice
+  if(!voice&&p.song){needsLength=true;info()}
   player.pause()
   if(!voice)player.hidden=true
   $('#audio').accept=voice?'audio/*,video/mp4,video/webm,video/quicktime':'audio/*,.m4a'
@@ -564,15 +574,35 @@ function create(editing=false,workflow=""){
  const a=p.analysis,slider=$('#startAt')
  $('#excerpt').hidden=false
  duration.replaceChildren()
- for(const n of lengths(p))duration.add(new Option(lengthLabel(n,a.duration),n))
- duration.value=p.length
+ for(const n of lengths(p)){
+  const label=lengthLabel(n,a.duration)
+  duration.add(new Option(!editing&&n!==a.duration?'Reel · '+label:label,n))
+ }
+ if(needsLength&&!voice){
+  const placeholder=new Option('Full track or reel?','')
+  placeholder.disabled=true
+  duration.prepend(placeholder)
+  duration.value=''
+ }else duration.value=p.length
  duration.onchange=()=>{
+  needsLength=false
+  slider.disabled=play.disabled=false
   p.length=+duration.value
   slider.max=Math.max(0,a.duration-p.length)
   slider.oninput()
  }
  slider.max=Math.max(0,a.duration-p.length);slider.value=p.start
  const display=()=>{
+ if(!duration.value){
+  slider.hidden=false
+  slider.disabled=play.disabled=true
+  $('#cut').textContent=''
+  $('#buildStatus').textContent='Choose full track or a shorter reel.'
+  waveform(a.waveform,0,0,1)
+  return
+ }
+ slider.disabled=play.disabled=false
+ slider.hidden=p.length===a.duration
  $('#cut').textContent=stamp(p.start)+' – '+stamp(p.start+p.length)
  $('#buildStatus').textContent=p.length>maxSeconds()+.01?'You can edit the full track. Export limit on this server is '+maxSeconds()+'s.':''
  waveform(a.waveform,audio.currentTime/a.duration,p.start/a.duration,(p.start+p.length)/a.duration)
@@ -610,7 +640,7 @@ function create(editing=false,workflow=""){
  if(previous>=0)files.splice(previous,1)
  sourceVideo=narratedVideo?file:null
  if(sourceVideo)files.unshift(sourceVideo)
- if(!editing)showFiles()
+ if(!editing){needsLength=true;showFiles()}
  if(voice||p.marketTemplate==='voice-cut'){p.start=0;p.length=a.duration}
  info()
  if(editing)await lyricUI.load(meta)
@@ -639,7 +669,9 @@ function create(editing=false,workflow=""){
  if(submit.disabled)return toast('Finishing song analysis. You can stop lyric lookup to continue.')
  lyricUI?.cancel()
  if(!p.song)return toast(voice?'Choose a video or voice recording first.':'Choose a song first.')
+ if(!duration.value){duration.focus();return toast('Choose full track or a reel length first.')}
  if(voice)return buildVoice()
+ if(shape)p.ratio=shape.value
  p.title=p.title.trim()
  if(!p.title){$('#title').focus();return toast('Enter the song name.')}
  p.artist=p.artist.trim()
@@ -867,6 +899,16 @@ async function editor(){
  layerPanel(p,images,cv,a,media,save,toast)
  const clips=()=>plan(p).map((scene,i)=>scene.clip||{source:i,weight:(scene.next-scene.at)/p.length})
  const snapshot=()=>({items:p.timeline,time:a.currentTime,markers:p.markers})
+ const lyricState=()=>Object.fromEntries(['lines','lyrics','original','lyricSource','lyricRecord','lyricPermission','transcriptReviewed','pack','copyDraft'].map(k=>[k,p[k]]))
+ function replaceLyrics(patch){
+  Object.assign(p,patch)
+  scenes()
+  cv.dispatchEvent(new Event('lyricsedit'))
+  cv.dispatchEvent(new Event('timelineedit'))
+  $('#undo').disabled=!undo.length
+  $('#redo').disabled=!redo.length
+  save()
+ }
  function applyTimeline(items,time=a.currentTime,markers=p.markers){
   p.markers=markers
   p.timeline=items
@@ -886,6 +928,11 @@ async function editor(){
  }
  function restore(from,to){
   if(!from.length)return
+  if(from.at(-1).lyricEdit){
+   to.push({lyricEdit:lyricState()})
+   replaceLyrics(from.pop().lyricEdit)
+   return
+  }
   to.push(snapshot())
   const {items,time,markers}=from.pop()
   applyTimeline(items,Math.max(p.start,Math.min(time,p.start+p.length-.001)),markers||[])
@@ -1001,7 +1048,14 @@ async function editor(){
   finally{button.disabled=false;button.textContent=caption}
  }
  $('#direct').onclick=direction;$('#results').onclick=results
- $('#timing').onclick=timing
+ function clearLyrics(){
+  undo.push({lyricEdit:lyricState()})
+  redo.length=0
+  replaceLyrics({lines:[],lyrics:'',original:'',lyricSource:null,lyricRecord:null,lyricPermission:false,transcriptReviewed:false,pack:null,copyDraft:null})
+  toast('All lyrics removed. Use Undo to restore them.')
+ }
+ $('#timing').onclick=()=>timing(clearLyrics)
+ $('#timing').addEventListener('clearlyrics',clearLyrics)
  $('#suggest').onclick=()=>{p.start=p.length===30?p.analysis.start30:p.analysis.start;sync(true);scenes();save()}
  $('#here').onclick=()=>{p.start=a.currentTime;sync();scenes();save()}
  scrub.oninput=()=>{p.start=+scrub.value;a.currentTime=p.start}
@@ -1074,7 +1128,7 @@ async function editor(){
  }tick(50)
  await save()
 }
-function timing(){
+function timing(clear){
  if(dialog.open)return
  const returnTime=audio.currentTime
  audio.pause()
@@ -1082,7 +1136,7 @@ function timing(){
  dialog.classList.add('lineSheet')
  modal.innerHTML=`<div class="lyricsHead"><h3>Lyrics</h3><button id="lyricsDone" class="primary">Done</button></div>
  <div class="linePlayback"><button id=toggle>▶ Play</button><input type=range min=0 max=${p.analysis.duration} value=${audio.currentTime} step=.01 id=seek aria-label="Seek song"><code id=stamp></code></div>
- <div class="lyricsTools"><button id=allLines>Full song</button><button id=preciseLyrics aria-pressed=false>Adjust timing</button></div>
+ <div class="lyricsTools"><button id=allLines>Full song</button><button id=clearLyrics>Remove all lyrics</button><button id=preciseLyrics aria-pressed=false>Adjust timing</button></div>
  <div class="lyricsPaper">
  ${p.lines.map((r,i)=>`<div class="editableCue"><textarea rows="1" aria-label="Lyric ${i+1}" spellcheck="false" placeholder="Type a lyric">${esc(r.text)}</textarea><details class="oneLine" name="lyricRow"><summary>${esc(r.text)}</summary><div class=timing><input value="${esc(r.text)}"><input type=number min=0 step=.01 value=${r.start}><input type=number min=0 step=.01 value=${r.end}><button>Start here</button></div></details></div>`).join('')}</div>`
  const player=audio
@@ -1109,6 +1163,13 @@ function timing(){
  const resize=el=>{el.style.height='auto';el.style.height=el.scrollHeight+'px'}
  const fit=()=>fields.forEach(el=>{if(el.offsetWidth)resize(el)})
  const observer=new ResizeObserver(fit)
+ $('#clearLyrics').onclick=async()=>{
+  player.pause()
+  if(await ask('Remove all lyrics?','Remove every line from the full song, including lines outside this clip?','Remove all lyrics')){
+   dialog.close()
+   clear()
+  }
+ }
  $('#lyricsDone').onclick=()=>dialog.close()
  $('#preciseLyrics').onclick=e=>{
   const detailed=paper.classList.toggle('precise')
@@ -1532,7 +1593,7 @@ async function browse(section){
   a.beats=Array.from({length:Math.ceil(a.duration*a.bpm/60)},(_,i)=>60*i/a.bpm)
  }
  libraryCache.set(item.song.name,a)
- const film=p?.marketTemplate?.startsWith('t-promo-')?{marketTemplate:p.marketTemplate,format:'Release',selectedTemplate:true,color:p.color,font:p.font,textScale:p.textScale,hideTitle:p.hideTitle}:p?.marketTemplate?.startsWith('t-verse-')?{marketTemplate:p.marketTemplate,format:'Lyric',selectedTemplate:true,color:p.color,font:p.font,textScale:p.textScale}:p?.design?{design:p.design,marketTemplate:p.design,selectedTemplate:true,format:p.format||'Lyric',color:p.color,font:p.font,textScale:p.textScale,artScale:p.artScale,tempoScale:p.tempoScale}:{}
+ const film=p?.marketTemplate?.startsWith('t-promo-')?{marketTemplate:p.marketTemplate,format:'Release',selectedTemplate:true,color:p.color,font:p.font,textScale:p.textScale,hideTitle:p.hideTitle}:p?.marketTemplate?.startsWith('t-verse-')?{marketTemplate:p.marketTemplate,format:'Lyric',selectedTemplate:true,color:p.color,font:p.font,textScale:p.textScale}:p?.design?{ratio:p.ratio,design:p.design,marketTemplate:p.design,selectedTemplate:true,format:p.format||'Lyric',color:p.color,font:p.font,textScale:p.textScale,artScale:p.artScale,tempoScale:p.tempoScale}:{}
  p={...fresh(),...item,...film,media:item.cover?{cover:item.cover}:{},analysis:a,start:a.start,length:Math.min(15,a.duration)}
  delete p.cover
  if(p.lyrics)p.lines=parse(p.lyrics,a.duration)
