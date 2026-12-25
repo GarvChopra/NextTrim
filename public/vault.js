@@ -9,7 +9,7 @@ export async function vault(a){
  }
  const decrypt=({iv,bytes},id)=>crypto.subtle.decrypt(options(iv,id),key,bytes)
  return {
-  async seal(project){
+  async seal(project,maxBytes=Infinity){
    const id=project.id,parts=[]
    const json=JSON.stringify(project,(_,x)=>{
     if(x instanceof Blob||ArrayBuffer.isView(x)||x instanceof ArrayBuffer){
@@ -18,9 +18,12 @@ export async function vault(a){
     }
     return x
    })
+   const metadata=encoder.encode(json)
+   if(maxBytes!==Infinity&&parts.reduce((size,part)=>size+(part instanceof Blob?part.size:part.byteLength),metadata.length)>maxBytes)
+    throw Error('This draft exceeds the 16 MB account copy limit.')
    const media=[]
    for(const v of parts)media.push(await encrypt(v instanceof Blob?await v.arrayBuffer():v,id+'/'+media.length))
-   return {id,owner:a.id,media,data:await encrypt(encoder.encode(json),id)}
+   return {id,owner:a.id,media,data:await encrypt(metadata,id)}
   },
   async open(row){
    const json=new TextDecoder().decode(await decrypt(row.data,row.id)),media=[]

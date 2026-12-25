@@ -25,6 +25,7 @@ async function request(url,payload){
 }
 export const fastCaptionChoice=()=>data?.fastCaptions&&account()?.plan==='creator'?'<label><input type="checkbox" data-fast-captions> Fast captions · Send selected audio to Groq</label>':''
 export const account=()=>data?.account
+export const accountDraftBytes=()=>account()?data?.accountDraftBytes||0:0
 export function counters(){
  for(const el of document.querySelectorAll('[data-account="home"]')){
   const a=account()
@@ -96,7 +97,9 @@ export async function panel(target='home',message=''){
   return screen('Studio preview','<p>You can edit and preview projects on this device. Sign-in, payments and exports are temporarily unavailable.</p>'+button('close','Keep editing','primary'))
  }
  if(docs[mode]){
-  screen(docs[mode][0],'<p>'+docs[mode][1]+'</p>'+button('pricing','Back to plans'))
+  const drafts=mode==='privacy'&&data?.accountDraftBytes
+   ?'<p>If you save an account copy, your encrypted draft and source media are stored with your account. To delete the copy, use My Projects. Copies opened on a device can also be deleted from that device.</p>':''
+  screen(docs[mode][0],'<p>'+docs[mode][1]+'</p>'+drafts+button('pricing','Back to plans'))
   if(mode==='privacy')privacyChoice(box)
   return
  }

@@ -1,0 +1,139 @@
+const assert = require('node:assert/strict')
+const { randomUUID } = require('node:crypto')
+const { readFile, rm } = require('node:fs/promises')
+const { join } = require('node:path')
+const { chromium } = require('playwright')
+const { dir, login } = require('./login.cjs')
+
+const port = process.env.NEXTTRIM_TEST_PORT || '4292'
+const origin = 'http://127.0.0.1:' + port
+process.env.PROMOCUT_PORT = port
+
+function audioFixture() {
+ const rate = 24000
+ const samples = rate * 8
+ const buffer = Buffer.alloc(44 + samples * 2)
+ buffer.write('RIFF', 0)
+ buffer.writeUInt32LE(buffer.length - 8, 4)
+ buffer.write('WAVEfmt ', 8)
+ buffer.writeUInt32LE(16, 16)
+ buffer.writeUInt16LE(1, 20)
+ buffer.writeUInt16LE(1, 22)
+ buffer.writeUInt32LE(rate, 24)
+ buffer.writeUInt32LE(rate * 2, 28)
+ buffer.writeUInt16LE(2, 32)
+ buffer.writeUInt16LE(16, 34)
+ buffer.write('data', 36)
+ buffer.writeUInt32LE(samples * 2, 40)
+ return { name: 'test-silence.wav', mimeType: 'audio/wav', buffer }
+}
+
+async function run() {
+ let browser
+ try {
+  await import('../server.mjs')
+  browser = await chromium.launch({ channel: process.env.NEXTTRIM_BROWSER || 'chrome' })
+  const profile = await browser.newContext({ acceptDownloads: true })
+  const page = await profile.newPage()
+  await page.goto(origin)
+  const email = randomUUID() + '@example.org'
+  const {password}=await login(page,email)
+  await page.waitForSelector('.projectIntro')
+  await page.getByRole('button', { name: 'New project' }).click()
+  await page.locator('#audio').setInputFiles(audioFixture())
+  await page.waitForSelector('#excerpt:visible')
+  await page.selectOption('#duration', '8')
+  await page.fill('#title', 'Saved test draft')
+  await page.fill('#artist', 'Test artist')
+  await page.click('#quick')
+  await page.waitForSelector('#preview')
+  await page.click('#save')
+  await page.waitForSelector('aside:has-text("Saved to My Projects")')
+  await page.reload()
+  await page.click('header [data-go=projects]')
+  await page.locator('.project').filter({ hasText: 'Saved test draft' }).getByRole('button', { name: 'Open', exact: true }).click()
+  await page.waitForSelector('#preview')
+  console.log('PASS local save, reload and reopen')
+
+  if(process.env.NEXTTRIM_ACCOUNT_DRAFTS==='1'){
+   await verifyAccountCopy(browser,page,email,password)
+  }
+
+  await page.click('#export')
+  await page.selectOption('#resolution', '360')
+  await page.click('#confirmExport')
+  await page.waitForSelector('.campaign video', { timeout: 100000 })
+  const [download] = await Promise.all([
+   page.waitForEvent('download'),
+   page.locator('a[download$=".mp4"]').first().click()
+  ])
+  const video = join(dir, 'baseline.mp4')
+  await download.saveAs(video)
+  const bytes = await readFile(video)
+  assert.equal(bytes.subarray(4, 8).toString(), 'ftyp')
+  assert.ok(bytes.length > 1024)
+  assert.equal((await (await page.request.get(origin + '/account')).json()).account.remaining, 9)
+  console.log('PASS 360p MP4 download and one export credit spent')
+ } finally {
+  await browser?.close()
+  await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => {})
+ }
+}
+
+async function verifyAccountCopy(browser,page,email,password){
+ const draftURL=origin+'/account/draft'
+ const second=await browser.newContext()
+ const otherPage=await second.newPage()
+ assert.equal((await otherPage.request.get(draftURL)).status(),401)
+ await otherPage.goto(origin)
+ await otherPage.click('header [data-account=home]')
+ const auth=otherPage.locator('#accountPanel')
+ await auth.locator('[name=email]').fill(email)
+ await auth.locator('[name=password]').fill(password)
+ await auth.locator('[type=submit]').click()
+ await otherPage.waitForSelector('.projectIntro')
+ assert.equal(await otherPage.locator('.project').count(),0,'Fresh profile should start without local drafts')
+ await otherPage.getByText('Use Save account copy in Studio', {exact:false}).waitFor()
+
+ const saveCopy=async()=>{
+  await page.click('#saveAccountDraft')
+  await page.locator('.ntDecision').getByRole('button',{name:'Save account copy',exact:true}).click()
+ }
+ await saveCopy()
+ await page.waitForSelector('aside:has-text("Account copy saved")')
+ await saveCopy()
+ await page.waitForSelector('aside:has-text("An account copy already exists")')
+
+ const outsider=await browser.newPage()
+ await outsider.goto(origin)
+ await login(outsider)
+ assert.equal((await outsider.request.get(draftURL)).status(),404,'Another account must not see the saved copy')
+ await outsider.close()
+
+ await otherPage.reload()
+ await otherPage.click('header [data-go=projects]')
+ await otherPage.getByRole('button',{name:'Open as a new device draft'}).click()
+ await otherPage.waitForSelector('#preview')
+ assert.equal(await otherPage.locator('.projectName input').inputValue(),'Saved test draft')
+ await otherPage.waitForFunction(()=>document.querySelector('.stage audio')?.duration>7.9)
+ console.log('PASS account copy restores editable project and source audio in a separate profile')
+
+ await otherPage.goBack()
+ await otherPage.getByRole('button',{name:'Remove account copy',exact:true}).click()
+ await otherPage.locator('.ntDecision').getByRole('button',{name:'Remove account copy',exact:true}).click()
+ await otherPage.getByText('Use Save account copy in Studio',{exact:false}).waitFor()
+ assert.equal(await otherPage.locator('.project').filter({hasText:'Saved test draft'}).count(),1)
+ assert.equal((await page.request.head(draftURL)).status(),404)
+ await page.goBack()
+ const original=page.locator('.project').filter({hasText:'Saved test draft'})
+ await original.waitFor()
+ assert.equal(await original.count(),1)
+ await original.getByRole('button',{name:'Open',exact:true}).click()
+ await page.waitForSelector('#preview')
+ console.log('PASS existing local drafts survive removal of the account copy')
+}
+
+run().then(() => process.exit(0), error => {
+ console.error(error)
+ process.exit(1)
+})

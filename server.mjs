@@ -423,9 +423,41 @@ http.createServer(async(req,res)=>{
       req.user=await ledger.lookup(req)
       if(path==='/account'&&req.method==='GET')return res.end(JSON.stringify({...await ledger.status(req.user,true),fastCaptions:fastCaptions(),maxSeconds:maxLength}))
       if(path==='/account/admin'&&req.method==='GET')return res.end(JSON.stringify({...await ledger.admin(req.user),running:jobs.size,waiting:waiting.size}))
-      requireOK(req.user,'Sign in to export.',401)
+      requireOK(req.user,path==='/account/draft'?'Sign in to access account drafts.':'Sign in to export.',401)
       if(path==='/account/payments'&&req.method==='GET')return res.end(JSON.stringify(await ledger.payment.history(req.user)))
 
+    }
+    if(path==='/account/draft'){
+      const {draft}=ledger,user=req.user
+      res.setHeader('Cache-Control','private, no-store')
+      requireOK(draft.limit,'Account copies are unavailable.',404)
+      limit('account-draft:'+user.id,20,60000)
+      if(req.method==='HEAD'||req.method==='GET'){
+        const row=await (req.method==='HEAD'?draft.metadata(user):draft.open(user))
+        requireOK(row,'No account copy has been saved yet.',404)
+        res.setHeader('ETag','"'+row.version+'"')
+        if(req.method==='HEAD')return res.end()
+        res.setHeader('Content-Type',row.content_type)
+        return res.end(row.payload)
+      }
+      requireOK(req.headers.origin===origin&&req.headers['sec-fetch-site']!=='cross-site'
+        &&req.headers['x-nexttrim-account']===user.id,'Open NextTrim in the account that owns this draft.',403)
+      if(req.method==='DELETE'){
+        const version=/^"([a-f0-9-]{36})"$/.exec(req.headers['if-match']||'')?.[1]
+        requireOK(version,'Refresh My Projects before removing the account copy.',412)
+        await draft.remove(user,version)
+        res.statusCode=204
+        return res.end()
+      }
+      requireOK(req.method==='POST','Unsupported account draft operation.',405)
+      requireOK(Number(req.headers['content-length']||0)<=draft.limit,'Account copies are limited to 16 MB.',413)
+      const type=req.headers['content-type']
+      requireOK(/^multipart\/form-data; boundary=[A-Za-z0-9_-]{1,70}$/.test(type||''),'Invalid account draft format.',415)
+      const payload=await body(req,draft.limit)
+      requireOK(payload.length,'Empty account draft.')
+      await draft.save(user,randomUUID(),type,payload)
+      res.statusCode=201
+      return res.end(JSON.stringify({ok:true}))
     }
     if(path==='/fast-transcript'||path==='/local-transcript'||path==='/ai'||path==='/idea'){
       res.setHeader('Cache-Control','private, no-store')

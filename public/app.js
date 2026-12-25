@@ -6,7 +6,8 @@ import {appendMedia,poster,thumbnail} from './cut-track.js'
 import {prepareFilm,loadFilm} from './cinema.js'
 import {authorize} from './library.js'
 import {creatorAsset} from './creator-assets.js'
-import {fastCaptionChoice,maxSeconds,allowAI,account,ready,refresh,panel} from './account.js'
+import {fastCaptionChoice,maxSeconds,allowAI,account,accountDraftBytes,ready,refresh,panel} from './account.js'
+import {accountDraftVersion,openAccountDraft,removeAccountDraft,saveAccountDraft} from './account-draft.js'
 import {vault} from './vault.js'
 import {films,project} from './showcase.js'
 import {embedded,languageOf,metadata,parse,lyricsUI} from './lyrics.js'
@@ -29,6 +30,7 @@ let writes=Promise.resolve()
 let pendingDraft
 window.addEventListener('nt-login',()=>{
  if(p){p.id=crypto.randomUUID();p.pendingExport=null}
+ if($('#saveAccountDraft'))$('#saveAccountDraft').hidden=!accountDraftBytes()
  if(main.querySelector('.projects'))projects()
 })
 function store(action,arg){
@@ -807,7 +809,7 @@ async function editor(){
   urls=urls.filter(src=>src!==element.src)
  }
  screen(`<section class="page edit" aria-busy="true"><div class=bar><small>ADVANCED STUDIO · ${p.demo?'SAMPLE · ':''}${esc(p.title)}</small>
- <div class=row><button id=save>Save project</button><button id=results>Campaign & copy →</button><button id=export class=primary>Export MP4 ↗</button></div></div>
+ <div class=row><button id=save>Save project</button><button id=saveAccountDraft ${accountDraftBytes()?'':'hidden'}>Save account copy</button><button id=results>Campaign & copy →</button><button id=export class=primary>Export MP4 ↗</button></div></div>
  <h3>${esc(p.title)} &nbsp; <code>${p.analysis.bpm} BPM · ${p.analysis.duration.toFixed(1)}s</code></h3>
  <div class=editor><div class=panel><small>COMPOSITION</small><details id=stack><summary>Layers & audio mix</summary><div id=layers></div></details><h3>Video format</h3>
  <div class=row>${formats.map((f,i)=>`<button data-f="${f}">${names[i]}</button>`).join('')}</div>
@@ -1051,6 +1053,21 @@ async function editor(){
   try{await save();if(button.isConnected)toast('Saved to My Projects')}
   catch{toast('Save failed. Check browser storage and try again.')}
   finally{button.disabled=false;button.textContent=caption}
+ }
+ $('#saveAccountDraft').onclick=async e=>{
+  const button=e.currentTarget,project=p,user=account(),limit=accountDraftBytes()
+  if(!user||!limit)return
+  if(!await ask('Save an account copy?', 'Upload one encrypted copy of this draft and its source media, up to 16 MB. Open it from My Projects on another device. Finished MP4s stay on this device.', 'Save account copy'))return
+  if(project!==p||account()?.id!==user.id)return
+  button.disabled=true
+  button.textContent='Saving account copy…'
+  try{
+   await save(project)
+   if(account()?.id!==user.id)throw Error('Account changed. Try again.')
+   await saveAccountDraft(user,project,limit)
+   if(button.isConnected)toast('Account copy saved. Open it from My Projects.')
+  }catch(error){if(button.isConnected)toast(error.message)}
+  finally{button.disabled=false;button.textContent='Save account copy'}
  }
  $('#direct').onclick=direction;$('#results').onclick=results
  function clearLyrics(){
@@ -1526,6 +1543,12 @@ async function projects(){
  if(flushEdit&&!await flushEdit())return
  const rows=(await store('getAll')).sort((a,b)=>(b.updated||0)-(a.updated||0))
  screen(`<section class="page projects"><div class="projectIntro"><small>YOUR WORKSPACE</small><h2>My Projects</h2><div class=row><button class=primary data-go=create>New project ↗</button>${account()?'<button data-account=dashboard>'+account().remaining+' credits · Export history</button><button data-account=history>Billing</button>':''}</div></div><h3>Recent drafts · This device</h3>${rows.length?'':'<p>Save a song in the studio to find it here.</p>'}${rows.map(r=>`<div class="project bar"><strong>${esc(r.title)} · ${esc(r.artist)}<br><small>${r.updated?new Date(r.updated).toLocaleString():"Saved draft"}</small></strong><div class=row><button>Open</button><button>Rename</button><button>Delete</button><button>Duplicate</button></div></div>`).join('')}</section>`)
+ if(accountDraftBytes()){
+  const section=document.createElement('section')
+  section.innerHTML='<h3>Account copy</h3><p role="status">Checking for an account copy…</p><div data-account-draft-actions hidden><div class="row"><button id="openAccountDraft">Open as a new device draft</button><button id="removeAccountDraft">Remove account copy</button></div></div>'
+  $('.projectIntro').after(section)
+  showAccountDraft(section,account())
+ }
  main.querySelectorAll('.project').forEach((row,i)=>{
  const [open,rename,del,duplicate]=row.querySelectorAll('button'),r=rows[i]
  duplicate.onclick=async()=>{await store("put",{...r,id:crypto.randomUUID(),pendingExport:null,title:r.title+" copy",exports:{},updated:Date.now()});projects()}
@@ -1543,6 +1566,42 @@ async function projects(){
  rename.onclick=async()=>{const name=await ask('Song name','Rename this project.','Save',r.title);if(name){r.title=name;r.pack=null;await store('put',r);if(p?.id===r.id)p=r;projects()}}
  del.onclick=async()=>{if(await ask('Delete project?','Delete this project, its media and local exports?','Delete project')){await store('delete',r.id);if(p?.id===r.id){p=null;images={}}projects()}}
  })
+}
+async function showAccountDraft(section,user){
+ const status=section.querySelector('[role=status]'),actions=section.querySelector('[data-account-draft-actions]')
+ const buttons=section.querySelectorAll('button')
+ actions.hidden=true
+ try{
+  const version=await accountDraftVersion(user)
+  if(!section.isConnected||account()?.id!==user.id)return
+  status.textContent=version?'Open the saved copy here. Changes you make are saved on this device.':'Use Save account copy in Studio to open a draft on another device.'
+  if(!version)return
+  actions.hidden=false
+  section.querySelector('#openAccountDraft').onclick=async()=>{
+   for(const button of buttons)button.disabled=true
+   try{
+    const draft=await openAccountDraft(user)
+    if(!section.isConnected||account()?.id!==user.id)return
+    await save(draft)
+    if(!section.isConnected||account()?.id!==user.id)return
+    p=draft
+    await editor()
+   }catch(error){if(section.isConnected)status.textContent=error.message}
+   finally{for(const button of buttons)button.disabled=false}
+  }
+  section.querySelector('#removeAccountDraft').onclick=async()=>{
+   if(!await ask('Remove account copy?', 'This removes the copy you can open across devices. Drafts already on a device will stay there.', 'Remove account copy'))return
+   if(!section.isConnected||account()?.id!==user.id)return
+   for(const button of buttons)button.disabled=true
+   try{
+    await removeAccountDraft(user,version)
+    if(section.isConnected)await showAccountDraft(section,user)
+   }catch(error){if(section.isConnected)status.textContent=error.message}
+   finally{for(const button of buttons)button.disabled=false}
+  }
+ }catch(error){
+  if(section.isConnected)status.textContent=error.message
+ }
 }
 async function settings(){
  screen('<section class="page settings"><small>SETTINGS</small><h2>NextTrim AI</h2><div class="panel bar"><div><h3>AI Engine Status</h3><div id="health" role="status">Checking availability…</div></div><button class="outline" data-go="settings">Refresh</button></div></section>')

@@ -43,9 +43,15 @@ export async function accounts(root,port){
  const store=await openDatabase(join(dir,'accounts.sqlite'))
  const {db,one,all,run,transaction:tx}=store
  const serial=remote?'BIGSERIAL':'INTEGER'
+ const draftLimit=16*1024*1024
  await store.exec(`
  CREATE TABLE IF NOT EXISTS previous_usage(identity TEXT PRIMARY KEY,used INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS profiles(id TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE);
+ CREATE TABLE IF NOT EXISTS account_drafts(
+   user_id TEXT PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+   version TEXT NOT NULL, content_type TEXT NOT NULL,
+   payload ${remote?'BYTEA':'BLOB'} NOT NULL CHECK(length(payload)<=${draftLimit})
+ );
  CREATE TABLE IF NOT EXISTS adjustments(id ${serial} PRIMARY KEY,admin TEXT NOT NULL,"user" TEXT NOT NULL,delta INTEGER NOT NULL,reason TEXT NOT NULL,at BIGINT NOT NULL);
  CREATE TABLE IF NOT EXISTS events(id ${serial} PRIMARY KEY,job TEXT NOT NULL,action TEXT NOT NULL,at BIGINT NOT NULL);
  CREATE TABLE IF NOT EXISTS memberships("user" TEXT PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,plan TEXT NOT NULL CHECK(plan IN ('creator')),starts BIGINT NOT NULL,ends BIGINT NOT NULL CHECK(ends>starts));
@@ -94,7 +100,21 @@ export async function accounts(root,port){
   }
   return u
  }
- const config={plans,google:auth.google,mail:auth.mail,paymentLive:payment.live()}
+ const config={plans,google:auth.google,mail:auth.mail,paymentLive:payment.live(),
+   accountDraftBytes:process.env.NEXTTRIM_ACCOUNT_DRAFTS==='1'?draftLimit:0}
+ const draft={
+  limit:config.accountDraftBytes,
+  metadata:user=>one('SELECT version FROM account_drafts WHERE user_id=?',user.id),
+  open:user=>one('SELECT version,content_type,payload FROM account_drafts WHERE user_id=?',user.id),
+  async save(user,version,contentType,payload){
+   const {changes}=await run('INSERT INTO account_drafts VALUES(?,?,?,?) ON CONFLICT(user_id) DO NOTHING',user.id,version,contentType,payload)
+   ensure(changes,'An account copy already exists. Open or remove it in My Projects.',409)
+  },
+  async remove(user,version){
+   const {changes}=await run('DELETE FROM account_drafts WHERE user_id=? AND version=?',user.id,version)
+   ensure(changes,'The account copy changed. Refresh My Projects and try again.',409)
+  }
+ }
  async function status(user,history=false){
   if(!user)return {...config,account:null}
   const now=Date.now()
@@ -195,5 +215,5 @@ export async function accounts(root,port){
 
  await cleanup()
  const timer=setInterval(()=>cleanup().catch(()=>console.warn('Export cleanup failed')),60000).unref()
- return {db,close(){clearInterval(timer);return store.close()},admin,lookup,status,auth,check,reserve,release,complete,recovery,file,payment}
+ return {db,close(){clearInterval(timer);return store.close()},admin,lookup,status,auth,check,reserve,release,complete,recovery,file,payment,draft}
 }
