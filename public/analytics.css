@@ -15,4 +15,5 @@
 #analytics-choice p { margin: .5rem 0 1rem; line-height: 1.45; }
 #analytics-choice div { display: flex; gap: .5rem; flex-wrap: wrap; }
 #analytics-choice button { min-height: 44px; padding: .55rem .8rem; }
-#analytics-settings { margin-left: .75rem; text-decoration: underline; }
+#accountPanel .privacyChoice { display:flex; align-items:center; gap:10px; margin:18px 0; cursor:pointer; }
+#accountPanel .privacyChoice input { width:18px; height:18px; margin:0; accent-color:#ff6949; }
