@@ -290,7 +290,7 @@ export async function marketplace({main,choose,hasSong,section}){
  }
  list.onpointerover=async e=>{
   const el=e.target.closest('[data-preview]')
-  if(!el||el.contains(e.relatedTarget)||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+  if(!el||el.contains(e.relatedTarget)||(document.documentElement.classList.contains('ntReduce')||matchMedia('(prefers-reduced-motion: reduce)').matches))return
   const a=get(el.dataset.preview)
   if(a.artist)return
   let active=true

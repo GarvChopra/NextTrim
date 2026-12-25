@@ -19,7 +19,7 @@ export function quickPicker(host,p,select,images){
   }
   if(!cv.hidden&&now-last>=50&&cv.getBoundingClientRect().top<innerHeight&&cv.getBoundingClientRect().bottom>0&&!document.hidden){
    const play=audio&&!audio.paused
-   const t=play?audio.currentTime:(p.start||0)+(matchMedia('(prefers-reduced-motion:reduce)').matches?1:(now-start)/1000%Math.max(1,p.length))
+   const t=play?audio.currentTime:(p.start||0)+((document.documentElement.classList.contains('ntReduce')||matchMedia('(prefers-reduced-motion:reduce)').matches)?1:(now-start)/1000%Math.max(1,p.length))
    if(host._lyrics!==p.lyrics||host._analysis!==p.analysis){
     host._lyrics=p.lyrics;host._analysis=p.analysis
     host._lines=parse(p.lyrics,p.analysis?.duration||p.length)
@@ -41,7 +41,7 @@ export function quickPicker(host,p,select,images){
   else if(demo.dataset.id!==active.id||demo.paused){
    demo.dataset.id=active.id;demo.poster='/prints/'+active.id+'.webp'
    demo.src='/trailers/'+active.id+'.mp4'
-   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)demo.dataset.resume='1'
+   if(!(document.documentElement.classList.contains('ntReduce')||matchMedia('(prefers-reduced-motion: reduce)').matches))demo.dataset.resume='1'
   }
   const adjust=q('.qcAdjust')
   adjust.innerHTML=p.design===active.id?'<label>Accent<input type=color value="'+p.color+'" data-key=color></label>'+artControls(p):''

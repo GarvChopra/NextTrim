@@ -64,7 +64,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
     trailer.src='/trailers/'+option.patch.design+'.mp4'
     cv.replaceWith(trailer)
     btn.onclick=chooseTemplate
-    btn.onpointerenter=()=>{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)trailer.play().catch(()=>{})}
+    btn.onpointerenter=()=>{if(!(document.documentElement.classList.contains('ntReduce')||matchMedia('(prefers-reduced-motion: reduce)').matches))trailer.play().catch(()=>{})}
     btn.onpointerleave=()=>trailer.pause()
     continue
    }
@@ -77,7 +77,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    btn.paintStill=still;observer.observe(btn)
    let raf
    btn.onpointerenter=()=>{
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+    if((document.documentElement.classList.contains('ntReduce')||matchMedia('(prefers-reduced-motion: reduce)').matches))return
     const origin=performance.now()
     let last=0
     function tick(now){
@@ -127,7 +127,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   // Format thumbnails render on expansion.
   b.prepend(cv)
   b.onpointerenter=()=>{
-   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+   if((document.documentElement.classList.contains('ntReduce')||matchMedia('(prefers-reduced-motion: reduce)').matches))return
    const start=performance.now()
    let last=0
    const play=now=>{

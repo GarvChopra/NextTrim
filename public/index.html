@@ -10,9 +10,9 @@
 
 <meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#0c0c0e"><link rel=stylesheet href="/style.css">
-<link rel=stylesheet href="/library.css"><link rel=stylesheet href="/studio.css"><link rel=stylesheet href="/desk.css"><link rel=stylesheet href="/account.css"><link rel=stylesheet href="/front.css"><link rel="stylesheet" href="/analytics.css"><link rel=stylesheet href="/exhibit.css"><header id="mast"><button class=brand data-go=home><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#ff5036"/><path fill="#170a09" d="M7 28V8h5l12 13V8h5v20h-5L12 15v13z"/><path stroke="#ff5036" stroke-width="2" d="M13 27 23 9"/></svg>NextTrim</button><nav id="links"><button class="homeOnly" data-section="voiceStory">AutoEdit AI</button><button data-go=showcase>Showcase</button><button data-go=market>Marketplace</button><button data-account=pricing>Pricing</button><button data-go=projects>My Projects</button></nav>
+<link rel=stylesheet href="/library.css"><link rel=stylesheet href="/studio.css"><link rel=stylesheet href="/desk.css"><link rel=stylesheet href="/account.css"><link rel=stylesheet href="/front.css"><link rel="stylesheet" href="/analytics.css"><link rel=stylesheet href="/exhibit.css"><link rel=stylesheet href="/settings.css"><header id="mast"><button class=brand data-go=home><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#ff5036"/><path fill="#170a09" d="M7 28V8h5l12 13V8h5v20h-5L12 15v13z"/><path stroke="#ff5036" stroke-width="2" d="M13 27 23 9"/></svg>NextTrim</button><nav id="links"><button class="homeOnly" data-section="voiceStory">AutoEdit AI</button><button data-go=showcase>Showcase</button><button data-go=market>Marketplace</button><button data-account=pricing>Pricing</button><button data-go=projects>My Projects</button></nav>
 <div class="access"><button data-account=home>Log in</button><button class="primary" data-go=create>Create</button><button id="person" aria-expanded="false" aria-controls="profile" aria-label="Profile"></button><button id="more" aria-expanded="false" aria-controls="profile" aria-label="More navigation">☰</button></div>
-<div id="profile" hidden><button class="homeOnly" data-go="studio">Inside Studio</button><button class="homeOnly" data-section="templates">Music visualizer</button><button class="homeOnly" data-section="contact">Contact &amp; support</button><button data-account=dashboard>Profile & credits</button><button data-go=projects>My Projects</button><button data-go=studio>Quick Create</button><button data-go=market>Marketplace</button><button data-go=showcase>Showcase</button><button data-account=pricing>Pricing</button><button data-account=history>Billing</button><button data-go=demo>Demo project</button><button data-go=ideas>Idea Machine</button><button data-go=settings>Settings</button><button data-account=logout>Log out</button></div></header>
+<div id="profile" hidden><button class="homeOnly" data-go="studio">Inside Studio</button><button class="homeOnly" data-section="templates">Music visualizer</button><button class="homeOnly" data-section="contact">Contact &amp; support</button><button data-account=dashboard>Profile & credits</button><button data-go=projects>My Projects</button><button data-go=create>Quick Create</button><button data-go=market>Marketplace</button><button data-go=showcase>Showcase</button><button data-account=pricing>Pricing</button><button data-account=history>Billing</button><button data-go=demo>Demo project</button><button data-go=ideas>Idea Machine</button><button data-go=settings>Settings</button><button data-account=logout>Log out</button></div></header>
 <main></main><section id="analytics-choice" hidden aria-labelledby="analytics-title">
 <strong id="analytics-title">Optional site analytics</strong>
 <p>Allow Google Analytics to count visits and page views. You can change your choice in the Privacy Policy.</p>
@@ -45,13 +45,22 @@
 </div>
 </div></section>
 <section id=editStage class=chapter aria-labelledby=editTitle>
-<div class=editorHeading><div><div class=eyeline>Video editor</div>
-<h2 id=editTitle>Inside Studio</h2></div>
-<p>Trim a shot, choose a transition and mix the soundtrack on one timeline.</p>
-<button class=go data-go=studio>Explore Studio &nbsp; →</button></div>
-<div class=editorView><img loading=lazy width=1366 height=840 src="/launch/Text.webp" alt="NextTrim Studio with caption controls and a layered video timeline"></div>
-<div class=panelSwitch role=group aria-label="Show Studio tools">
-<button data-panel=Text aria-pressed=true>Captions</button><button data-panel=Effects aria-pressed=false>Effects</button><button data-panel=Layers aria-pressed=false>Layers</button><button data-panel=Music aria-pressed=false>Audio</button>
+<div class=cutPin>
+<div class=editorHeading><h2 id=editTitle>Watch your edit come together.</h2>
+<div class=tourLinks><button data-go=studio data-tour>Take a Studio Tour</button><button class=go data-go=studio>Explore Studio &nbsp; →</button></div></div>
+<div class=cutStage role=img aria-label="Bloom in motion. Three flower clips are cut to a soundtrack and captioned before the final shot opens to widescreen.">
+<img class=cutTools loading=lazy width=1366 height=840 src="/launch/Text.webp" alt="">
+<div class=cutMonitor>
+<img loading=lazy src="/launch/bloom-512.webp" alt="">
+<img loading=lazy src="/launch/bloom-519.webp" alt="">
+<img loading=lazy src="/launch/bloom-521.webp" alt="">
+<video muted playsinline loop preload=none aria-hidden=true></video>
+<div class=cutTitle><span>Stay</span> <span>a little</span> <em>longer</em></div>
+</div>
+<div class=cutTracks><div class=cutClips><i style="background-image:url(/cuts/512.webp)"></i><i style="background-image:url(/cuts/519.webp)"></i><i style="background-image:url(/cuts/521.webp)"></i></div>
+<div class=cutCaptions><span>Stay</span><span>a little</span><span>longer</span></div>
+<div class=cutAudio></div><div class=cutNeedle></div></div></div>
+<div class=panelSwitch aria-label="Editing stages"><span>Studio</span><span>Trim</span><span>Captions</span><span>Mix</span><span>Result</span></div>
 </div>
 </section>
 <section id=templates class=chapter aria-labelledby=soundTitle>

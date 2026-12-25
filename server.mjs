@@ -285,6 +285,8 @@ for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{
 })
 
 async function begin(req,q){
+  const fps=Number(q.get('fps')??30),quality=q.get('quality')??'high'
+  requireOK([24,30].includes(fps)&&['compact','high'].includes(quality),'Unsupported encoding settings')
   const [start,length,width,height]=['start','length','width','height'].map(k=>Number(q.get(k)))
   requireOK(start>=0 && start<86400 && length>0 && length<=maxLength+.01,'Choose an excerpt of up to '+maxLength+' seconds')
   requireOK([360,720,1080].includes(Math.min(width,height)) && (width===height || Math.max(width,height)===Math.min(width,height)*16/9),'Choose a supported resolution')
@@ -295,7 +297,7 @@ async function begin(req,q){
   limit('export:'+client(req),16,60000)
   const slot=waiting.get(ticket)
   waiting.delete(ticket)
-  const j={owner:req.user.id,id:randomUUID(),controller:new AbortController(),created:Date.now(),frames:0,width,height,length,bytes:0,updated:Date.now()}
+  const j={owner:req.user.id,id:randomUUID(),controller:new AbortController(),created:Date.now(),frames:0,width,height,length,fps,bytes:0,updated:Date.now()}
   jobs.set(j.id,j)
   try{
     await ledger.reserve(j,req.user,slot)
@@ -317,9 +319,9 @@ async function begin(req,q){
     const font=process.platform==='win32'?'C\\:/Windows/Fonts/arial.ttf':'/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
     const mark=j.marked?['-vf',"drawtext=fontfile='"+font+"':text='Made with NextTrim':fontsize="+size+":x=w-tw-"+size+":y=h-th-"+Math.ceil(size*.5)+":fontcolor=white@0.86:shadowcolor=black@0.85:shadowx=1:shadowy=1"]:[]
     const proc=j.proc=spawn('ffmpeg',['-v','error','-nostdin','-ss',String(start),...inputs,
-      '-f','mjpeg','-framerate','30','-threads','2','-i','pipe:0','-map','1:v:0','-map','0:a:0','-map_metadata','-1',
-      ...mark,'-t',String(length),'-c:v','libx264','-threads','4','-preset','veryfast','-crf','18','-pix_fmt','yuv420p',
-      '-r','30','-c:a','aac','-b:a','192k','-ar','48000','-ac','2','-af',q.get('customFade')==='1'?'anull':'afade=t=out:st='+Math.max(0,length-.35)+':d=0.35',
+      '-f','mjpeg','-framerate',String(fps),'-threads','2','-i','pipe:0','-map','1:v:0','-map','0:a:0','-map_metadata','-1',
+      ...mark,'-t',String(length),'-c:v','libx264','-threads','4','-preset','veryfast','-crf',quality==='compact'?'23':'18','-pix_fmt','yuv420p',
+      '-r',String(fps),'-c:a','aac','-b:a','192k','-ar','48000','-ac','2','-af',q.get('customFade')==='1'?'anull':'afade=t=out:st='+Math.max(0,length-.35)+':d=0.35',
       '-movflags','+faststart',j.output],{windowsHide:true,stdio:['pipe','ignore','pipe']})
     proc.stderr.resume()
     proc.stdin.on('error',()=>{j.failed=true})
@@ -342,19 +344,19 @@ async function handleJob(req,res,path,q){
     if(path==='/frame'){
       const data=await body(req,32*1024**2)
       j.frames+=frameCount(data,j)
-      requireOK(j.frames<=Math.round(j.length*30),'Too many frames')
+      requireOK(j.frames<=Math.round(j.length*j.fps),'Too many frames')
       j.bytes+=data.length
       requireOK(j.bytes<=Math.max(1200,Math.ceil(j.length)*8)*1024**2 && data[0]===255 && data[1]===216 && data.at(-2)===255 && data.at(-1)===217,'Expected a batch of JPEG frames')
       await new Promise((resolve,reject)=>j.proc.stdin.write(data,err=>err?reject(err):resolve()))
       j.busy=false
       return {ok:true}
     }
-    requireOK(j.frames===Math.round(j.length*30),'Incomplete export')
+    requireOK(j.frames===Math.round(j.length*j.fps),'Incomplete export')
     j.proc.stdin.end()
     requireOK(await j.done,'Encoding failed. Check FFmpeg with libx264 and AAC support.')
     const {stdout}=await promisify(execFile)('ffprobe',['-v','error','-show_streams','-of','json',j.output],{timeout:10000,windowsHide:true})
     const [v,a]=JSON.parse(stdout).streams
-    requireOK(v?.codec_name==='h264' && a?.codec_name==='aac' && v.width===j.width && v.height===j.height && v.r_frame_rate==='30/1' && [v,a].every(s=>Math.abs(+s.duration-j.length)<.12),'Export verification failed. Check the excerpt and frame count.')
+    requireOK(v?.codec_name==='h264' && a?.codec_name==='aac' && v.width===j.width && v.height===j.height && v.r_frame_rate===j.fps+'/1' && [v,a].every(s=>Math.abs(+s.duration-j.length)<.12),'Export verification failed. Check the excerpt and frame count.')
     j.controller.signal.throwIfAborted()
     const output=ledger.file(j.id)
     try{
@@ -422,7 +424,7 @@ http.createServer(async(req,res)=>{
     if(path==='/account'||path.startsWith('/account/')||['/queue','/begin','/frame','/finish','/cancel','/recover'].includes(path)){
       req.user=await ledger.lookup(req)
       if(path==='/account'&&req.method==='GET')return res.end(JSON.stringify({...await ledger.status(req.user,true),fastCaptions:fastCaptions(),maxSeconds:maxLength}))
-      if(path==='/account/admin'&&req.method==='GET')return res.end(JSON.stringify({...await ledger.admin(req.user),running:jobs.size,waiting:waiting.size}))
+      if(path==='/account/admin'&&req.method==='GET')return res.end(JSON.stringify({...await ledger.admin(req.user),ai:health().providers.map(({name,status})=>({name,status})),running:jobs.size,waiting:waiting.size}))
       requireOK(req.user,'Sign in to export.',401)
       if(path==='/account/payments'&&req.method==='GET')return res.end(JSON.stringify(await ledger.payment.history(req.user)))
 

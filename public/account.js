@@ -1,3 +1,4 @@
+import {profile,clearProfile} from './preferences.js'
 import {privacyChoice} from './analytics.js'
 import {listedCreatorCount,creatorSongs} from './creator-assets.js'
 import {ask} from './decision.js'
@@ -134,7 +135,8 @@ export async function panel(target='home',message=''){
    <span>${a.used} used · ${a.reserved} in progress</span><span>${a.ends?'Ends '+new Date(a.ends).toLocaleDateString():'No auto-renewal'}</span></section>`
   const recent=a.recent.map(x=>`<div class="acLine"><div>MP4 · ${x.marked?'Watermarked':'Clean'}<p>${new Date(x.finished).toLocaleString()}</p></div>${Date.now()-x.finished<1200000?button('file/'+x.job,'Download ↓'):'Expired'}</div>`).join('')
   const settings='<details class="acSettings"><summary>Account settings</summary>'+button('forgot','Reset password')+button('logout','Log out')+button('delete','Delete account')+(a.admin?button('admin','Administration'):'')+'</details>'
-  screen('My account',`<div class="acIdentity"><b>${esc(a.email[0].toUpperCase())}</b><div>${esc(a.email)}<p>${paid?'Creator':'Free'} · ${a.marked?'Watermarked':'Watermark-free'} exports</p></div></div>${nav}${mode==='dashboard'?balance+'<h4>Recent exports</h4>'+(recent||'<p>Your completed videos will appear here.</p>')+settings:'<div class="acLine"><h4>Payment history</h4>'+button('history','Refresh')+'</div>'}<div id="acOrders" aria-live="polite">Loading purchases…</div>`,message)
+  const {photo,name}=profile(a)
+  screen('My account',`<div class="acIdentity"><b>${photo?'<img alt="" width="42" height="42" style="border-radius:50%" src="'+photo+'">':esc((name||a.email)[0].toUpperCase())}</b><div>${name?'<strong>'+esc(name)+'</strong><br>':''}${esc(a.email)}<p>${paid?'Creator':'Free'} · ${a.marked?'Watermarked':'Watermark-free'} exports</p></div></div>${nav}${mode==='dashboard'?balance+'<h4>Recent exports</h4>'+(recent||'<p>Your completed videos will appear here.</p>')+settings:'<div class="acLine"><h4>Payment history</h4>'+button('history','Refresh')+'</div>'}<div id="acOrders" aria-live="polite">Loading purchases…</div>`,message)
   const orders=box.querySelector('#acOrders'),full=mode==='history'
   try{
    const payments=await purchaseHistory(a.id)
@@ -147,7 +149,7 @@ export async function panel(target='home',message=''){
 
  if(mode==='admin'&&a?.admin){
   const m=await request('/account/admin')
-  return screen('Administration',`<p>${m.users} registered · ${m.users-m.creator} free · ${m.creator} Creator<br>${m.exports} exported · ${m.released} cancelled or failed<br>${m.running} rendering · ${m.waiting} queued</p>`+form('Adjust lifetime credits',input('email','Verified email','email')+input('delta','Credits (+ or −)','number','min=-100 max=100')+input('reason','Reason','text','minlength=4 maxlength=200'))+button('home','Back'),message)
+  return screen('Administration',`<p>${m.users} registered · ${m.users-m.creator} free · ${m.creator} Creator<br>${m.exports} exported · ${m.released} cancelled or failed<br>${m.running} rendering · ${m.waiting} queued</p><h4>AI provider diagnostics</h4>${(m.ai||[]).map(p=>'<p>'+esc(p.name)+' · '+esc(p.status)+'</p>').join('')||'<p>Status unavailable</p>'}${button('admin','Refresh status')}`+form('Adjust lifetime credits',input('email','Verified email','email')+input('delta','Credits (+ or −)','number','min=-100 max=100')+input('reason','Reason','text','minlength=4 maxlength=200'))+button('home','Back'),message)
  }
  if(mode==='checkout'){
   if(!a)return panel('login','Sign in before purchasing.')
@@ -194,7 +196,7 @@ box.onsubmit=async e=>{
  try{
   if(mode==='checkout'){await startCheckout(e.target);return}
   if(mode==='admin'){await request('/account/adjust',{email,delta:Number(delta),reason});await refresh();return panel('admin','Adjustment recorded.')}
-  if(mode==='delete'){if(!await ask('Delete account?','Permanently delete your NextTrim account?','Delete account'))return;await auth('delete-user',{password});sessions.postMessage('end');return location.replace('/')}
+  if(mode==='delete'){if(!await ask('Delete account?','Permanently delete your NextTrim account?','Delete account'))return;await auth('delete-user',{password});try{clearProfile(account())}catch{}sessions.postMessage('end');return location.replace('/')}
   if(mode==='login'){
    await auth('sign-in/email',{email,password})
    await refresh()

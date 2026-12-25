@@ -10,7 +10,7 @@ ready.then(()=>{
 if(['#showcase','#templates','#about','#contact'].includes(location.hash))$(location.hash)?.scrollIntoView()
 
 const reel=$('.cinemaBackdrop video')
-const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches||navigator.connection?.saveData
+const reduce=document.documentElement.classList.contains('ntReduce')||matchMedia('(prefers-reduced-motion: reduce)').matches||navigator.connection?.saveData
 const visibility=new IntersectionObserver(([e])=>{
  if(!e.isIntersecting)reel.pause()
  else if(!reduce){
@@ -21,21 +21,70 @@ const visibility=new IntersectionObserver(([e])=>{
  }
 })
 visibility.observe(reel)
-const panels=[...root.querySelectorAll('[data-panel]')]
-const stage=$('.editorView'), shot=$('.editorView img')
-function framePanel(name){
- const offset=stage.scrollWidth-stage.clientWidth
- stage.scrollLeft=name==='Text'?offset/2:0
+// Derive each frame from scroll position so reverse scrolling needs no playback state.
+const chapter=$('#editStage'), pin=$('.cutPin'), stage=$('.cutStage')
+const steps=[...pin.querySelectorAll('.panelSwitch span')]
+const frames=[...stage.querySelectorAll('.cutMonitor img')]
+const clips=[...stage.querySelectorAll('.cutClips i')]
+const clamp=x=>Math.min(1,Math.max(0,x))
+const result=stage.querySelector('video')
+const captionWords=stage.querySelectorAll('.cutTitle > *')
+const stops=[0,.11,.34,.54,.74,1]
+let pendingFrame=0,playing=false
+result.onplaying=()=>result.classList.toggle('running',playing)
+function showMotion(on){
+ if(on===playing)return
+ playing=on
+ if(on){
+  if(!result.src)result.src='/cuts/521.mp4'
+  result.play().catch(()=>result.classList.remove('running'))
+ }else{
+  result.pause()
+  result.classList.remove('running')
+ }
 }
-shot.onload=()=>framePanel('Text')
-framePanel('Text')
-for(const b of panels)b.onclick=()=>{
- const panel=b.dataset.panel
- shot.onload=()=>framePanel(panel)
- shot.src='/launch/'+panel+'.webp'
- shot.alt='NextTrim Studio with '+b.textContent+' controls'
- for(const item of panels)item.setAttribute('aria-pressed',String(item===b))
+function compose(){
+ pendingFrame=0
+ const box=chapter.getBoundingClientRect()
+ const still=reduce||innerHeight<=490
+ const progress=still ? .69:clamp(-box.top/Math.max(1,box.height-pin.offsetHeight))
+ const phase=(start,end)=>{
+  const t=clamp((progress-start)/(end-start))
+  return t*t*(3-2*t)
+ }
+ const head=phase(.17,.78)
+ stage.style.setProperty('--focus',phase(.72,.935))
+ stage.style.setProperty('--enter',still?1:clamp(1-box.top/innerHeight))
+ stage.style.setProperty('--caption',phase(.33,.52))
+ stage.style.setProperty('--mix',phase(.52,.66))
+ stage.style.setProperty('--head',head)
+ steps.forEach((el,i)=>{
+  el.classList.toggle('current',progress>=stops[i]&&(progress<stops[i+1]||i===4))
+  el.style.setProperty('--filled',clamp((progress-stops[i])/(stops[i+1]-stops[i])))
+ })
+ clips.forEach((el,i)=>{
+  const t=phase(.055+i*.065,.19+i*.065)
+  el.style.opacity=t
+  el.style.transform='translate3d('+((1-t)*75)+'%,0,0) scaleX('+(1+.35*(1-t))+')'
+  el.classList.toggle('current',i===Math.min(2,Math.floor(head*3)))
+  captionWords[i].style.setProperty('--word',phase(.33+i*.055,.4+i*.055))
+ })
+ frames[1].style.opacity=phase(.386,.425)
+ frames[2].style.opacity=phase(.515,.575)
+ showMotion(!still&&progress>.61&&box.bottom>0&&!document.hidden)
 }
+document.addEventListener('visibilitychange',schedule)
+function schedule(){
+ if(!pendingFrame)pendingFrame=requestAnimationFrame(compose)
+}
+const inView=new IntersectionObserver(([entry])=>{
+ if(entry.isIntersecting&&!reduce)window.addEventListener('scroll',schedule,{passive:true})
+ else window.removeEventListener('scroll',schedule)
+ schedule()
+},{rootMargin:'50% 0px'})
+inView.observe(chapter)
+window.addEventListener('resize',schedule)
+compose()
 // Illustrative track for the homepage sequence, independent of project media.
 const wave=$('.narration path')
 let bars=''
@@ -77,7 +126,7 @@ let ac,meter,data,raf
 function draw(now=performance.now()){
  cancelAnimationFrame(raf)
  if(visible&&!reduce)raf=requestAnimationFrame(draw)
- if(now-previous<32&&previous>0&&visible&&!reduce)return
+ if(now-previous<(innerWidth<=760?50:32)&&previous>0&&visible&&!reduce)return
  previous=now
  const w=canvas.width,h=canvas.height,mobile=canvas.clientWidth<=760
  c.clearRect(0,0,w,h)
@@ -89,10 +138,13 @@ function draw(now=performance.now()){
  c.translate(w*(mobile ? .51 : .78),h*(mobile ? .26 : .5))
  const scale=mobile?Math.min(w/710,h/1200):Math.min(w/1150,h/720)
  c.scale(scale,scale)
- c.rotate(-.27)
+ const sweep=reduce?0:clamp(1-canvas.getBoundingClientRect().top/innerHeight)-1
+ c.rotate(-.27+sweep*.34)
+ c.scale(1+.14*sweep,1+.14*sweep)
  c.globalCompositeOperation='lighter'
- for(let j=0;j<66;j++){
-  const d=j/65
+ const folds=mobile?32:66
+ for(let j=0;j<folds;j++){
+  const d=j/(folds-1)
   c.beginPath()
   for(let k=0;k<=200;k++){
    const angle=Math.PI*k/100
@@ -138,6 +190,8 @@ const observer=new IntersectionObserver(entries=>{
 observer.observe(canvas)
 observer.observe($('.verseShow'))
 return ()=>{
+ inView.disconnect();window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);cancelAnimationFrame(pendingFrame)
+ document.removeEventListener('visibilitychange',schedule);showMotion(false)
  visibility.disconnect();observer.disconnect();resize.disconnect()
  for(const v of [reel,letters,track])v.pause()
  clearTimeout(wordTimer);cancelAnimationFrame(raf);ac?.close()
