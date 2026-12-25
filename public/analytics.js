@@ -11,7 +11,6 @@ const views = {
   ideas: ['/ideas', 'Idea Machine'],
 }
 const notice = document.querySelector('#analytics-choice')
-const settings = document.querySelector('#analytics-settings')
 const disableFlag = 'ga-disable-' + measurementId
 let consent
 try { consent = localStorage.getItem(consentKey) } catch {}
@@ -75,7 +74,6 @@ function setConsent(choice) {
   try { localStorage.setItem(consentKey, choice) } catch {}
   window[disableFlag] = choice !== 'allow'
   notice.hidden = true
-  settings.focus()
   if (choice === 'allow') {
     if (loaded) send('consent', 'update', { analytics_storage: 'granted' })
     pageView()
@@ -93,19 +91,21 @@ function setConsent(choice) {
 
 if (production) {
   window[disableFlag] = consent !== 'allow'
-  settings.hidden = false
   notice.hidden = consent === 'allow' || consent === 'deny'
-  settings.onclick = () => {
-    notice.hidden = !notice.hidden
-    settings.setAttribute('aria-expanded', String(!notice.hidden))
-    if (!notice.hidden) notice.querySelector('[data-analytics=deny]').focus()
-  }
   notice.onclick = event => {
     const option = event.target.closest('[data-analytics]')?.dataset.analytics
-    if (option === 'allow' || option === 'deny') {
-      setConsent(option)
-      settings.setAttribute('aria-expanded', 'false')
-    }
+    if (option === 'allow' || option === 'deny') setConsent(option)
   }
-  settings.setAttribute('aria-expanded', String(!notice.hidden))
+}
+
+export function privacyChoice(container) {
+  if (!production) return
+  const label = document.createElement('label')
+  label.className = 'privacyChoice'
+  const input = document.createElement('input')
+  input.type = 'checkbox'
+  input.checked = consent === 'allow'
+  input.onchange = () => setConsent(input.checked ? 'allow' : 'deny')
+  label.append(input, 'Allow optional Google Analytics')
+  container.querySelector('p:last-of-type').after(label)
 }
