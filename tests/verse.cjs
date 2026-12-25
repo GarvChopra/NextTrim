@@ -90,8 +90,11 @@ const out=process.env.REVIEW_DIR||dir
  await p.click('.lib-modal [data-use=t-verse-0]')
  await p.fill('#title','Name test');await p.fill('#artist','Artist test')
  await p.setInputFiles('#audio','public/demo.wav')
+ await p.selectOption('#duration',{label:'Full track · 32.0 s'})
+ await p.selectOption('#quickRatio','16:9')
  await p.click('#quick')
  await p.click('#studioLyrics')
+ assert.equal(await p.inputValue('.lyricScope select'),'full')
  await p.fill('.lyricSheet textarea','First line\nSecond line\nThird line')
  await p.click('#useLines')
  await p.click('[data-tool=styles]')
@@ -102,6 +105,21 @@ const out=process.env.REVIEW_DIR||dir
   await p.waitForSelector('[data-template="'+id+'"][aria-pressed=true]')
   assert.equal(await p.locator('#lyricLane button').count(),3)
  }
+ await p.click('[data-facet="Lyric films"]')
+ const films=await p.locator('[data-template^="lyric-film-"]').all()
+ assert.equal(films.length,20)
+ for(const tile of films){
+  await tile.click()
+  await p.waitForSelector('[data-template="'+await tile.getAttribute('data-template')+'"][aria-pressed=true]')
+  assert.equal(await p.inputValue('#ratio'),'16:9')
+ }
+ await p.evaluate(()=>document.querySelector('#timing').click())
+ await p.click('#clearLyrics')
+ await p.click('.ntDecision [type=submit]')
+ await p.waitForFunction(()=>!document.querySelector('#lyricLane button'))
+ await p.click('#undo')
+ await p.waitForSelector('#lyricLane button')
+ assert.equal(await p.locator('#lyricLane button').count(),3)
  const cue=p.locator('#lyricLane button').nth(1)
  const bounds=await cue.boundingBox()
  const x=bounds.x+bounds.width/2,y=bounds.y+bounds.height/2

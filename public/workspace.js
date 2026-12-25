@@ -51,11 +51,11 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
     try{await choose(option)}finally{btn.removeAttribute('aria-busy')}
    }
    const draft={...p,...option.patch,layers:[],overlay:'',lines:p.lines.length?p.lines:[{start:p.start,end:p.start+p.length,text:p.title}]}
-   if(option.item?.genre==='Lyrics only'&&!p.lines.some(l=>l.end>p.start&&l.start<p.start+p.length)){
+   if(['Lyric films','Lyrics only'].includes(option.item?.genre)&&!p.lines.some(l=>l.end>p.start&&l.start<p.start+p.length)){
     draft.lines=verseDemo(p.length).map(l=>({...l,start:l.start+p.start,end:l.end+p.start}))
    }
    const paint=t=>draw(cv,draft,p.start+t%p.length,images)
-   if(option.patch.design){
+   if(option.patch.design&&!option.item?.score){
     const trailer=document.createElement('video')
     trailer.preload='none'
     btn.paintStill=()=>{trailer.poster='/prints/'+option.patch.design+'.webp'}
@@ -68,7 +68,13 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
     btn.onpointerleave=()=>trailer.pause()
     continue
    }
-   btn.paintStill=()=>paint(option.time??1);observer.observe(btn)
+   const still=()=>{
+    if(!option.item?.score)return paint(option.time??1)
+    const poster=new Image()
+    poster.onload=()=>{if(!btn.matches(':hover'))cv.getContext('2d').drawImage(poster,0,0,cv.width,cv.height)}
+    poster.src='/prints/'+option.item.id+'.webp'
+   }
+   btn.paintStill=still;observer.observe(btn)
    let raf
    btn.onpointerenter=()=>{
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
@@ -81,7 +87,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
     }
     raf=requestAnimationFrame(tick)
    }
-   btn.onpointerleave=()=>{cancelAnimationFrame(raf);paint(option.time??1)}
+   btn.onpointerleave=()=>{cancelAnimationFrame(raf);still()}
    btn.onclick=()=>{
     if(btn.dataset.template)return chooseTemplate()
     choose(option)
@@ -780,7 +786,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
  const libraryItems={
   Music:data.music.map(t=>({...t,facet:t.kind})),
   Visuals:data.visuals.filter(v=>!v.fx).map(v=>({...v,facet:v.loop?'Motion':v.video?'Footage':'Images'})),
-  Templates:templates.map(t=>({...t,facet:['Music promos','Lyrics only'].includes(t.genre)?t.genre:t.options.format})),
+  Templates:templates.map(t=>({...t,facet:['Lyric films','Music promos','Lyrics only'].includes(t.genre)?t.genre:t.options.format})),
   Text:['Editorial','Kinetic','Atmospheric'].map(lyricStyle=>({title:lyricStyle,options:{lyricStyle,format:'Lyric'}})),
   Effects:choices.filter(c=>['particles','texture','spectrum','atmosphere','grade'].includes(c[0])).flatMap(([key,facet,values])=>values.filter(v=>!['Auto','Off','Original'].includes(v)).map(value=>({title:value,facet,options:{[key]:value}}))),
   Transitions:['cut','wipe','flash','dissolve'].map(transition=>({title:transition,options:{transition}}))
@@ -923,9 +929,9 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
    tier.onchange=()=>paint()
    search.after(tier)
   }
-  const items=libraryItems[name].slice().sort((a,b)=>Number(b.genre==='Music promos')-Number(a.genre==='Music promos')||Number(!!b.options?.arrangement&&b.options.arrangement!=='Sleeve')-Number(!!a.options?.arrangement&&a.options.arrangement!=='Sleeve')||score(b)-score(a))
+  const items=libraryItems[name].slice().sort((a,b)=>Number(b.genre==='Lyric films')-Number(a.genre==='Lyric films')||Number(b.genre==='Music promos')-Number(a.genre==='Music promos')||Number(!!b.options?.arrangement&&b.options.arrangement!=='Sleeve')-Number(!!a.options?.arrangement&&a.options.arrangement!=='Sleeve')||score(b)-score(a))
   const filters=shelf.querySelector('.facets')
-  for(const facet of ['',...new Set([...(name==='Templates'?['Music promos','Lyrics only']:[]),...items.map(i=>i.facet).filter(Boolean)])]){
+  for(const facet of ['',...new Set([...(name==='Templates'?['Lyric films','Music promos','Lyrics only']:[]),...items.map(i=>i.facet).filter(Boolean)])]){
    const b=document.createElement('button');b.textContent=facet||'All';b.dataset.facet=facet
    b.onclick=()=>{filter=facet;paint()};filters.append(b)
   }
@@ -1026,6 +1032,7 @@ export function workspace({p,a,demo,media,images,save,toast,scenes,change,clips,
   }
  }
  layers.addEventListener('layerchange',mediaRoll)
+ $('#preview').addEventListener('lyricsedit',()=>{updateMix();refreshTranscript?.()})
  $('#preview').addEventListener('timelineedit',mediaRoll)
  root.addEventListener('dragend',()=>dragging=null)
  for(const target of [$('#track'),$('#preview')]){

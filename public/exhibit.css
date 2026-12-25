@@ -76,3 +76,109 @@ a,button{font:600 14px Arial;color:inherit;border:none;text-decoration:none;curs
  #mast #links button{font-size:12px}
 }
 @media(max-width:370px){#mast .brand svg{display:none}#mast .brand{font-size:16px}}
+
+/* Full-bleed silent film. Keep text clear of the brightest area. */
+#exhibit #opening{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:stretch;justify-content:center;text-align:center;padding:54px var(--pad);min-height:calc(100svh - 74px);box-sizing:border-box;background:#090809;overflow:hidden}
+#opening .cinemaBackdrop,#opening .cinemaBackdrop:after{position:absolute;inset:0;z-index:-1}
+#opening .cinemaBackdrop:after{content:"";z-index:1;background:linear-gradient(180deg,#09080935,#08080a99 50%,#08080a66)}
+#opening .cinemaBackdrop video{position:absolute;right:0;top:0;width:100%;height:100%;object-fit:cover;object-position:center 53%;pointer-events:none;border-radius:0;max-width:none}
+#exhibit #opening h1{font:700 min(8.1vw,14svh,132px)/1.02 Arial;white-space:nowrap;letter-spacing:-.07em;text-shadow:0 3px 24px #0005}
+
+
+#exhibit #opening p{margin:22px auto 26px;max-width:42ch;color:#fff;text-wrap:balance;text-shadow:0 1px 8px #000;line-height:1.5;font-size:clamp(16px,1.3vw,20px)}
+#exhibit #opening .heroActions{justify-content:center;gap:14px;flex-wrap:wrap}
+#exhibit #opening .heroActions button{display:inline-flex;justify-content:center;align-items:center;gap:11px;min-height:54px;padding:12px 26px;border-radius:14px;letter-spacing:-.02em;font:600 16px Arial;box-shadow:0 3px 12px #0003;transition:background-color .18s,transform .18s}
+#exhibit #opening .heroActions .go{min-width:150px;background:#ff6846}
+#exhibit #opening .heroActions button:hover{opacity:1;transform:translateY(-2px)}
+#exhibit #opening .heroActions .go:hover{background:#ff805f}
+#exhibit #opening .heroActions button:focus-visible{outline:3px solid white;outline-offset:4px}
+#exhibit #opening .heroActions button:not(.go):hover{background:#28282b}
+#exhibit #opening .heroActions button:active{transform:translateY(0)}
+#exhibit #opening .heroActions button:not(.go){background:#101014da;border:1px solid #ffffff70}
+#exhibit #opening #about{margin:0;padding:0;display:block;pointer-events:none}
+@media(max-width:700px){
+ .home #mast{min-height:64px;height:64px;box-sizing:border-box}
+ #exhibit #opening{padding:40px 4vw;min-height:calc(100svh - 64px)}
+ #exhibit #opening h1{font-size:9vw}
+ #exhibit #opening p{font-size:15px;margin:16px auto 22px;max-width:34ch}
+ #opening .cinemaBackdrop:after{background:linear-gradient(0deg,#09080970,#090809a6 45%,#09080944)}
+ #exhibit #opening .heroActions{gap:9px}
+ #exhibit #opening .heroActions .go{min-width:108px}
+ #exhibit #opening .heroActions button{min-height:48px;padding:12px 14px;font-size:14px;gap:6px;border-radius:12px}
+}
+
+
+#exhibit :is(#voiceStory,#templates,#plans,#contact){padding-inline:max(5vw,(100vw - 1450px)/2)}
+#exhibit :is(#voiceStory,#templates,#plans){padding-block:clamp(48px,5vw,84px)}
+#exhibit :is(#voiceStory,#templates,#plans) h2{font-size:clamp(36px,3.6vw,60px);line-height:1.03;letter-spacing:-.055em;text-wrap:balance}
+#exhibit #showcase{scroll-margin-top:55px}
+#templates .lyrics small{font:500 14px/1.5 Arial;letter-spacing:0;color:#c7c5c4}
+#exhibit #templates{display:grid;grid-template-columns:1fr 1.26fr;align-items:center;gap:5%}
+#exhibit #templates .lyrics{grid-template-columns:45% 1fr;gap:6%;max-width:none}
+#templates .lyrics #type{width:100%;max-width:330px;justify-self:center}
+#exhibit #templates h2{font-size:clamp(36px,3.35vw,58px);margin:14px 0 24px}
+#templates .music canvas{margin-top:12px}
+#templates .lyrics small{display:block;margin-top:20px;overflow-wrap:anywhere}
+#exhibit #templates :is(#letters,#listen){font:600 15px Arial;border:0;padding:10px 0;margin-top:10px}
+#exhibit #plans{display:block;background:#111114}
+#exhibit #plans h2{margin-bottom:36px}
+#exhibit #plans div{display:grid;grid-template-columns:1fr 2fr minmax(100px,.55fr) minmax(155px,auto);gap:24px;align-items:center;padding:28px 0;letter-spacing:-.025em}
+#plans div strong{font-size:clamp(22px,2vw,32px)}
+#plans div span{font:clamp(16px,1.1vw,19px)/1.55 Arial;color:#ceced2}
+#plans div b{font-size:clamp(30px,2.6vw,44px);letter-spacing:-.04em}
+#exhibit #plans div button{grid-column:4;grid-row:1;justify-self:stretch;text-align:center;padding:14px 16px;font-size:15px;min-height:48px;border-radius:10px}
+#plans div button:not(.go){border:1px solid #ffffff40}
+#plans div button:not(.go):hover{background:#27272a}
+#exhibit #contact{padding-block:40px 26px}
+#contact .directory{margin-block:36px 26px}
+#contact .directory h3{font-size:17px}
+#contact .directory :is(a,button){font-size:15px;line-height:2}
+@media(max-width:1050px){
+ #exhibit #templates{grid-template-columns:1fr 1.3fr;gap:3%}
+ #exhibit #templates .lyrics{grid-template-columns:42% 1fr}
+ #exhibit #plans div{gap:16px;grid-template-columns:1fr 2fr 100px 135px}
+}
+@media(max-width:820px){
+ #exhibit #templates{grid-template-columns:1fr;gap:24px}
+ #templates .music{margin:0;border-bottom:1px solid #ffffff24}
+ #templates .music canvas{max-width:530px;margin:auto}
+ #exhibit #templates .lyrics{gap:5%;grid-template-columns:42% 1fr}
+ #exhibit #plans div{grid-template-columns:1fr auto;gap:12px}
+ #exhibit #plans div b{grid-area:1/2;justify-self:end}
+ #exhibit #plans div span{grid-column:1/-1}
+ #exhibit #plans div button{grid-column:1/-1;grid-row:auto}
+}
+@media(max-width:530px){
+ #exhibit #templates .lyrics h2{font-size:clamp(26px,7vw,36px)}
+ #exhibit #templates .lyrics .go{font-size:13px;padding:12px 9px}
+ #templates .lyrics small{font-size:12px}
+ #exhibit #templates .lyrics{align-items:start}
+ #contact .directory{gap:22px 14px}
+}
+.legal-footer:not(:has(#analytics-settings:not([hidden]))){display:none}
+#exhibit #voiceStory{display:block;background:#131315}
+#voiceStory #showcase{max-width:1060px;margin:auto;display:grid;grid-template-columns:minmax(0,32%) minmax(0,1fr);grid-template-rows:auto auto;gap:26px 9%;align-items:center}
+#voiceStory .storyIntro{align-self:end}
+#voiceStory .storyIntro p{margin:16px 0 0;max-width:52ch;font:17px/1.55 Arial;color:#bbbcc2}
+#voiceStory #film{grid-area:1/1/3/2;width:min(100%,36svh,330px);justify-self:center;border-radius:18px;overflow:hidden;box-shadow:0 16px 48px #0006}
+#voiceStory #film video{display:block;width:100%}
+#voiceStory #film span[hidden]{display:none}
+#voiceStory .storyCues{align-self:start}
+#voiceStory .storyToolbar{display:flex;gap:18px;align-items:center;margin-bottom:16px}
+#voiceStory #match{margin:0;min-width:158px}
+#voiceStory .wave{flex:1;height:36px;margin:0;background-color:transparent;overflow:hidden}
+#voiceStory .lines button{display:grid;grid-template-columns:72px auto 1fr;align-items:center;gap:16px;padding:10px 0;font:16px/1.4 Arial;color:#ddd}
+#voiceStory .lines img{width:100%;aspect-ratio:1.5;object-fit:cover;border-radius:6px}
+#voiceStory .lines time{font:13px monospace;opacity:.8}
+#voiceStory .lines button:is(.on,:hover,:focus-visible){color:var(--ac);opacity:1}
+#voiceStory .lines .on img{outline:2px solid var(--ac)}
+@media(max-width:900px){
+ #voiceStory #showcase{column-gap:5%}
+ #voiceStory .lines button{grid-template-columns:52px auto 1fr;gap:10px;font-size:14px}
+}
+@media(max-width:700px){
+ #voiceStory #showcase{grid-template-columns:1fr;gap:22px}
+ #voiceStory #film{grid-area:2/1;width:min(62vw,250px)}
+ #voiceStory .storyIntro{text-align:center}
+ #voiceStory .storyIntro p{margin-inline:auto;font-size:15px}
+}

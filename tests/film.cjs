@@ -14,7 +14,16 @@ process.env.PROMOCUT_PORT='4399'
   const home=()=>p.goto('http://127.0.0.1:4399/?test='+Math.random())
   await home()
   await p.waitForSelector('#opening')
-  assert.equal(media.length,0)
+  await p.waitForFunction(()=>document.querySelector('#opening video').currentTime>0)
+  assert(media.every(src=>src.endsWith('/launch/nocturne.mp4')))
+  assert(await p.evaluate(()=>{
+   const hero=document.querySelector('#opening'),head=hero.querySelector('h1'),video=hero.querySelector('video')
+   const r=head.getBoundingClientRect(),bounds=hero.getBoundingClientRect()
+   return !video.controls&&video.muted&&video.loop&&video.clientWidth===hero.clientWidth&&
+    Math.abs(r.left+r.width/2-bounds.left-bounds.width/2)<2&&head.scrollWidth<=head.clientWidth+1&&
+    r.height<1.2*parseFloat(getComputedStyle(head).lineHeight)
+  }))
+  assert.equal(await p.locator('#opening h1').innerText(),'Your ideas in motion')
   assert.equal(await p.locator('#createPicker').count(),0)
   assert.ok(await p.locator('#links [data-go=market]').isVisible())
   await p.waitForTimeout(400)

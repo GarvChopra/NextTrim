@@ -1,3 +1,4 @@
+import {lyricFilms} from './lyric-films.js'
 import {listedEdits} from './music-edits.js'
 import {verseTemplates,verseDemo} from './verse.js'
 import {loadFilm} from './cinema.js'
@@ -81,7 +82,7 @@ for(const id of ['t-2','route-0']){
  const at=templates.findIndex(item=>item.id===id)
  if(at>=0)templates.splice(at,1)
 }
-templates.unshift(...listedEdits)
+templates.unshift(...lyricFilms,...listedEdits)
 templates.push(...collection,...verseTemplates)
 function trailerCredit(item){
  if(!item.track)return ''
@@ -176,7 +177,7 @@ export async function marketplace({main,choose,hasSong,section}){
  const use=a=>creatorAsset(a.id)&&account()?.plan!=='creator'?`<button class="lib-use" data-use="${a.id}">Unlock Creator ↗</button>`:`<button class="lib-use" data-use="${a.id}">${a.artist?'Use This Track':a.video||a.src?'Add to Project':'Use in Studio'} ↗</button>`
  function render(){
   for(const el of root.querySelectorAll('[data-tab],[data-view]'))el.setAttribute('aria-pressed',el.dataset.tab===tab||el.dataset.view===view)
-  const groups={music:['All','Vocals','Instrumental','Beats','Cinematic','Lo-fi','Romantic','Sad','Energetic','Rap','Anime','Ambient'],visuals:['All','Footage','Anime','Animated','Effects','Still images'],templates:['All','Music promos','Lyrics only','Collections','Audio','Lyric','Release','Cinematic','Typography','Transitions']}
+  const groups={music:['All','Vocals','Instrumental','Beats','Cinematic','Lo-fi','Romantic','Sad','Energetic','Rap','Anime','Ambient'],visuals:['All','Footage','Anime','Animated','Effects','Still images'],templates:['All','Lyric films','Music promos','Lyrics only','Collections','Audio','Lyric','Release','Cinematic','Typography','Transitions']}
   $('.collections').innerHTML=groups[tab].map(g=>'<button data-group="'+g+'" aria-pressed="'+(group===g)+'">'+g+'</button>').join('')
   const tier=$('#lib-tier')
   tier.hidden=tab==='visuals'
@@ -224,7 +225,7 @@ export async function marketplace({main,choose,hasSong,section}){
   const media=$('.lib-media')
   modal.showModal()
   deck.pause()
-  if(a.options?.design){
+  if(a.options?.design&&!a.score){
    media.innerHTML='<video controls playsinline loop poster="/prints/'+a.id+'.webp" src="/trailers/'+a.id+'.mp4"></video>'
    playing=media.querySelector('video')
   }else if(a.fx||a.loop){
@@ -248,8 +249,8 @@ export async function marketplace({main,choose,hasSong,section}){
    media.innerHTML='<canvas width="360" height="640"></canvas><audio controls src="/demo.wav"></audio>'
    playing=media.querySelector('audio')
    const cv=media.querySelector('canvas'),projectData={...project,...a.options}
-   if(a.genre==='Lyrics only')projectData.lines=verseDemo(15)
-   if(a.options.ratio==='16:9'){cv.width=640;cv.height=360}
+   if(a.score||a.genre==='Lyrics only')projectData.lines=verseDemo(15)
+   if(a.score||a.options.ratio==='16:9'){cv.width=640;cv.height=360}
    else if(a.options.ratio==='1:1')cv.height=cv.width
    let prev=-100
    const tick=t=>{
@@ -294,7 +295,7 @@ export async function marketplace({main,choose,hasSong,section}){
   if(a.artist)return
   let active=true
   let video=el.querySelector('video')
-  if(a.options?.design){
+  if(a.options?.design&&!a.score){
    video=document.createElement('video')
    video.className='hoverFilm';video.muted=true;video.loop=true;video.playsInline=true
    video.src='/trailers/'+a.id+'.mp4';el.append(video)
@@ -317,7 +318,7 @@ export async function marketplace({main,choose,hasSong,section}){
     last=now
     if(a.loop)reel(c,a.loop,t,360,266)
     if(a.fx){c.fillStyle='#181521';c.fillRect(0,0,360,266);atmosphere(c,a.fx,t,360,266)}
-    if(sample)draw(cv,{...sample.project,...a.options,...(a.genre==='Lyrics only'?{lines:verseDemo(15)}:{})},t,{cover:sample.cover})
+    if(sample)draw(cv,{...sample.project,...a.options,...(a.score||a.genre==='Lyrics only'?{lines:verseDemo(15)}:{})},t,{cover:sample.cover})
    }
    hover=requestAnimationFrame(animate)
   }
@@ -344,7 +345,7 @@ export async function marketplace({main,choose,hasSong,section}){
     if(root.isConnected&&serial===token)$('.lib-note').textContent=''
     return
    }
-   const payload=a.loop?{setting:a.loop,fixBackdrop:true}:a.fx?(['Snow','Embers'].includes(a.fx)?{particles:a.fx}:{atmosphere:a.fx}):artist?{title,artist,credit:a.credit,genre,mood,tempo:a.bpm,lyrics:a.lyrics||'',song:await asset(a.src),cover:await asset(a.art+'.jpg')}:a.options?{...a.options}:{[a.video?'footage':'background']:await asset(a.src)}
+   const payload=a.loop?{setting:a.loop,fixBackdrop:true}:a.fx?(['Snow','Embers'].includes(a.fx)?{particles:a.fx}:{atmosphere:a.fx}):artist?{title,artist,credit:a.credit,genre,mood,tempo:a.bpm,lyrics:a.lyrics||'',song:await asset(a.src),cover:await asset(a.art+'.jpg')}:a.options?{...a.options,...(a.score&&!hasSong?{ratio:'16:9'}:{})}:{[a.video?'footage':'background']:await asset(a.src)}
    if(!root.isConnected||serial!==token)return
    if(artist)payload.marketSong=key
    if(a.options)payload.marketTemplate=key

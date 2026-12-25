@@ -25,17 +25,18 @@ export function studioLyrics(p,popup,apply,notify=()=>{}){
  <button id="stopSearch" hidden>Stop</button></div>
  ${fastCaptionChoice()}<p role="status"></p><div id="songMatches"></div>
  <label>Write or paste your lyrics<textarea rows="6" aria-label="Song lyrics" placeholder="One line at a time&#10;Press Enter for the next line"></textarea></label>
- <div class="lyricScope"><span></span><select aria-label="Lyric placement"><option value="clip">Selected clip</option><option value="full">Full song</option></select></div>
+ <div class="lyricScope"><span></span><select aria-label="Lyric placement"><option value="clip">Selected clip</option><option value="full" selected>Full song</option></select></div>
  <p class="lyricHelp">Lines are spaced evenly. To set your own timing, play the clip and tap when each line starts.</p>
  <div class="tapTools"><button id="tapPlay">▶ Play clip</button><button id="tapUndo">Undo tap</button><button id="tapReset">Reset</button></div>
  <button id="tapLine"></button>
- <button id="useLines">Apply lyrics</button>`)
+ <button id="useLines">Apply lyrics</button>
+ ${p.lines.length?'<button id="removeSheetLyrics">Remove all lyrics</button>':''}`)
  box.classList.add('lyricSheet')
  box.setAttribute('aria-labelledby','lyricHeading')
  const q=s=>box.querySelector(s),input=q('textarea'),scope=q('.lyricScope select'),status=q('[role=status]'),find=q('#searchLines')
  const title=q('#querySong'),artist=q('#queryArtist'),choices=q('#songMatches'),extract=q('#extractClip'),halt=q('#stopSearch')
  title.value=p.title||'';artist.value=p.artist||''
- let transcriptHint='',voiceDraft
+ let transcriptHint='',voiceDraft,scopeChanged=false
  const tap=q('#tapLine'),play=q('#tapPlay'),undo=q('#tapUndo'),reset=q('#tapReset')
  const audio=new Audio(),url=URL.createObjectURL(p.song)
  audio.src=url
@@ -69,7 +70,7 @@ export function studioLyrics(p,popup,apply,notify=()=>{}){
   const clip=scope.value==='clip'&&!timed
   lines=keep?prior:parse(text,clip?p.length:p.analysis.duration)
   const correcting=(existing&&source==='Your draft')||(isTranscript(source)&&p.marketTemplate==='voice-cut'&&(voiceDraft||existing))
-  const preserve=correcting&&!keep&&clip&&lines.length===prior.length
+  const preserve=correcting&&!keep&&(clip||!scopeChanged)&&lines.length===prior.length
   if(preserve){
    lines=lines.map(({text},i)=>{
     const {start,end,wordTimes}=prior[i]
@@ -85,7 +86,7 @@ export function studioLyrics(p,popup,apply,notify=()=>{}){
   buttons()
  }
  input.oninput=()=>{if(!isTranscript(source))source='Your draft';record=null;status.textContent='';update()}
- scope.onchange=update
+ scope.onchange=()=>{scopeChanged=true;update()}
  function tick(){
   if(!box.open||audio.paused||audio.currentTime>=end){stop();buttons();return}
   play.textContent='Ⅱ Pause · '+seconds(audio.currentTime-p.start)
@@ -219,6 +220,11 @@ export function studioLyrics(p,popup,apply,notify=()=>{}){
   if(!/\.(lrc|txt)$/i.test(file.name)||file.size>500000){status.textContent='Choose a TXT or LRC file under 500 KB.';return}
   try{const text=await file.text();if(box.open&&current===version)await install(text,'Imported file')}
   catch{status.textContent='File unreadable. Paste the words instead.'}
+ }
+ if(q('#removeSheetLyrics'))q('#removeSheetLyrics').onclick=async()=>{
+  if(!await ask('Remove all lyrics?','Remove every line from the full song, including lines outside this clip?','Remove all lyrics'))return
+  job?.controller.abort();forget();stop();box.close()
+  document.querySelector('#timing')?.dispatchEvent(new Event('clearlyrics'))
  }
  q('#useLines').onclick=()=>{
   if(!lines.length){status.textContent='Enter a line or import a lyric file.';input.focus();return}
