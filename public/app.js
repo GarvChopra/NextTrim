@@ -1,3 +1,4 @@
+import {autoPreview,previewPage} from './auto-preview.js'
 import {captionOptions,isTranscript} from './caption-language.js'
 import {ask} from './decision.js'
 import {snapTime} from './time-grid.js'
@@ -229,6 +230,10 @@ function waveform(arr,pos=0,start=0,end=1){
  c.fillStyle=x<start||x>end?'#514542':x<pos?'#ff402b':'#ddcfc6aa'
  c.fillRect(i,30-h/2,3,h)
  }
+}
+function autoEditPage(){
+ screen(previewPage)
+ autoPreview(main)
 }
 function home(anchor){
  screen($('#landing').innerHTML,true,undefined,anchor)
@@ -1706,6 +1711,7 @@ export async function navigate(b){
  case 'home':home();break
  case 'edit':create(true);break
  case 'studio':if(!p?.song)p=await demo();editor();break
+ case 'autoedit':return autoEditPage()
  case 'voice':{
   const current=p
   if(!await allowAI()||current!==p||!b.isConnected)return
@@ -1752,6 +1758,7 @@ export async function restoreView(state){
    p=saved;images={}
   }
   switch(state.nt){
+   case 'autoedit':return autoEditPage()
    case 'create':return create()
    case 'songEdit':return create(true)
    case 'edit':return await editor()

@@ -29,24 +29,68 @@
 <button data-go=studio>Explore Studio<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
 </div></div>
 </section>
-<section id=voiceStory><div id=showcase>
-<div class=storyIntro><label>AutoEdit AI</label><h2>From script to scene</h2>
-<p>Bring your voiceover, script and clips. NextTrim matches each line to a shot you can fine-tune in Studio.</p></div>
-<button id=film aria-label="Play or pause finished edit"><video playsinline preload=none poster="/launch/sentry0.webp" src="/launch/sentry.mp4"></video><span>▶ Finished edit</span></button>
-<div class=storyCues><div class=storyToolbar><button class=go id=match>Play Sentry sample</button><div class=wave aria-hidden=true></div></div>
-<div class=lines aria-label="Jump to a scene">
-<button class=on><img alt="" loading=lazy src="/launch/sentry0.webp"><time>0:00</time>Imagine karo, Marvel ka ek aisa superhero,</button>
-<button><img alt="" loading=lazy src="/launch/sentry2.webp"><time>0:03</time>jise duniya bhool gayi thi.</button>
-<button><img alt="" loading=lazy src="/launch/sentry4.webp"><time>0:05</time>Aur jisne khud apni existence ki memories mitayi thi.</button>
-</div></div></div></section>
-<section id=templates><div class=music><div><label>Music visualizer</label><h2>Shape the sound.</h2><button class=go data-go=create data-format=Audio>Create a Visualizer</button><br><button id=listen>▶ Listen to the track</button></div><canvas width=860 height=360 aria-label="Live audio spectrum"></canvas><audio src="/launch/track.mp3" preload=none></audio></div>
-<div class=lyrics><button id=type aria-label="Play or pause animated lyrics"><video muted playsinline src="/launch/type.mp4" preload=none poster="/launch/type.webp"></video></button><div><label>Animated lyrics</label><h2>Give words rhythm.</h2><button class=go data-go=create data-format=Lyric>Create a Lyrics Video</button><br><button id=letters>▶ Play lyric preview</button><small><a href="https://archive.org/details/jamendo-124697">Airplane Mode · Josh Woodward</a> · silent excerpt · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></small></div></div></section>
-<section id=plans><h2>Pay once. Create at your pace.</h2>
-<div><strong>Free</strong><span>10 lifetime exports · 720p<br>First 2 watermark-free</span><b>₹0</b><button data-go=create>Start free ↗</button></div>
-<div><strong>Creator</strong><span>60 exports · 1080p · No watermark<br>Premium templates, music and branding</span><b>₹199</b><button class=go data-account=pricing id=creatorPlan>Buy Creator</button></div>
-<div><strong>AI Creator</strong><span>60 exports + 10 AI credits<br>Creator features and AutoEdit AI · Preview</span><b>₹299</b><button data-section="voiceStory">See demo ↗</button></div></section>
+<section id=voiceStory aria-labelledby=autoHeadline>
+<div id=showcase>
+<div class=cutCopy><label>AutoEdit AI</label>
+<h2 id=autoHeadline>Raw footage.<br>Refined by AI.</h2>
+<p>Turn your voiceover, script and clips into a professionally edited video.</p>
+<button class=go data-go=autoedit>Explore AutoEdit AI<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 10h15m-6-6 6 6-6 6"/></svg></button></div>
+<div class=cutSequence aria-hidden=true>
+<div class=cutSources><span>Voiceover</span> + <span>Script</span> + <span>Clips</span></div><div class=cutRuler></div>
+<div class=cutShots>
+<img loading=lazy src="/cuts/472.webp" alt="">
+<img loading=lazy src="/cuts/749.webp" alt="">
+<img loading=lazy src="/cuts/475.webp" alt="">
+</div>
+<div class=cutCaptions><span>Above the trees</span><span>through the mist</span><span>into the blue</span></div>
+<div class=cutNeedle></div>
+</div></div></section>
+<section id=templates aria-label="Music and lyrics">
+<article class=sonic>
+<div class=artwork><canvas width=1120 height=660 aria-label="Audio-reactive contours"></canvas><button class=audition id=listen>▶ Play track</button></div>
+<h2>Music visualizer</h2>
+<p>Turn the bass, melody and percussion into motion that follows your track.</p>
+<button class=jumpIn data-go=create data-format=Audio>Create a Visualizer <span>→</span></button>
+<audio src="/launch/track.mp3" preload=none></audio>
+</article>
+<article class=letterpress>
+<div class=artwork>
+<button id=type aria-label="Play or pause animated lyrics">
+<span class=printStudy aria-hidden=true><b>ONE</b><b>MORE</b><b>TIME</b></span>
+<video muted playsinline src="/launch/type.mp4" preload=none poster="/launch/type.webp"></video>
+</button>
+<button class=audition id=letters>▶ Play lyric preview</button>
+</div>
+<h2>Animated lyrics</h2>
+<p>Time a line, highlight a word and give each verse its own typography.</p>
+<button class=jumpIn data-go=create data-format=Lyric>Create a Lyrics Video <span>→</span></button>
+<small><a href="https://archive.org/details/jamendo-124697">Airplane Mode · Josh Woodward</a> · silent excerpt · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></small>
+</article>
+</section>
+<section id=workbench aria-labelledby=toolsTitle>
+<div><label>Creative tools</label><h2 id=toolsTitle>Make the cut.</h2></div>
+<nav aria-label="Creative tools">
+<button data-go=studio>Studio <span>Trim clips, layer text and mix audio</span></button>
+<button data-go=market>Marketplace <span>Start with a ready-to-edit template</span></button>
+<button data-go=ideas>Idea Machine <span>Plan a release or short video</span></button>
+</nav></section>
+<section id=plans aria-labelledby=planTitle>
+<header class=planIntro><h2 id=planTitle>One-time plans</h2><p>No subscriptions or recurring charges.</p></header>
+<table aria-label="Compare NextTrim plans">
+<thead><tr><th scope=col>Plan</th><th scope=col>Free<b>₹0</b></th><th scope=col>Creator<b>₹199</b></th><th scope=col>AI Creator<b>₹299</b></th></tr></thead>
+<tbody>
+<tr><th scope=row>Exports</th><td>10 lifetime</td><td>60</td><td>60</td></tr>
+<tr><th scope=row>Resolution</th><td>720p</td><td>1080p</td><td>1080p</td></tr>
+<tr><th scope=row>Watermark-free</th><td>First 2</td><td>All</td><td>All</td></tr>
+<tr><th scope=row>Templates &amp; music</th><td>Free</td><td>All</td><td>All</td></tr>
+<tr><th scope=row>Custom branding</th><td>—</td><td>Included</td><td>Included</td></tr>
+<tr><th scope=row>AutoEdit AI</th><td>—</td><td>—</td><td>10 credits<br>Preview</td></tr>
+</tbody><tfoot><tr><td><button data-account=pricing>Plan details</button></td><td><button data-go=create>Start free</button></td>
+<td><button class=go data-account=pricing id=creatorPlan>Buy Creator</button></td>
+<td><button data-go=autoedit>See preview</button></td></tr></tfoot></table>
+</section>
 <footer id="contact">
-<div class="endBeat"><h2>Start your next cut.</h2><button class="go" data-go=create>Start Creating for Free ↗</button></div>
+<div class="endBeat"><h2>Start your next cut<span>.</span></h2><button class="go" data-go=create>Create Now &nbsp; →</button></div>
 <div class="directory">
 <div><h3>Contact &amp; support</h3>
 <a href="mailto:garvchopra0810@gmail.com">garvchopra0810@gmail.com ↗</a>
