@@ -57,8 +57,6 @@ a,button{font:600 14px Arial;color:inherit;border:none;text-decoration:none;curs
 #plans div{grid-template-columns:1fr auto}#plans button{grid-column:1/-1;justify-self:start}.endBeat{flex-direction:column;align-items:start}.directory>div:first-child{grid-column:1/-1}.directory{gap:24px 8px}#about button{padding:9px 8px}#templates{gap:25px}}
 }
 
-#exhibit .heroActions button:not(.go){padding:14px 20px;border:1px solid #ffffff45;border-radius:10px}
-#exhibit #match{margin:0}
 @media(max-width:850px){
  #mast #links{display:flex;order:0;width:auto;margin:0;gap:0}
  #mast #links button:not([data-go=market]){display:none}
@@ -77,6 +75,14 @@ a,button{font:600 14px Arial;color:inherit;border:none;text-decoration:none;curs
 }
 @media(max-width:370px){#mast .brand svg{display:none}#mast .brand{font-size:16px}}
 
+/* Shared site navigation stays outside the exhibit. */
+@media(max-width:700px){
+ .home #mast{min-height:64px;height:64px;box-sizing:border-box}
+}
+/* Homepage and AutoEdit demo styles must never reach the Studio grid. */
+@scope (#exhibit) {
+#exhibit .heroActions button:not(.go){padding:14px 20px;border:1px solid #ffffff45;border-radius:10px}
+#exhibit #match{margin:0}
 /* Full-bleed silent film. Keep text clear of the brightest area. */
 #exhibit #opening{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:stretch;justify-content:center;text-align:center;padding:54px var(--pad);min-height:calc(100svh - 74px);box-sizing:border-box;background:#090809;overflow:hidden}
 #opening .cinemaBackdrop,#opening .cinemaBackdrop:after{position:absolute;inset:0;z-index:-1}
@@ -97,7 +103,6 @@ a,button{font:600 14px Arial;color:inherit;border:none;text-decoration:none;curs
 #exhibit #opening .heroActions button:not(.go){background:#101014da;border:1px solid #ffffff70}
 #exhibit #opening #about{margin:0;padding:0;display:block;pointer-events:none}
 @media(max-width:700px){
- .home #mast{min-height:64px;height:64px;box-sizing:border-box}
  #exhibit #opening{padding:40px 4vw;min-height:calc(100svh - 64px)}
  #exhibit #opening h1{font-size:9vw}
  #exhibit #opening p{font-size:15px;margin:16px auto 22px;max-width:34ch}
@@ -178,7 +183,7 @@ a,button{font:600 14px Arial;color:inherit;border:none;text-decoration:none;curs
 #exhibit .editorHeading p{max-width:31ch;font-size:18px;margin:0}
 .editorView{width:min(100%,104svh,1340px);box-shadow:0 28px 85px #050406b3;border-radius:14px;overflow:hidden;outline:1px solid #ffffff35}
 .editorView img{width:100%;height:auto;display:block}
-.panelSwitch{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#editStage .panelSwitch{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 #editStage .panelSwitch button{padding:12px 21px;color:#c8c7cb;border-radius:30px;font:600 15px Arial}
 #editStage .panelSwitch [aria-pressed=true]{background:#f4ede6;color:#151419}
 #exhibit #templates.chapter{display:flex;align-items:start;background:#09090b}
@@ -297,3 +302,4 @@ a,button{font:600 14px Arial;color:inherit;border:none;text-decoration:none;curs
 }
 @keyframes verseEntrance{from{transform:translateX(-30%) scaleX(.76);opacity:0}to{transform:none;opacity:1}}
 @keyframes verseAccent{from{transform:translateX(34%);opacity:0}to{transform:none;opacity:1}}
+}
