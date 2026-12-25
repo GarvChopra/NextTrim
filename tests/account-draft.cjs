@@ -112,6 +112,7 @@ async function run() {
   if(process.env.NEXTTRIM_ACCOUNT_DRAFTS==='1'){
    await verifyAccountCopy(browser,page,email,password)
   }
+  if(process.env.NEXTTRIM_TEST_CANCEL==='1')await verifyCancellation(page)
 
   await page.click('#export')
   await page.selectOption('#resolution', '360')
@@ -132,6 +133,62 @@ async function run() {
   await browser?.close()
   await stopServer()
   await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => {})
+ }
+}
+
+async function verifyCancellation(page){
+ const balance=async()=>{const {remaining,used,reserved}=(await (await page.request.get(origin+'/account')).json()).account
+  return [remaining,used,reserved]}
+ const begin=async()=>{
+  await page.click('#export')
+  await page.selectOption('#resolution','360')
+  await page.click('#confirmExport')
+ }
+ const box=page.locator('#exportStatus')
+ for(const failure of ['502','accepted without release','credit check offline','transient 502','lost response','normal']){
+  let job,calls=0,queues=0
+  const count=req=>{if(req.url().startsWith(origin+'/queue?'))queues++}
+  page.on('request',count)
+  await page.route('**/cancel?*',async route=>{
+   job=route.request().url()
+   calls++
+   if(failure==='normal'||(failure==='transient 502'&&calls===2))return route.continue()
+   if(failure==='credit check offline'){
+    await page.route(origin+'/account',read=>read.abort(),{times:1})
+    return route.continue()
+   }
+   if(failure==='accepted without release')return route.fulfill({json:{ok:true}})
+   if(failure==='lost response')await route.fetch()
+   await route.fulfill({status:502,body:'Gateway error'})
+  })
+  const frame=page.waitForResponse(r=>r.url().startsWith(origin+'/frame?')&&r.ok())
+  await begin()
+  await frame
+  await page.getByRole('button',{name:'Cancel export'}).click()
+  await page.waitForSelector('#export:enabled')
+  if(failure==='502'||failure==='accepted without release'){
+   await box.getByText(/Cancellation pending/).waitFor()
+   assert.equal(calls,failure==='502'?2:1)
+   assert.deepEqual(await balance(),[9,0,1])
+   const before=queues
+   await begin()
+   await box.getByText(/^An export credit/).waitFor()
+   assert.equal(queues,before)
+   assert.equal((await page.request.post(job,{headers:{Origin:origin}})).status(),200)
+   await box.getByRole('button',{name:'Check credits'}).click()
+   await box.waitFor({state:'hidden'})
+  }else if(failure==='credit check offline'){
+   await box.getByText(/Could not verify your credits/).waitFor()
+   await box.getByRole('button',{name:'Check credits'}).click()
+   await box.waitFor({state:'hidden'})
+  }else{
+   await page.waitForSelector('aside:has-text("Export cancelled")')
+   assert.equal(calls,failure==='transient 502'?2:1)
+  }
+  assert.deepEqual(await balance(),[10,0,0])
+  await page.unroute('**/cancel?*')
+  page.off('request',count)
+  console.log('PASS cancellation:',failure)
  }
 }
 

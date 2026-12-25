@@ -79,6 +79,9 @@ body:has(.edit) header{min-height:0;height:auto;padding:12px 3vw}
 .edit>.bar:first-child .row{margin-left:auto;gap:8px}
 .edit>.bar:first-child small{max-width:32vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .edit>h3:first-of-type{display:none}
+#exportStatus:not([hidden]){position:fixed;z-index:1000;top:76px;left:50%;transform:translateX(-50%);width:min(580px,94vw);box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:12px 16px;background:#211f23;color:#fff;border:1px solid #ff987a;border-radius:12px;box-shadow:0 8px 24px #0006;font-size:14px}
+#exportStatus button{flex:none;padding:8px}
+@media(max-width:540px){#exportStatus:not([hidden]){flex-wrap:wrap;top:106px}}
 .edit #collapse{font-size:19px;padding:3px 7px}
 .edit .editor{display:grid;grid-template-columns:var(--left,24%) 10px minmax(0,1fr) 10px var(--right,23%);gap:0;margin-bottom:20px;align-items:stretch}
 .edit .editor .panel{border:1px solid #fff1;border-radius:12px;padding:17px;background:#151518;min-width:0}

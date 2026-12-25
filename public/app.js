@@ -810,6 +810,7 @@ async function editor(){
  }
  screen(`<section class="page edit" aria-busy="true"><div class=bar><small>ADVANCED STUDIO · ${p.demo?'SAMPLE · ':''}${esc(p.title)}</small>
  <div class=row><button id=save>Save project</button><button id=saveAccountDraft ${accountDraftBytes()?'':'hidden'}>Save account copy</button><button id=results>Campaign & copy →</button><button id=export class=primary>Export MP4 ↗</button></div></div>
+ <div id=exportStatus hidden><span role=status></span> <button type=button>Check credits</button><button type=button aria-label="Dismiss notice">×</button></div>
  <h3>${esc(p.title)} &nbsp; <code>${p.analysis.bpm} BPM · ${p.analysis.duration.toFixed(1)}s</code></h3>
  <div class=editor><div class=panel><small>COMPOSITION</small><details id=stack><summary>Layers & audio mix</summary><div id=layers></div></details><h3>Video format</h3>
  <div class=row>${formats.map((f,i)=>`<button data-f="${f}">${names[i]}</button>`).join('')}</div>
@@ -1282,8 +1283,8 @@ function timing(clear){
  observer.observe(paper);fit()
  dialog.scrollTop=0
 }
-async function post(path,body){
- const res=await fetch(path,{method:'POST',body,signal:AbortSignal.timeout(150000)})
+async function post(path,body,timeout=150000){
+ const res=await fetch(path,{method:'POST',body,signal:AbortSignal.timeout(timeout)})
  if(!res.ok){
   const data=await res.json().catch(()=>null)
   throw Error(data?.error||'Request failed ('+res.status+'). Please retry.')
@@ -1301,6 +1302,36 @@ function exportKey(format){
 }
 const completed=new WeakMap()
 let checking=false
+async function reservation(owner){
+ // An existing refresh may have started before cancellation. Always read again.
+ try{
+  const res=await fetch('/account',{cache:'no-store',signal:AbortSignal.timeout(8000)})
+  if(!res.ok)return
+  const {account:a}=await res.json()
+  if(a?.id===owner&&account()?.id===owner&&Number.isInteger(a.reserved))return a.reserved
+ }catch{}
+}
+function showReservation(owner,held,cancelling){
+ const box=$('#exportStatus')
+ if(!box)return
+ if(held===0){
+  box.hidden=true
+  toast(cancelling?'Export cancelled':'No export credit is reserved.')
+  return
+ }
+ box.hidden=false
+ box.querySelector('span').textContent=(cancelling?'Cancellation pending. ':'')+
+  (held>0?'An export credit is still reserved. Wait before exporting again.':'Could not verify your credits. Check again before exporting.')
+ const button=box.querySelector('button')
+ box.lastElementChild.onclick=()=>{box.hidden=true}
+ button.onclick=async()=>{
+  button.disabled=true
+  const count=await reservation(owner)
+  if(box.isConnected&&!box.hidden&&!busy)showReservation(owner,count,cancelling)
+  button.disabled=false
+  refresh().catch(()=>{})
+ }
+}
 async function render(list,force=false){
  if(busy||checking)return
  if(p.length>maxSeconds()+.01)return toast('Export limit is '+maxSeconds()+' seconds. Choose a shorter section under Trim song.')
@@ -1331,6 +1362,8 @@ async function render(list,force=false){
  if(current!==p||!$('#export'))return
  const user=account()
  if(!user)return panel('login','Sign in to export. Your edit stays open.')
+ if(user.reserved!==0)return showReservation(user.id,user.reserved,false)
+ $('#exportStatus').hidden=true
  if(user.plan==='free'&&lockedAssets.length)return panel('pricing','This project uses a Creator template or song.')
  if(user.plan==='free'&&(premium||Number(p.resolution)>720))return panel('pricing',premium?'Use a basic style without custom branding or advanced layer motion to export on Free.':'Choose 720p or 360p in Output to export on Free.')
  const retry=!force&&p.pendingExport?.request&&p.pendingExport.key===exportKey(list[0])
@@ -1435,7 +1468,34 @@ async function render(list,force=false){
  }
  }
  dialog.close();results()
- }catch(e){if(stop){p.pendingExport=null;await save().catch(()=>{})}if(ticket)await post('/queue?leave&id='+ticket).catch(()=>{});if(id)await post('/cancel?id='+id).catch(()=>{});toast(stop?'Export cancelled':(e.message||'Export failed')+' · Select Export MP4 to retry.')}
+ }catch(e){
+  const cancelling=stop
+  dialog.oncancel=event=>event.preventDefault()
+  modal.querySelector('button').disabled=true
+  if(cancelling){
+   modal.querySelector('h3').textContent='Checking cancellation…'
+   p.pendingExport=null
+   await save().catch(()=>{})
+  }
+  const cleanup=id?'/cancel?id='+id:ticket?'/queue?leave&id='+ticket:null
+  const acknowledged=!cleanup||await post(cleanup,undefined,8000).then(()=>true,()=>false)
+  if(!cancelling){
+   const held=id?await reservation(user.id):0
+   if(held!==0)showReservation(user.id,held,false)
+   toast((e.message||'Export failed')+(held===0&&acknowledged?' · Select Export MP4 to retry.':''))
+  }
+  else if(ticket&&!acknowledged)toast('Could not confirm queue removal. Wait before trying again.')
+  else if(!id)toast('Export cancelled')
+  else{
+   let held=await reservation(user.id)
+   if(!acknowledged&&held>0){
+    // A lost response may have left this job active. Retry only this job once.
+    await post(cleanup,undefined,8000).catch(()=>{})
+    held=await reservation(user.id)
+   }
+   showReservation(user.id,held,true)
+  }
+ }
  finally{refresh().catch(()=>{});busy=false;if($('#export'))$('#export').disabled=$('#all').disabled=false;dialog.close();dialog.oncancel=null;dialog.querySelector('form').hidden=false;modal.innerHTML=''}
 }
 function offline(){
