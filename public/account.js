@@ -200,7 +200,13 @@ document.addEventListener('click',async e=>{
   if(t==='history')refresh().catch(()=>{})
   if(t==='retry'){await refresh();return panel()}
   if(t==='projects'){box.close();return document.querySelector('header [data-go=projects]').click()}
-  if(t==='logout'){await request('/api/auth/sign-out',{});sessions.postMessage('end');return location.replace('/')}
+  if(t==='logout'){
+   await request('/api/auth/sign-out',{})
+   sessions.postMessage('end')
+   // A same-URL replacement can restore the signed-in dashboard over the guest login form.
+   history.replaceState(null,'','/')
+   return location.replace('/')
+  }
   if(t==='google'){const r=await request('/api/auth/sign-in/social',{provider:'google',callbackURL:location.origin+'/#projects'});return location.assign(r.url)}
   if(t.startsWith('file/')){
    const r=await fetch('/recover?id='+t.slice(5),{method:'POST'})

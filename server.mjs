@@ -341,11 +341,16 @@ async function handleJob(req,res,path,q){
     requireOK(!j.failed,'Encoder stopped. Check FFmpeg and your source files.')
     if(path==='/frame'){
       const data=await body(req,32*1024**2)
+      // Cancellation can remove this job while the request body is in flight.
+      const stillActive=()=>requireOK(jobs.get(j.id)===j,'Export expired. Start again.',404)
+      stillActive()
       j.frames+=frameCount(data,j)
       requireOK(j.frames<=Math.round(j.length*30),'Too many frames')
       j.bytes+=data.length
       requireOK(j.bytes<=Math.max(1200,Math.ceil(j.length)*8)*1024**2 && data[0]===255 && data[1]===216 && data.at(-2)===255 && data.at(-1)===217,'Expected a batch of JPEG frames')
-      await new Promise((resolve,reject)=>j.proc.stdin.write(data,err=>err?reject(err):resolve()))
+      try{
+        await new Promise((resolve,reject)=>j.proc.stdin.write(data,err=>err?reject(err):resolve()))
+      }finally{stillActive()}
       j.busy=false
       return {ok:true}
     }
@@ -367,7 +372,7 @@ async function handleJob(req,res,path,q){
     res.setHeader('Content-Length',info.size)
     res.setHeader('Content-Type','video/mp4')
     await pipeline(createReadStream(j.output),res)
-  }finally{if(j.busy) await dispose(j)}
+  }finally{if(j.busy&&jobs.get(j.id)===j) await dispose(j)}
 }
 http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store')

@@ -18,5 +18,5 @@ export async function visitor(root){
  assert.ok(verified.ok)
  const signed=await call('sign-in/email',{email,password})
  const cookie=signed.headers.getSetCookie().map(v=>v.split(';')[0]).join('; ')
- return (path,body)=>fetch(root+(path==='/queue'?path+'?features=basic&resolution=360&request='+crypto.randomUUID():path),{method:'POST',headers:{cookie,origin:root},body})
+ return (path,body)=>fetch(root+(path==='/queue'?path+'?features=basic&resolution=360&request='+crypto.randomUUID():path),{method:path==='/account'?'GET':'POST',headers:{cookie,origin:root},body,duplex:'half'})
 }

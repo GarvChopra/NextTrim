@@ -192,14 +192,23 @@ async function verifySharedBrowser(page,outsider){
  await Promise.all([page.waitForEvent('load'),page.click('#accountPanel [data-account=logout]')])
  assert.equal((await (await page.request.get(origin+'/account')).json()).account,null)
  if(outsider){
-  const signIn=async()=>(await page.request.post(origin+'/api/auth/sign-in/email',{
-   headers:{Origin:origin},data:outsider
-  })).status()
+  await page.waitForSelector('.home #opening')
+  assert.equal(await page.evaluate(()=>history.state?.panel),undefined)
+  const box=page.locator('#accountPanel')
+  await page.click('header [data-account=home]')
+  const signIn=async()=>{
+   await box.locator('[name=email]').fill(outsider.email)
+   await box.locator('[name=password]').fill(outsider.password)
+   const [response]=await Promise.all([
+    page.waitForResponse(r=>r.url()===origin+'/api/auth/sign-in/email',{timeout:10000}),
+    box.locator('[type=submit]').click()
+   ])
+   return response.status()
+  }
   let status=await signIn()
   if(status===429){await delay(11000);status=await signIn()}
   assert.equal(status,200)
-  await page.goto(origin)
-  await page.click('header [data-go=projects]')
+  await box.waitFor({state:'hidden'})
  }else await login(page,randomUUID()+'@example.org')
  await page.waitForSelector('.projectIntro')
  const account=(await (await page.request.get(origin+'/account')).json()).account
