@@ -907,3 +907,7 @@ dialog.lineSheet>form{display:none}
 /* Hide native tracks without changing scroll containers or input behavior. */
 *{scrollbar-width:none!important;scrollbar-gutter:auto}
 *::-webkit-scrollbar{display:none;width:0;height:0}
+
+.edit .ntTourHelp{display:inline-flex;gap:5px;align-items:center;white-space:nowrap;color:#ffaf96;padding:5px}
+@media(max-width:1490px){.edit .ntTourHelp span{display:none}}
+@media(max-width:400px){.edit:has(.cutDesk)>.bar:first-child .row:has(.ntTourHelp){gap:2px}}

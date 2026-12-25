@@ -10,6 +10,9 @@ import {fastCaptionChoice,maxSeconds,allowAI,account,ready,refresh,panel} from '
 import {vault} from './vault.js'
 import {films,project} from './showcase.js'
 import {embedded,languageOf,metadata,parse,lyricsUI} from './lyrics.js'
+import {preferences,projectDefaults} from './preferences.js'
+import {mountSettings} from './settings.js'
+import {studioTour} from './studio-tour.js'
 import {workspace as mountWorkspace} from './workspace.js'
 import {interpret,modes as routes,reels} from './reels.js'
 import {syncLayers,fadeLevel,soundtrack,layerPanel} from './layers.js'
@@ -30,6 +33,8 @@ let pendingDraft
 window.addEventListener('nt-login',()=>{
  if(p){p.id=crypto.randomUUID();p.pendingExport=null}
  if(main.querySelector('.projects'))projects()
+ const prefs=main.querySelector('.settings')
+ if(prefs)mountSettings(prefs)
 })
 function store(action,arg){
  const owner=account()
@@ -116,7 +121,7 @@ function screen(html,home=false,section,anchor){
  scrollTo(0,0)
  trackPage(state)
 }
-const fresh=()=>({id:crypto.randomUUID(),hideTitle:true,title:'',artist:'',genre:'',mood:'',date:'',link:'',instructions:'',language:'',lyrics:'',lines:[],media:{},exports:{},anime:'Melancholic',style:styles[0],format:'Audio',lyricStyle:'Editorial',font:'Auto',color:'#ff553b',intensity:65,start:0,length:15,ratio:'9:16',resolution:720,cta:'New single'})
+const fresh=()=>({id:crypto.randomUUID(),hideTitle:true,title:'',artist:'',genre:'',mood:'',date:'',link:'',instructions:'',language:'',lyrics:'',lines:[],media:{},exports:{},anime:'Melancholic',style:styles[0],format:'Audio',font:'Auto',color:'#ff553b',intensity:65,start:0,length:15,...projectDefaults(account()),cta:'New single'})
 async function importSceneClips(project, items, first, files, isCurrent,buildSequence){
  const selected=Array.from(files)
  if(!selected.length)return
@@ -221,7 +226,7 @@ async function demo(){
  const song=await (await fetch('/demo.wav')).blob(),cover=await (await fetch('/cover.jpg')).blob()
  return {...fresh(),hideTitle:false,demo:true,title:'Afterglow',artist:'Sora Vale',genre:'Dream pop',mood:'Nocturnal',date:'2026-11-20',cta:'Out now',lyrics,lines:parse(lyrics,32),song,media:{cover},analysis:await analyze(song)}
  })().catch(error=>{sample=null;throw error})
- return {...structuredClone(await sample),id:crypto.randomUUID()}
+ return {...structuredClone(await sample),...projectDefaults(account()),id:crypto.randomUUID()}
 }
 function waveform(arr,pos=0,start=0,end=1){
  const cv=$('#wave'),c=cv.getContext('2d');c.clearRect(0,0,1200,60)
@@ -773,7 +778,7 @@ async function save(project=p){
  const write=store('put',project)
  await write
 }
-async function editor(){
+async function editor(tour=false){
  if(p.marketTemplate==='voice-cut'){
   const draft=p
   if(!await allowAI()||draft!==p)return
@@ -850,7 +855,7 @@ async function editor(){
  const cv=$('#preview'),scrub=$('#scrub'),a=audio; $('#wave').onclick=e=>a.currentTime=p.analysis.duration*e.offsetX/e.target.clientWidth
  function sync(reset=false){
  const position=a.currentTime
- ;[cv.width,cv.height]=dimensions(450)
+ ;[cv.width,cv.height]=dimensions(preferences(account()).preview)
  scrub.max=Math.max(0,p.analysis.duration-p.length);scrub.value=p.start=Math.max(0,Math.min(p.start,+scrub.max));if($('#position'))$('#position').max=p.length
  a.currentTime=reset||position<p.start||position>=p.start+p.length?p.start:position
  for(const el of document.querySelectorAll('[data-f]'))el.classList.toggle('active',el.dataset.f===p.format)
@@ -1025,6 +1030,8 @@ async function editor(){
  bindAssets()
  const followScene=mountWorkspace({p,a,demo,media,images,save,toast,scenes,change,clips,generate,sync,editor,analyze,parse,importSceneClips})
  const workspace=$('.edit')
+ if(tour!==true&&!restoring&&preferences(account()).mode==='Storyboard')workspace.querySelector('.modesBar button:nth-child(2)')?.click()
+ studioTour(workspace,tour===true)
  let timer
  function scheduleSave(){
   const project=p
@@ -1034,7 +1041,7 @@ async function editor(){
    flushEdit=null
    return save(project).then(()=>true,()=>{toast('Could not save edits. Check browser storage and select Save again.');return false})
   }
-  timer=setTimeout(flushEdit,550)
+  timer=setTimeout(flushEdit,preferences(account()).delay)
  }
  workspace.addEventListener('input',event=>{
   if(event.target.matches('[data-key],.projectName input,#endCard'))scheduleSave()
@@ -1276,7 +1283,8 @@ async function post(path,body){
 const renderFiles=new WeakMap()
 function exportKey(format){
  const {analysis,exports,pendingExport,updated,copyDraft,exportName,markers,...inputs}=p
- return JSON.stringify({...inputs,format},(_,value)=>{
+ const {fps,quality}=preferences(account())
+ return JSON.stringify({...inputs,format,fps,quality},(_,value)=>{
   if(!(value instanceof Blob))return value
   if(!renderFiles.has(value))renderFiles.set(value,crypto.randomUUID())
   return renderFiles.get(value)
@@ -1334,7 +1342,8 @@ async function render(list,force=false){
   }
  }
  const cv=document.createElement('canvas'),[width,height]=dimensions(p.resolution);cv.width=width;cv.height=height
- const {start,length}=p,N=Math.round(length*30),progress=$('progress');progress.max=N*list.length
+ const {fps,quality}=preferences(user)
+ const {start,length}=p,N=Math.round(length*fps),progress=$('progress');progress.max=N*list.length
  try{
  modal.querySelector('h3').textContent='Preparing audio…'
  p.pendingExport={formats:list,started:Date.now(),request:retry?p.pendingExport.request:crypto.randomUUID(),key:exportKey(list[0])}
@@ -1356,7 +1365,7 @@ async function render(list,force=false){
  }
  if(stop)throw Error('Export cancelled')
  modal.querySelector('h3').textContent='Rendering '+format+' · '+(j+1)+' / '+list.length
- id=(await (await post('/begin?'+new URLSearchParams({width,height,start:mix.start,length,ticket,customFade:p.fadeOut?1:0}),mix.song)).json()).id
+ id=(await (await post('/begin?'+new URLSearchParams({width,height,start:mix.start,length,ticket,fps,quality,customFade:p.fadeOut?1:0}),mix.song)).json()).id
  ticket=null
  const hasVideoLayers=p.layers?.some(l=>l.kind==='video')
  let captures=[],batch=[],pending=Promise.resolve(),uploadError
@@ -1370,7 +1379,7 @@ async function render(list,force=false){
  }
  for(let i=0;i<N;i++){
  if(stop)throw Error('Export cancelled')
- const t=start+i/30,v=images.footage
+ const t=start+i/fps,v=images.footage
  if(project.design&&!project.timeline?.[0]?.main)await prepareFilm(project,t,images)
  else if(v&&(p.marketTemplate?.startsWith('t-promo-')||p.arrangement||format==='Cinematic'||p.style==='Anime Cinematic'))await seek(v,sourceTime(v,p,t))
  await syncClip(project,t,true)
@@ -1544,18 +1553,9 @@ async function projects(){
  del.onclick=async()=>{if(await ask('Delete project?','Delete this project, its media and local exports?','Delete project')){await store('delete',r.id);if(p?.id===r.id){p=null;images={}}projects()}}
  })
 }
-async function settings(){
- screen('<section class="page settings"><small>SETTINGS</small><h2>NextTrim AI</h2><div class="panel bar"><div><h3>AI Engine Status</h3><div id="health" role="status">Checking availability…</div></div><button class="outline" data-go="settings">Refresh</button></div></section>')
- const indicator=$('#health')
- try{
-  const response=await fetch('/health',{cache:'no-store'})
-  if(!response.ok)throw Error()
-  const {available}=await response.json()
-  indicator.textContent=available?'Available':'Currently unavailable'
-  indicator.classList.toggle('ready',available)
- }catch{
-  indicator.textContent='Could not check status'
- }
+function settings(){
+ screen('<section class="page settings"></section>')
+ mountSettings(main.querySelector('.settings'))
 }
 function ideas(){
  screen(`<section class="page ideas"><small>IDEA MACHINE</small><h2>What’s the story?</h2>
@@ -1710,7 +1710,7 @@ export async function navigate(b){
  case 'projects':await projects();break
  case 'home':home();break
  case 'edit':create(true);break
- case 'studio':if(!p?.song)p=await demo();editor();break
+ case 'studio':if(!p?.song)p=await demo();await editor(b.dataset.tour!==undefined);break
  case 'autoedit':return autoEditPage()
  case 'voice':{
   const current=p

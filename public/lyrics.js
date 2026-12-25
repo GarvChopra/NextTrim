@@ -68,6 +68,10 @@ export function matchRecord(rows,{title,artist,album,duration}){
 }
 
 const memory=new Map()
+export function clearLyricCache(){
+ memory.clear()
+ for(const key of Object.keys(localStorage))if(key.startsWith('nexttrim.lyric.'))localStorage.removeItem(key)
+}
 async function cached(key,produce){
  const store='nexttrim.lyric.'+key
  let hit=memory.get(store)
