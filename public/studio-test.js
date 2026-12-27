@@ -41,7 +41,7 @@ async function verify(blob,url,width,reverse){
   }),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Video load timed out')),15000)})])
   if(video.videoWidth!==width||video.videoHeight!==width*16/9||Math.abs(video.duration-12)>.1)throw Error('Unexpected MP4 dimensions or duration')
   const ctx=Object.assign(document.createElement('canvas'),{width:16,height:16}).getContext('2d',{willReadFrequently:true})
-  const samples=[]
+  const samples=[],colors=[]
   // Prime the decoder before sampling the first scene.
   await seek(video,.5)
   for(const t of [3.8,4.03,4.8,8.03,8.8]){
@@ -55,16 +55,21 @@ async function verify(blob,url,width,reverse){
     await new Promise(resolve=>setTimeout(resolve,30))
    }
    const d=ctx.getImageData(0,0,16,16).data
+   // The mountain sky is redder than green. The city has a cyan sky.
+   let redMinusGreen=0
+   for(let i=0;i<d.length;i+=4)redMinusGreen+=d[i]-d[i+1]
+   colors.push(Math.round(redMinusGreen/256))
    samples.push(Math.round(d.reduce((s,x,i)=>s+(i%4===3?0:x),0)/768))
   }
   if(samples[1]>30||Math.min(samples[0],samples[2],samples[4])<35)throw Error('Wipe or footage missing '+samples)
   if(reverse?samples[3]>35:samples[3]<100)throw Error('Second transition missing '+samples)
-  if([samples[0],samples[4]].some(x=>(x-samples[2])*(reverse?-1:1)<4))throw Error('Scene order failed '+samples)
+  const order=[colors[0],-colors[2],colors[4]]
+  if(order.some(x=>(reverse?-x:x)<10))throw Error('Scene order failed '+colors)
   const pcm=await new OfflineAudioContext(2,1,48000).decodeAudioData(await blob.arrayBuffer())
   const data=pcm.getChannelData(0),markers=[]
   for(let i=0;i<data.length;i++)if(Math.abs(data[i])>.05){markers.push(Math.round(i/48));i+=24000}
   if(markers.length!==4||markers.some((m,i)=>Math.abs(m-[1000,4000,8000,11000][i])>80))throw Error('Audio cue timing failed')
-  return {markers,samples}
+  return {markers,samples,colors}
  }finally{clearTimeout(timer);video.removeAttribute('src');video.load()}
 }
 export async function launch(open,finish){
