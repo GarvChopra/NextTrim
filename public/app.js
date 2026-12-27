@@ -101,6 +101,7 @@ function screen(html,home=false,section,anchor){
  audio?.pause();audio=null;cancelAnimationFrame(raf);urls.forEach(URL.revokeObjectURL);urls=[]
  document.body.className=home?'home':''
  main.innerHTML=html
+ if(experiments.has(p))return
  const page=home?'home':!html?'market':main.querySelector('.songEdit')?'songEdit':main.querySelector('.page')?.classList[1]
  const draft=['create','songEdit','edit','direction','campaign'].includes(page)?p?.id:null
  const previous=history.state
@@ -770,10 +771,36 @@ function dimensions(px){
  const long=Math.round(px*16/9)
  return p.ratio==='9:16'?[px,long]:p.ratio==='1:1'?[px,px]:[long,px]
 }
+const experiments=new WeakSet()
 async function save(project=p){
+ if(experiments.has(project))return
  project.updated=Date.now()
  const write=store('put',project)
  await write
+}
+export async function studioTest(){
+ if(location.pathname!=='/studio-test')return
+ const {launch}=await import('./studio-test.js')
+ main.inert=true
+ await launch(async fixture=>{
+  p={...fresh(),...fixture,analysis:await analyze(fixture.song)}
+  experiments.add(p)
+  await editor()
+  if(!audio||$('.edit')?.hasAttribute('aria-busy'))throw Error('Studio could not load the test clips')
+  busy=true
+  audio.pause()
+  for(const asset of Object.values(images))asset.pause?.()
+  return {project:p,frame:async(canvas,t)=>{
+   if(!experiments.has(p))throw Error('Test session ended')
+   await syncClip(p,t,true)
+   await syncLayers(p,images,t,false,true)
+   draw(canvas,p,t,images)
+   if(Math.round(t*30)%6===0){
+    const preview=$('#preview')
+    preview.getContext('2d').drawImage(canvas,0,0,preview.width,preview.height)
+   }
+  }}
+ },()=>{busy=false})
 }
 async function editor(){
  if(p.marketTemplate==='voice-cut'){

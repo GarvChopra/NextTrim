@@ -42,8 +42,12 @@ async function requireCreatorAI(req){
   requireOK(user,'Sign in to use NextTrim AI.',401)
   requireOK((await ledger.status(user)).account.plan==='creator','NextTrim AI requires Creator.',403)
 }
+function studioPilot(req){
+  return renderHost==='nexttrim.onrender.com'&&req.headers.host===renderHost&&!previewOnly&&!ledger.payment.live()
+}
 async function serve(req,res,path){
   const file=path==='/'?'index.html':decodeURIComponent(path.slice(1))
+  if(/^(studio-(test|encode|mux)\.js|pilot-[01]\.mp4)$/i.test(file))requireOK(studioPilot(req),'Unavailable',404)
   const mime=types[extname(file)]
   requireOK(mime && /^[\w -][\w .\/-]*$/.test(file) && !file.includes('..'),'File unavailable',404)
   const target=join(root,'public',file)
@@ -470,6 +474,10 @@ http.createServer(async(req,res)=>{
     }
     if(path==='/local-transcript'&&req.method==='GET')return res.end(JSON.stringify({ready:voiceReady}))
     if(path==='/health' && ['HEAD','GET'].includes(req.method))return res.end(JSON.stringify({available:!health().offline,previewOnly,revision}))
+    if(path==='/studio-test'&&req.method==='GET'){
+      requireOK(studioPilot(req),'Unavailable',404)
+      return await serve(req,res,'/')
+    }
     if(['HEAD','GET'].includes(req.method))return await serve(req,res,path)
     requireOK(req.method==='POST' && (!req.headers.origin || req.headers.origin===origin) && req.headers['sec-fetch-site']!=='cross-site','Same-origin requests only',403)
     let result

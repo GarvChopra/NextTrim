@@ -102,5 +102,9 @@ function revisit(state){
  })
 }
 window.addEventListener('popstate',e=>{if(e.state?.nt)revisit(e.state)})
-if(initial?.nt)revisit(initial)
+if(location.pathname==='/studio-test'){
+ document.querySelector('header')?.setAttribute('inert','')
+ dispose()
+ ready.then(()=>import('./app.js')).then(m=>m.studioTest()).catch(e=>{$('main').textContent='Studio test unavailable: '+e.message})
+}else if(initial?.nt)revisit(initial)
 else if(location.hash==='#projects')ready.then(dashboard)
