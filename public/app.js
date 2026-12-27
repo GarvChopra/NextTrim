@@ -6,7 +6,7 @@ import {appendMedia,poster,thumbnail} from './cut-track.js'
 import {prepareFilm,loadFilm} from './cinema.js'
 import {authorize} from './library.js'
 import {creatorAsset} from './creator-assets.js'
-import {fastCaptionChoice,maxSeconds,allowAI,account,accountDraftBytes,ready,refresh,panel} from './account.js'
+import {studioPilot,fastCaptionChoice,maxSeconds,allowAI,account,accountDraftBytes,ready,refresh,panel} from './account.js'
 import {accountDraftVersion,openAccountDraft,removeAccountDraft,saveAccountDraft} from './account-draft.js'
 import {vault} from './vault.js'
 import {films,project} from './showcase.js'
@@ -780,7 +780,14 @@ async function save(project=p){
 }
 export async function studioTest(){
  if(location.pathname!=='/studio-test')return
- const {launch}=await import('./studio-test.js')
+ const {launch,editable}=await import('./studio-test.js')
+ const seconds=Number(new URLSearchParams(location.search).get('edit'))
+ if([12,60,180].includes(seconds)){
+  const fixture=await editable(seconds)
+  p={...fresh(),...fixture,analysis:await analyze(fixture.song)}
+  experiments.add(p)
+  return editor()
+ }
  main.inert=true
  await launch(async fixture=>{
   p={...fresh(),...fixture,analysis:await analyze(fixture.song)}
@@ -1117,6 +1124,12 @@ async function editor(){
  a.onplay=()=>{if(cv.isConnected)$('#play').textContent='Ⅱ Pause'}
  a.onpause=()=>{if(cv.isConnected){stopClip();$('#play').textContent='▶ Preview'}}
  a.onended=()=>{if(!dialog.open&&cv.isConnected)a.currentTime=p.start}
+ if(studioPilot())deviceControls(p)
+ if(experiments.has(p)){
+  $('#save').disabled=true
+  $('#save').textContent='Temporary project'
+  $('#saveAccountDraft').disabled=true
+ }
  $('#confirmExport').onclick=()=>{ $('#outputDialog').close();render([p.format]) }
  $('#all').onclick=()=>{ $('#outputDialog').close();render(formats.slice(0,3)) }
  let last=0
@@ -1359,8 +1372,108 @@ function showReservation(owner,held,cancelling){
   refresh().catch(()=>{})
  }
 }
-async function render(list,force=false){
+async function drawExportFrame(canvas,project,t,videoLayers){
+ const v=images.footage
+ if(project.design&&!project.timeline?.[0]?.main)await prepareFilm(project,t,images)
+ else if(v&&(project.marketTemplate?.startsWith('t-promo-')||project.arrangement||project.format==='Cinematic'||project.style==='Anime Cinematic'))await seek(v,sourceTime(v,project,t))
+ await syncClip(project,t,true)
+ if(videoLayers)await syncLayers(project,images,t-project.start,false,true)
+ draw(canvas,project,t,images)
+}
+function deviceAllowed(project){
+ if(!studioPilot())throw Error('Local test unavailable')
+ if(project.pendingExport?.request)throw Error('Resolve the pending cloud export first')
+ if(!experiments.has(project)&&(creatorAsset(project.marketSong||'')||creatorAsset(project.design||project.marketTemplate||'')||
+   project.layers?.some(l=>l.role==='voice'||l.mask&&l.mask!=='None'||l.turn||(l.finishScale??100)!==100||l.ease&&l.ease!=='Linear')||
+   ['Tide','Type','Press'].includes(project.arrangement)||project.media?.logo))throw Error('This project needs cloud entitlement checks')
+ if(project.length>maxSeconds()+.01)throw Error('Shorten this cut to the export limit')
+}
+function deviceControls(project){
+ import('./studio-encode.js').then(m=>m.sweep()).catch(()=>{})
+ const output=$('#outputDialog'),cloud=$('#confirmExport')
+ cloud.textContent='Export in cloud · 1 credit'
+ cloud.insertAdjacentHTML('beforebegin','<div id="deviceRoute"><p role="status"></p><button type="button" id="localExport" disabled>Export on this device</button><small>Staging · Watermarked test · No credits or uploads. Cloud sends media to the server and checks your plan.</small></div>')
+ const local=$('#localExport'),info=$('#deviceRoute p')
+ let generation=0
+ async function check(){
+  const id=++generation
+  local.disabled=true
+  info.textContent='Checking codecs and storage…'
+  try{
+   deviceAllowed(project)
+   const {capability}=await import('./studio-encode.js')
+   const {bytes}=await capability(project,...dimensions(Number(project.resolution)))
+   if(id!==generation)return
+   info.textContent='Device supported · About '+Math.ceil(bytes/1e6)+' MB. Keep this tab open.'
+   local.disabled=false
+  }catch(e){
+   if(id===generation)info.textContent='Cloud recommended. '+e.message
+  }
+ }
+ $('#export').addEventListener('click',check)
+ output.addEventListener('input',e=>{if(['resolution','ratio'].includes(e.target.id))check()})
+ local.onclick=()=>{output.close();render([project.format],false,true)}
+}
+async function localExport(project){
+ const controller=new AbortController(),signal=controller.signal
+ const [width,height]=dimensions(Number(project.resolution))
+ let result,url,lock
+ busy=true
+ audio.pause()
+ for(const asset of Object.values(images))asset.pause?.()
+ modal.innerHTML='<h3>Exporting on this device</h3><progress max="100"></progress><p role="status">Preparing audio…</p><button id="cancelLocal">Cancel export</button>'
+ const info=modal.querySelector('p'),cancel=modal.querySelector('button')
+ dialog.querySelector('form').hidden=true
+ const abort=()=>{controller.abort();cancel.disabled=true;info.textContent='Cancelling…'}
+ cancel.onclick=abort
+ dialog.oncancel=e=>{e.preventDefault();abort()}
+ dialog.showModal()
+ try{
+  deviceAllowed(project)
+  const {encode}=await import('./studio-encode.js')
+  lock=await navigator.wakeLock?.request('screen').catch(()=>null)
+  const layers=project.layers?.some(l=>l.kind==='video')
+  const frame=(canvas,t)=>drawExportFrame(canvas,project,t,layers)
+  result=await encode({project,frame},width,signal,f=>{
+   const percent=Math.floor(f*100)
+   modal.querySelector('progress').value=percent
+   info.textContent=percent+'% · Keep this tab open'
+  },height)
+  signal.throwIfAborted()
+  url=URL.createObjectURL(result.blob)
+  modal.innerHTML='<h3>MP4 ready</h3><p></p><a id="deviceDownload" class="primary">Download MP4</a>'
+  modal.querySelector('p').textContent=(result.ms/1000).toFixed(1)+'s · '+(result.blob.size/1e6).toFixed(1)+' MB · Download before closing.'
+  const link=$('#deviceDownload')
+  link.href=url
+  link.download=(project.exportName||'NextTrim')+'-test.mp4'
+  link.dataset.ms=result.ms
+  link.dataset.frames=result.frames
+ }catch(e){
+  modal.innerHTML='<h3></h3><p></p>'
+  modal.querySelector('h3').textContent=signal.aborted?'Export cancelled':'Device export stopped'
+  modal.querySelector('p').textContent=(signal.aborted?'':e.message+'. ')+'No file uploaded or credits spent. Your edit is still open.'
+  if(!signal.aborted){
+   const fallback=document.createElement('button')
+   fallback.id='cloudFallback'
+   fallback.textContent='Upload and export in cloud · 1 credit'
+   fallback.onclick=()=>{dialog.close();if(p===project)render([project.format])}
+   modal.append(fallback)
+  }
+ }finally{
+  lock?.release().catch(()=>{})
+  busy=false
+  dialog.oncancel=null
+  dialog.querySelector('form').hidden=false
+  dialog.addEventListener('close',()=>{
+   if(url)URL.revokeObjectURL(url)
+   result?.cleanup()
+   if(!dialog.open)modal.innerHTML=''
+  },{once:true})
+ }
+}
+async function render(list,force=false,local=false){
  if(busy||checking)return
+ const requested=p
  if(p.length>maxSeconds()+.01)return toast('Export limit is '+maxSeconds()+' seconds. Choose a shorter section under Trim song.')
  if((p.lyricSource||!p.demo)&&p.lyrics.trim()){
   if(isTranscript(p.lyricSource)&&!p.transcriptReviewed){
@@ -1373,6 +1486,8 @@ async function render(list,force=false){
   }
  }
  if(!p.design&&p.marketTemplate!=='voice-cut'&&p.arrangement!=='Type'&&list.includes('Lyric')&&!p.lines.some(r=>r.text.trim()&&r.end>p.start&&r.start<p.start+p.length&&r.end>r.start))return toast('Add timed lyrics within this cut first.')
+ if(requested!==p||busy||checking)return
+ if(local)return localExport(p)
  if(!force){
   list=list.filter(format=>{
    const file=p.exports[format]?.file
@@ -1389,6 +1504,7 @@ async function render(list,force=false){
  if(current!==p||!$('#export'))return
  const user=account()
  if(!user)return panel('login','Sign in to export. Your edit stays open.')
+ if(experiments.has(current))return toast('Open a saved project for cloud export. Temporary test projects cannot spend credits.')
  if(user.reserved!==0)return showReservation(user.id,user.reserved,false)
  $('#exportStatus').hidden=true
  if(user.plan==='free'&&lockedAssets.length)return panel('pricing','This project uses a Creator template or song.')
@@ -1447,12 +1563,7 @@ async function render(list,force=false){
  }
  for(let i=0;i<N;i++){
  if(stop)throw Error('Export cancelled')
- const t=start+i/30,v=images.footage
- if(project.design&&!project.timeline?.[0]?.main)await prepareFilm(project,t,images)
- else if(v&&(p.marketTemplate?.startsWith('t-promo-')||p.arrangement||format==='Cinematic'||p.style==='Anime Cinematic'))await seek(v,sourceTime(v,p,t))
- await syncClip(project,t,true)
- if(hasVideoLayers)await syncLayers(p,images,t-start,false,true)
- draw(cv,project,t,images)
+ await drawExportFrame(cv,project,start+i/30,hasVideoLayers)
  // toBlob snapshots at invocation. Keep at most three uncompressed frames outstanding.
  captures.push(new Promise(ok=>cv.toBlob(ok,'image/jpeg',.93)))
  if(captures.length<3 && batch.length+captures.length<16 && i<N-1)continue

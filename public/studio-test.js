@@ -1,8 +1,8 @@
 import {encode} from './studio-encode.js'
 import {seek} from './footage.js'
 
-function cues(at,hz){
- const rate=48000,bytes=12*rate*2
+function cues(at,hz,seconds=12){
+ const rate=48000,bytes=seconds*rate*2
  const data=new ArrayBuffer(bytes+44),view=new DataView(data)
  const tag=(i,s)=>[...s].forEach((c,j)=>view.setUint8(i+j,c.charCodeAt(0)))
  tag(0,'RIFF');tag(8,'WAVEfmt ');tag(36,'data')
@@ -29,6 +29,21 @@ async function fixture(reverse){
   timeline:['cut','wipe',reverse?'dissolve':'flash'].map((transition,i)=>({main:true,visual:String((i+Number(reverse))%2),image:i,source:i,weight:1/3,offset:0,zoomFrom:100,zoomTo:reverse?123:112,transition})),
   layers:[{id:'tone',kind:'audio',name:'Cut cues',file:cues([4,8],880),start:0,end:12,volume:65,offset:0},
    {id:'titleCard',kind:'text',name:title,text:title.toUpperCase(),x:44,y:18,endX:56,endY:18,size:46,opacity:100,start:0,end:12,color:'#ffffff',font:'Arial',effect:'contrast(1.5)',animation:reverse?'Pulse':'Rise'}]}
+}
+export async function editable(seconds){
+ const project=await fixture(false)
+ const cutCount=seconds/4
+ const start=2
+ project.start=start
+ project.length=seconds
+ project.title='City lights · '+seconds+'s'
+ project.song=cues([start+1,start+seconds-1],440,seconds+start)
+ project.layers[0].file=cues([4,seconds/2],880,seconds)
+ for(const layer of project.layers)layer.end=seconds
+ project.lines=Array.from({length:cutCount},(_,i)=>({start:start+i*4,end:start+i*4+4,text:i%2?'Into the city':'Over the ridge'}))
+ project.lyrics=project.lines.map(l=>l.text).join('\n')
+ project.timeline=Array.from({length:cutCount},(_,i)=>({...project.timeline[i%3],visual:String(i%2),source:i,image:i,weight:1/cutCount,transition:i===0?'cut':['dissolve','wipe','flash'][i%3]}))
+ return project
 }
 async function verify(blob,url,width,reverse){
  const video=Object.assign(document.createElement('video'),{muted:true,playsInline:true})

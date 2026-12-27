@@ -51,6 +51,7 @@ async function loadAccount(){
  counters()
  if(signedIn)window.dispatchEvent(new Event('nt-login'))
 }
+export const studioPilot=()=>data?.paymentLive===false&&(location.hostname==='nexttrim.onrender.com'||location.pathname==='/studio-test')
 export const maxSeconds=()=>data?.maxSeconds??600
 export async function allowAI(){
  try{await refresh()}catch{
