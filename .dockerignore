@@ -1,6 +1,10 @@
 *
 !Dockerfile
 !server.mjs
+!film-scores.mjs
+!razorpay.mjs
+!tools/caption-process.mjs
+!tools/caption-worker.py
 !providers.mjs
 !public/
 !public/**
